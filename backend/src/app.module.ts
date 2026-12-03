@@ -1,0 +1,82 @@
+import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import type { Request } from 'express';
+import { ClsModule } from 'nestjs-cls';
+import { LoggerModule } from 'nestjs-pino';
+import { CONFIG, type Config } from './config/config.js';
+import { ConfigModule } from './config/config.module.js';
+import { AcessoGuard } from './infra/acesso/acesso.guard.js';
+import { AcessoModule } from './infra/acesso/acesso.module.js';
+import { ArquivosModule } from './infra/arquivos/arquivos.module.js';
+import { AuditoriaModule } from './infra/auditoria/auditoria.module.js';
+import { BancoModule } from './infra/banco/banco.module.js';
+import { CaptchaModule } from './infra/captcha/captcha.js';
+import type { ContextoRequisicao } from './infra/contexto/contexto.js';
+import { ContextoModule } from './infra/contexto/contexto.module.js';
+import { CorsModule } from './infra/cors/cors.module.js';
+import { CriptoModule } from './infra/cripto/cripto.module.js';
+import { DatasModule } from './infra/datas/datas.module.js';
+import { EmailModule } from './infra/email/email.module.js';
+import { FiltroDeErros } from './infra/erros/filtro-de-erros.js';
+import { criarValidacao } from './infra/erros/validacao.js';
+import { IdempotenciaModule } from './infra/idempotencia/idempotencia.module.js';
+import { LimitesModule } from './infra/limites/limitador.js';
+import { configurarLogs, idDaRequisicao } from './infra/logs/logs.js';
+import { RegistroDeAcessoMiddleware } from './infra/registro-de-acesso/registro-de-acesso.middleware.js';
+import { RotinasModule } from './infra/rotinas/rotinas.module.js';
+import { SaudeController } from './infra/saude/saude.controller.js';
+
+// Só a infraestrutura. Os módulos de negócio (identidade e acesso, clínica,
+// clínico, comercial...) entram aqui, um por parte (README.md, "Próximas partes").
+@Module({
+  imports: [
+    ConfigModule,
+    ClsModule.forRoot({
+      global: true,
+      middleware: {
+        mount: true,
+        generateId: true,
+        idGenerator: (requisicao: Request) => idDaRequisicao(requisicao),
+        setup: (cls, requisicao: Request) => {
+          const contexto: ContextoRequisicao = { requestId: idDaRequisicao(requisicao), ip: requisicao.ip };
+          cls.set('contexto', contexto);
+        },
+      },
+    }),
+    LoggerModule.forRootAsync({
+      inject: [CONFIG],
+      useFactory: (config: Config) => configurarLogs(config),
+    }),
+    // Limite padrão por IP, em memória (uma instância). Login, 2FA e links
+    // de e-mail têm limites próprios por conta (infra/limites); com mais de
+    // uma instância, o armazenamento passa a ser compartilhado (Redis).
+    ThrottlerModule.forRoot({ throttlers: [{ name: 'padrao', ttl: 60_000, limit: 300 }] }),
+    ContextoModule,
+    BancoModule,
+    DatasModule,
+    CorsModule,
+    AuditoriaModule,
+    ArquivosModule,
+    RotinasModule,
+    CriptoModule,
+    LimitesModule,
+    EmailModule,
+    CaptchaModule,
+    AcessoModule,
+    IdempotenciaModule,
+  ],
+  controllers: [SaudeController],
+  providers: [
+    { provide: APP_FILTER, useClass: FiltroDeErros },
+    { provide: APP_PIPE, useFactory: criarValidacao },
+    // Nesta ordem: o limite barra a enxurrada antes de o acesso consultar o banco
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useExisting: AcessoGuard },
+  ],
+})
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(RegistroDeAcessoMiddleware).forRoutes('{*caminho}');
+  }
+}

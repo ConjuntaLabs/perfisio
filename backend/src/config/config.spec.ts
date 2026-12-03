@@ -1,0 +1,178 @@
+import { avisosDaConfig, lerConfig } from './config.js';
+import { VARIAVEIS_DE_PRODUCAO } from '../../test/apoio/producao.js';
+
+const BASE = {
+  DATABASE_URL: 'postgres://pf_app:x@localhost:5434/perfisio',
+  CHAVE_CIFRAGEM: Buffer.alloc(32, 1).toString('base64'),
+};
+// O mínimo de produção (test/apoio/producao.ts)
+const PRODUCAO = { ...BASE, ...VARIAVEIS_DE_PRODUCAO };
+
+describe('configuração do desenvolvimento', () => {
+  it('sobe só com o banco e a chave de cifragem, com os padrões das portas deste projeto', () => {
+    expect(lerConfig({ ...BASE })).toMatchObject({
+      NODE_ENV: 'development',
+      AMBIENTE: 'desenvolvimento',
+      PORTA: 3200,
+      CONFIAR_PROXY: 0,
+      APP_URL: 'http://localhost:3200',
+      SMTP_URL: 'smtp://localhost:1026',
+      ARQUIVOS_ENDPOINT: 'http://localhost:8334',
+      ARQUIVOS_PUBLICO_URL: 'http://localhost:8334/perfisio-publico',
+      MIGRAR_NA_SUBIDA: true,
+      ROTINAS_LIGADAS: true,
+      ORIGENS: [],
+    });
+  });
+
+  it('sem o banco ou com a chave de cifragem de outro tamanho, não sobe, com a lista do que falta', () => {
+    expect(() => lerConfig({ CHAVE_CIFRAGEM: BASE.CHAVE_CIFRAGEM })).toThrow(/DATABASE_URL/);
+    expect(() => lerConfig({ ...BASE, CHAVE_CIFRAGEM: Buffer.alloc(16).toString('base64') })).toThrow(
+      /CHAVE_CIFRAGEM: precisa ter 32 bytes em base64/,
+    );
+    expect(() => lerConfig({ ...BASE, DATABASE_URL: 'mysql://x@y/z' })).toThrow(/DATABASE_URL/);
+  });
+
+  it('as listas e os booleanos: vírgulas e espaços sobram; "0" e "false" desligam (o z.coerce ligaria)', () => {
+    const config = lerConfig({
+      ...BASE,
+      ORIGENS: ' http://a.localhost:3200 , ,http://b.localhost:3200,',
+      ROTINAS_LIGADAS: '0',
+      MIGRAR_NA_SUBIDA: 'false',
+      ARQUIVOS_POR_CAMINHO: 'sim',
+    });
+    expect(config.ORIGENS).toEqual(['http://a.localhost:3200', 'http://b.localhost:3200']);
+    expect(config).toMatchObject({ ROTINAS_LIGADAS: false, MIGRAR_NA_SUBIDA: false, ARQUIVOS_POR_CAMINHO: true });
+  });
+
+  it('o DATABASE_URL com o mesmo papel do DATABASE_URL_MIGRACOES (o dono passa por cima da RLS) não sobe', () => {
+    expect(() =>
+      lerConfig({ ...BASE, DATABASE_URL_MIGRACOES: 'postgres://pf_app:outra@localhost:5434/perfisio' }),
+    ).toThrow(/DATABASE_URL: precisa ser o papel da aplicação/);
+    expect(
+      lerConfig({ ...BASE, DATABASE_URL_MIGRACOES: 'postgres://pf_dono:pf_dono@localhost:5434/perfisio' })
+        .DATABASE_URL_MIGRACOES,
+    ).toBe('postgres://pf_dono:pf_dono@localhost:5434/perfisio');
+  });
+
+  it('o ambiente anda com o NODE_ENV: homologação e produção só com a imagem (production); a imagem nunca no desenvolvimento', () => {
+    expect(() => lerConfig({ ...BASE, AMBIENTE: 'producao' })).toThrow(/AMBIENTE: producao só com NODE_ENV=production/);
+    expect(() => lerConfig({ ...PRODUCAO, AMBIENTE: 'desenvolvimento' })).toThrow(
+      /AMBIENTE: com NODE_ENV=production, precisa ser homologacao ou producao/,
+    );
+    const { AMBIENTE: _a, ...semAmbiente } = PRODUCAO;
+    expect(() => lerConfig(semAmbiente)).toThrow(/AMBIENTE/);
+    expect(lerConfig({ ...PRODUCAO, AMBIENTE: 'homologacao' }).AMBIENTE).toBe('homologacao');
+  });
+});
+
+describe('configuração do armazenamento público', () => {
+  it('balde público igual ao privado não sobe, em nenhum ambiente', () => {
+    expect(() => lerConfig({ ...BASE, ARQUIVOS_BALDE: 'mesmo', ARQUIVOS_PUBLICO_BALDE: 'mesmo' })).toThrow(
+      /ARQUIVOS_PUBLICO_BALDE: precisa ser outro balde, não o privado/,
+    );
+    expect(lerConfig({ ...BASE }).ARQUIVOS_PUBLICO_BALDE).toBe('perfisio-publico');
+  });
+
+  it('produção recusa a URL pública sem https (a do desenvolvimento, por padrão); o desenvolvimento aceita http', () => {
+    const { ARQUIVOS_PUBLICO_URL: _url, ...semUrl } = PRODUCAO;
+    expect(() => lerConfig(semUrl)).toThrow(/ARQUIVOS_PUBLICO_URL: precisa ser https em produção/);
+    expect(() => lerConfig({ ...PRODUCAO, ARQUIVOS_PUBLICO_URL: 'http://midia.perfisio.com.br/x' })).toThrow(
+      /ARQUIVOS_PUBLICO_URL: precisa ser https em produção/,
+    );
+    expect(lerConfig({ ...PRODUCAO }).ARQUIVOS_PUBLICO_URL).toBe('https://midia.perfisio.com.br/perfisio-publico');
+  });
+});
+
+// O que passava em produção com o padrão do desenvolvimento e quebrava calado lá dentro
+describe('configuração de produção', () => {
+  it('a configuração completa de produção sobe', () => {
+    expect(lerConfig({ ...PRODUCAO })).toMatchObject({
+      NODE_ENV: 'production',
+      AMBIENTE: 'producao',
+      CONFIAR_PROXY: 1,
+    });
+  });
+
+  it('sem o segredo do Turnstile ou sem a credencial dos arquivos: produção recusa', () => {
+    const { TURNSTILE_SECRET: _t, ARQUIVOS_CHAVE_ID: _i, ARQUIVOS_CHAVE_SEGREDO: _s, ...sem } = PRODUCAO;
+    expect(() => lerConfig(sem)).toThrow(/TURNSTILE_SECRET: obrigatório em produção/);
+    expect(() => lerConfig(sem)).toThrow(/ARQUIVOS_CHAVE_ID: obrigatório em produção/);
+    expect(() => lerConfig(sem)).toThrow(/ARQUIVOS_CHAVE_SEGREDO: obrigatório em produção/);
+    // fora de produção, o captcha desliga e o S3 local usa a credencial do .env
+    expect(lerConfig({ ...BASE }).TURNSTILE_SECRET).toBe('');
+  });
+
+  it('CONFIAR_PROXY=0 atrás do Traefik: todo mundo vira o IP do proxy (limite e Marco Civil); produção recusa', () => {
+    expect(() => lerConfig({ ...PRODUCAO, CONFIAR_PROXY: '0' })).toThrow(/CONFIAR_PROXY: precisa ser 1/);
+    const { CONFIAR_PROXY: _p, ...semProxy } = PRODUCAO;
+    expect(() => lerConfig(semProxy)).toThrow(/CONFIAR_PROXY/);
+  });
+
+  it('CONFIAR_PROXY=2 sem o Traefik confiar nas faixas da Cloudflare: produção recusa; acima de 2, sempre', () => {
+    expect(() => lerConfig({ ...PRODUCAO, CONFIAR_PROXY: '2' })).toThrow(
+      /CONFIAR_PROXY: acima de 1 .*TRAEFIK_CONFIA_NA_CLOUDFLARE=1/,
+    );
+    const comCloudflare = lerConfig({ ...PRODUCAO, CONFIAR_PROXY: '2', TRAEFIK_CONFIA_NA_CLOUDFLARE: '1' });
+    expect(comCloudflare.CONFIAR_PROXY).toBe(2);
+    expect(() => lerConfig({ ...PRODUCAO, CONFIAR_PROXY: '3', TRAEFIK_CONFIA_NA_CLOUDFLARE: '1' })).toThrow(
+      /CONFIAR_PROXY: acima de 1/,
+    );
+    // fora de produção, o desenvolvimento escolhe
+    expect(lerConfig({ ...BASE, CONFIAR_PROXY: '2' }).CONFIAR_PROXY).toBe(2);
+  });
+
+  it('APP_URL, SITE_URL e ARQUIVOS_ENDPOINT em http ou localhost (os padrões): produção recusa', () => {
+    for (const chave of ['APP_URL', 'SITE_URL', 'ARQUIVOS_ENDPOINT'] as const) {
+      const { [chave]: _x, ...sem } = PRODUCAO;
+      expect(() => lerConfig(sem), chave).toThrow(new RegExp(`${chave}: precisa ser https e não localhost`));
+    }
+    expect(() => lerConfig({ ...PRODUCAO, APP_URL: 'https://127.0.0.1' })).toThrow(/APP_URL/);
+    expect(() => lerConfig({ ...PRODUCAO, APP_URL: 'https://app.localhost' })).toThrow(/APP_URL/);
+    expect(() => lerConfig({ ...PRODUCAO, SITE_URL: 'http://www.perfisio.com.br' })).toThrow(/SITE_URL/);
+  });
+
+  it('ORIGENS com http ou localhost: produção recusa, dizendo qual', () => {
+    expect(() => lerConfig({ ...PRODUCAO, ORIGENS: 'https://perfisio.com.br,http://localhost:3200' })).toThrow(
+      /ORIGENS: só https e sem localhost em produção \(http:\/\/localhost:3200\)/,
+    );
+    expect(lerConfig({ ...PRODUCAO, ORIGENS: '' }).ORIGENS).toEqual([]);
+  });
+
+  it('SMTP_URL em localhost (o padrão): o e-mail falharia depois do commit com uma linha de log; produção recusa', () => {
+    const { SMTP_URL: _s, ...semSmtp } = PRODUCAO;
+    expect(() => lerConfig(semSmtp)).toThrow(/SMTP_URL: não pode ser localhost em produção/);
+    expect(() => lerConfig({ ...PRODUCAO, SMTP_URL: 'smtp://127.0.0.1:1025' })).toThrow(/SMTP_URL/);
+    // o Mailpit da homologação tem host interno próprio
+    expect(lerConfig({ ...PRODUCAO, SMTP_URL: 'smtp://perfisio-mailpit:1025' }).SMTP_URL).toBe(
+      'smtp://perfisio-mailpit:1025',
+    );
+  });
+
+  it('VERSAO=dev e COMMIT=local em produção só avisam (sem pipeline, o Environment preenche); fora de produção, nada', () => {
+    const { VERSAO: _v, COMMIT: _c, ...semVersao } = PRODUCAO;
+    expect(avisosDaConfig(lerConfig(semVersao))).toEqual([
+      expect.stringContaining('VERSAO=dev'),
+      expect.stringContaining('COMMIT=local'),
+    ]);
+    // a imagem construída sem o build arg traz COMMIT=desconhecido (Dockerfile): também avisa
+    expect(avisosDaConfig(lerConfig({ ...PRODUCAO, COMMIT: 'desconhecido' }))).toEqual([
+      expect.stringContaining('COMMIT=desconhecido'),
+    ]);
+    expect(avisosDaConfig(lerConfig({ ...PRODUCAO }))).toEqual([]);
+    expect(avisosDaConfig(lerConfig({ ...BASE }))).toEqual([]);
+  });
+});
+
+// A homologação com SMTP de verdade manda só para a lista
+describe('EMAIL_SO_PARA', () => {
+  it('lista vazia (produção) deixa todos; com a lista, só o endereço inteiro ou o domínio com @', async () => {
+    const { destinoPermitido } = await import('../infra/email/email.service.js');
+    expect(destinoPermitido('qualquer@exemplo.com', [])).toBe(true);
+    const lista = lerConfig({ ...BASE, EMAIL_SO_PARA: 'pessoa@perfisio.com.br, @exemplo.invalid' }).EMAIL_SO_PARA;
+    expect(destinoPermitido('Pessoa@PerFisio.com.br', lista)).toBe(true);
+    expect(destinoPermitido('outra@exemplo.invalid', lista)).toBe(true);
+    expect(destinoPermitido('paciente.real@gmail.com', lista)).toBe(false);
+    expect(destinoPermitido('alguem@naoexemplo.invalid.com', lista)).toBe(false);
+  });
+});

@@ -1,0 +1,252 @@
+import { existsSync } from 'node:fs';
+import { z } from 'zod';
+
+// Lista separada por vírgula, sem itens vazios: "a, b,," vira ["a", "b"]
+const lista = z
+  .string()
+  .default('')
+  .transform((valor) =>
+    valor
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean),
+  );
+
+// "1"/"true"/"sim" = ligado; o resto = desligado. z.coerce.boolean() trataria
+// "0" e "false" como verdadeiros (string não vazia).
+const booleano = (padrao: boolean) =>
+  z
+    .string()
+    .optional()
+    .transform((valor) => (valor === undefined || valor === '' ? padrao : /^(1|true|sim)$/i.test(valor)));
+
+const urlDoPostgres = z.url({ protocol: /^postgres(ql)?$/ });
+
+// Host que só existe na máquina: num link de e-mail ou numa URL assinada,
+// ele não abre para ninguém
+const HOST_LOCAL = /^(localhost|127(\.\d{1,3}){3}|0\.0\.0\.0|\[::1?\])$|\.localhost$/i;
+
+/** O host da URL é local (localhost, 127.x, ::1, *.localhost)? URL que não se lê não é local. */
+export function ehHostLocal(url: string): boolean {
+  try {
+    return HOST_LOCAL.test(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** A origem (esquema, host e porta) da URL; a URL que não se lê não tem origem. */
+export function origemDe(url: string): string | null {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
+
+/** O usuário de uma URL do Postgres (sem ler a senha); null se não der para ler. */
+function usuarioDoPostgres(url: string): string | null {
+  try {
+    return decodeURIComponent(new URL(url).username) || null;
+  } catch {
+    return null;
+  }
+}
+
+const esquema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    // Onde a API roda. NODE_ENV=production vale para a homologação e para a
+    // produção (as duas no Dokploy, com as mesmas recusas); AMBIENTE diz qual
+    // das duas, para o /api/saude e para o que muda entre elas.
+    AMBIENTE: z.enum(['desenvolvimento', 'homologacao', 'producao']).default('desenvolvimento'),
+    PORTA: z.coerce.number().int().positive().default(3200),
+
+    // A API conecta com o papel da aplicação (pf_app): sem posse das tabelas e
+    // sem BYPASSRLS. As migrations usam outro papel (DATABASE_URL_MIGRACOES).
+    DATABASE_URL: urlDoPostgres,
+    BANCO_POOL_MAX: z.coerce.number().int().positive().default(10),
+    // O dono do schema (pf_dono), só para o scripts/migrar.ts e o
+    // scripts/iniciar.sh. Em produção, o processo da API nunca a tem: o
+    // iniciar.sh a tira do ambiente antes de subir a API, e o main.ts recusa
+    // subir com ela (src/infra/banco/conferencia-do-papel.ts).
+    DATABASE_URL_MIGRACOES: urlDoPostgres.optional(),
+    // Lido pelo scripts/iniciar.sh (a subida da imagem): 1 migra antes de a
+    // API escutar; 0 só sobe (e a API recusa subir com migration pendente)
+    MIGRAR_NA_SUBIDA: booleano(true),
+
+    // Origens que podem chamar a API pelo navegador, além das do APP_URL e do
+    // SITE_URL (que sempre valem). O front chama com Bearer, sem cookie. Os
+    // domínios próprios das clínicas entram na parte do público e dos domínios.
+    ORIGENS: lista,
+
+    // Quantos proxies confiáveis ficam na frente da API (o Traefik do
+    // Dokploy, a Cloudflare). Sem isso, req.ip é o do proxy, e o limite de
+    // requisições e o registro de acesso passam a valer para todo mundo ao
+    // mesmo tempo.
+    CONFIAR_PROXY: z.coerce.number().int().min(0).default(0),
+    // CONFIAR_PROXY=2 (a Cloudflare com proxy na frente do Traefik) só vale
+    // se o Traefik confia nas faixas da Cloudflare (forwardedHeaders.trustedIPs).
+    // Sem isso, o Traefik troca o X-Forwarded-For pelo IP da borda, e todo
+    // cliente vira um IP da Cloudflare.
+    TRAEFIK_CONFIA_NA_CLOUDFLARE: booleano(false),
+
+    LOG_NIVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+
+    // Expostos em /api/saude; o pipeline de deploy preenche
+    VERSAO: z.string().default('dev'),
+    COMMIT: z.string().default('local'),
+
+    // 32 bytes em base64: cifra os segredos guardados no banco (o do 2FA,
+    // por exemplo) e assina os códigos de pouca entropia. Trocar invalida o
+    // que foi cifrado com a anterior.
+    CHAVE_CIFRAGEM: z
+      .string()
+      .refine((valor) => Buffer.from(valor, 'base64').length === 32, 'precisa ter 32 bytes em base64'),
+
+    // O sistema (app.perfisio.com.br): a base dos links dos e-mails
+    // (confirmar, nova senha, convite). O servidor monta o link; nunca vem
+    // do navegador.
+    APP_URL: z.url().default('http://localhost:3200'),
+    // O site público (www.perfisio.com.br): o diretório, os perfis, a loja
+    SITE_URL: z.url().default('http://localhost:3200'),
+
+    SMTP_URL: z.string().default('smtp://localhost:1026'),
+    EMAIL_REMETENTE: z.string().default('PerFisio <nao-responda@perfisio.com.br>'),
+    // Homologação com SMTP de verdade: só estes destinos recebem (endereço
+    // inteiro ou @dominio), o resto fica só no log, sem o endereço. Vazio =
+    // todos (produção; e a homologação com o Mailpit).
+    EMAIL_SO_PARA: lista,
+
+    // Captcha das rotas públicas que criam coisa (Turnstile, da Cloudflare).
+    // Vazio = desligado, aceito só fora de produção.
+    TURNSTILE_SECRET: z.string().default(''),
+
+    // Rotinas agendadas (expurgos). Com várias instâncias, cada rodada roda
+    // numa só (trava do Postgres). Desligar só para depurar.
+    ROTINAS_LIGADAS: booleano(true),
+
+    // ---- Arquivos ----
+    // Qualquer serviço compatível com S3 (SeaweedFS no desenvolvimento). A
+    // credencial vem sempre daqui: a cadeia padrão da AWS (~/.aws, variáveis
+    // AWS_*) nunca é consultada, para nada cair numa conta errada.
+    ARQUIVOS_ENDPOINT: z.url().default('http://localhost:8334'),
+    ARQUIVOS_REGIAO: z.string().default('us-east-1'),
+    // O balde privado: anexos de paciente, documentos. Só por URL assinada e curta.
+    ARQUIVOS_BALDE: z.string().default('perfisio'),
+    ARQUIVOS_CHAVE_ID: z.string().default(''),
+    ARQUIVOS_CHAVE_SEGREDO: z.string().default(''),
+    // Endereço virtual (balde no host) ou por caminho (SeaweedFS, MinIO)
+    ARQUIVOS_POR_CAMINHO: booleano(true),
+    // O balde público: imagens lidas sem assinatura atrás do CDN (foto do
+    // perfil, imagens da loja e dos cursos). Outro balde, com a mesma
+    // credencial; a configuração recusa o mesmo nome do privado. A URL é a
+    // do CDN.
+    ARQUIVOS_PUBLICO_BALDE: z.string().default('perfisio-publico'),
+    ARQUIVOS_PUBLICO_URL: z.url().default('http://localhost:8334/perfisio-publico'),
+  })
+  .superRefine((config, ctx) => {
+    const problema = (chave: keyof typeof config, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [chave], message });
+
+    // Público e privado no mesmo balde: anexo de paciente atrás do CDN
+    if (config.ARQUIVOS_PUBLICO_BALDE === config.ARQUIVOS_BALDE) {
+      problema('ARQUIVOS_PUBLICO_BALDE', 'precisa ser outro balde, não o privado');
+    }
+    // A API com a credencial do dono passa por cima da RLS (o dono das tabelas não passa por ela)
+    if (config.DATABASE_URL_MIGRACOES) {
+      const app = usuarioDoPostgres(config.DATABASE_URL);
+      if (
+        config.DATABASE_URL_MIGRACOES === config.DATABASE_URL ||
+        (app && app === usuarioDoPostgres(config.DATABASE_URL_MIGRACOES))
+      ) {
+        problema('DATABASE_URL', 'precisa ser o papel da aplicação (pf_app), não o mesmo do DATABASE_URL_MIGRACOES');
+      }
+    }
+    // O ambiente e o NODE_ENV andam juntos: a homologação e a produção rodam a
+    // imagem (NODE_ENV=production); o desenvolvimento e os testes, não
+    if (config.NODE_ENV === 'production' && config.AMBIENTE === 'desenvolvimento') {
+      problema('AMBIENTE', 'com NODE_ENV=production, precisa ser homologacao ou producao');
+    }
+    if (config.NODE_ENV !== 'production' && config.AMBIENTE !== 'desenvolvimento') {
+      problema('AMBIENTE', `${config.AMBIENTE} só com NODE_ENV=production`);
+    }
+
+    if (config.NODE_ENV !== 'production') return;
+
+    // O que passaria em produção com o padrão do desenvolvimento e quebraria calado lá dentro
+    if (!config.ARQUIVOS_PUBLICO_URL.startsWith('https://')) {
+      problema('ARQUIVOS_PUBLICO_URL', 'precisa ser https em produção');
+    }
+    if (!config.TURNSTILE_SECRET) problema('TURNSTILE_SECRET', 'obrigatório em produção');
+    for (const chave of ['ARQUIVOS_CHAVE_ID', 'ARQUIVOS_CHAVE_SEGREDO'] as const) {
+      if (!config[chave]) problema(chave, 'obrigatório em produção');
+    }
+    // Atrás do Traefik (e da Cloudflare), sem confiar no proxy todo mundo
+    // vira um IP só: o limite de tentativas trava todos de uma vez e o
+    // registro de acesso (Marco Civil) grava o IP do proxy
+    if (config.CONFIAR_PROXY < 1) {
+      problema('CONFIAR_PROXY', 'precisa ser 1 (Traefik) ou 2 (Cloudflare com proxy + Traefik) em produção');
+    }
+    if (config.CONFIAR_PROXY > 2 || (config.CONFIAR_PROXY === 2 && !config.TRAEFIK_CONFIA_NA_CLOUDFLARE)) {
+      problema(
+        'CONFIAR_PROXY',
+        'acima de 1 em produção só com a Cloudflare em proxy e o Traefik confiando nas faixas dela: ' +
+          'CONFIAR_PROXY=2 com TRAEFIK_CONFIA_NA_CLOUDFLARE=1; sem proxy, 1',
+      );
+    }
+    // Os endereços que saem em e-mail, em link ou na URL assinada: o
+    // navegador de outra pessoa abre, então https e nunca localhost
+    for (const chave of ['APP_URL', 'SITE_URL', 'ARQUIVOS_ENDPOINT'] as const) {
+      const valor = config[chave];
+      if (!valor.startsWith('https://') || ehHostLocal(valor)) {
+        problema(chave, 'precisa ser https e não localhost em produção');
+      }
+    }
+    const ruins = config.ORIGENS.filter((origem) => !origem.startsWith('https://') || ehHostLocal(origem));
+    if (ruins.length > 0) problema('ORIGENS', `só https e sem localhost em produção (${ruins.join(', ')})`);
+    // O e-mail falha depois do commit, só com uma linha de log: o Mailpit
+    // da homologação tem host interno próprio, nunca localhost
+    if (ehHostLocal(config.SMTP_URL)) problema('SMTP_URL', 'não pode ser localhost em produção');
+  });
+
+export type Config = z.infer<typeof esquema>;
+
+/**
+ * O que não impede a subida mas merece aviso no log: sem o pipeline, a
+ * versão e o commit vêm do Environment do Dokploy ou do build arg;
+ * esquecidos, o /api/saude diz "dev"/"local" e o deploy não se confere.
+ */
+export function avisosDaConfig(config: Config): string[] {
+  const avisos: string[] = [];
+  if (config.NODE_ENV === 'production') {
+    if (config.VERSAO === 'dev') avisos.push('VERSAO=dev em produção: o /api/saude não diz qual versão subiu');
+    // "local" é o padrão fora da imagem; "desconhecido", o da imagem construída sem o build arg (Dockerfile)
+    if (config.COMMIT === 'local' || config.COMMIT === 'desconhecido') {
+      avisos.push(`COMMIT=${config.COMMIT} em produção: o /api/saude não diz qual commit subiu`);
+    }
+  }
+  return avisos;
+}
+
+export const CONFIG = Symbol('CONFIG');
+
+/**
+ * Lê e valida as variáveis de ambiente. Falha na subida, com a lista do que
+ * está errado, em vez de deixar a API no ar com configuração quebrada.
+ *
+ * Fora de produção, carrega o .env da pasta do backend se ele existir.
+ */
+export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  if (env === process.env && env.NODE_ENV !== 'production' && existsSync('.env')) {
+    process.loadEnvFile('.env');
+  }
+  const resultado = esquema.safeParse(env);
+  if (!resultado.success) {
+    const problemas = resultado.error.issues
+      .map((issue) => `  - ${issue.path.join('.') || '(raiz)'}: ${issue.message}`)
+      .join('\n');
+    throw new Error(`Configuração inválida:\n${problemas}`);
+  }
+  return resultado.data;
+}

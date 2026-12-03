@@ -1,0 +1,173 @@
+# API do PerFisio
+
+NestJS 12 + PostgreSQL 17 + Kysely. É a API nova do PerFisio, que substitui, parte por parte, o Express de `../server/server.js`. O front (as páginas HTML da raiz, `app/`, `admin/`, `assets/`) chama a API com caminho relativo, `/api/...`, e o token no `Authorization: Bearer`: o prefixo de todas as rotas é `api`.
+
+Esta é a **fundação**: a infraestrutura que todas as partes usam (banco com RLS, contexto da requisição, erros, validação, logs, e-mail, arquivos, rotinas, saúde) e o acesso fechado por padrão. Nenhuma regra de negócio ainda: elas chegam nas [próximas partes](#próximas-partes).
+
+## Rodar no desenvolvimento
+
+Precisa de Node 24 e Docker.
+
+```sh
+cp .env.example .env     # e preencha a CHAVE_CIFRAGEM: openssl rand -base64 32
+docker compose up -d     # Postgres (5434), SeaweedFS/S3 (8334) e Mailpit (8026 web, 1026 SMTP)
+npm ci
+npm run migrar           # aplica as migrations como pf_dono
+npm run dev              # API em http://localhost:3200
+```
+
+- Saúde: `GET http://localhost:3200/api/saude` (com o banco) e `GET http://localhost:3200/api/saude/vivo` (sem tocar o banco)
+- OpenAPI: `http://localhost:3200/api/docs` (fora de produção)
+- E-mails enviados: `http://localhost:8026`
+
+As portas fogem das de outros projetos da máquina (3000, 3010, 3100, 5433, 8333, 8025 e 1025 já têm dono). Para parar: `docker compose down` (os dados ficam nos volumes; `docker compose down -v` apaga).
+
+## As pastas
+
+```
+migrations/              SQL puro, numerado (0001_fundacao.sql, ...), aplicado pelo npm run migrar
+scripts/
+  migrar.ts              aplica as migrations com o DATABASE_URL_MIGRACOES (pf_dono)
+  iniciar.sh             a subida do container: migra, tira a credencial do dono e sobe a API
+  conferir-migracoes.mjs a peneira do CI: ordem, migration aplicada intocada, contrato
+  postgres/              papeis.sql (pf_dono, pf_app e o banco) e o 01-papeis.sh do docker-compose
+  banco/                 privilegios.sql (gerado) e o gerador dele
+  seaweedfs/s3.json      as credenciais do S3 de desenvolvimento
+src/
+  main.ts                sobe a API (recusa a credencial do dono no processo, em produção)
+  configurar-app.ts      helmet, limite do corpo, trust proxy, CORS, prefixo api, desligamento
+  app.module.ts          liga os módulos de infraestrutura, os guards, o filtro e o pipe
+  config/                a configuração (zod), validada na subida
+  infra/
+    acesso/              AcessoGuard (fechado por padrão) e os decoradores (@Publico, @DoPublico)
+    arquivos/            S3 por aws4fetch: balde privado (URL assinada) e público (CDN); tipo pelo conteúdo
+    auditoria/           quem fez o quê, na mesma transação da ação
+    banco/               Kysely, transação por requisição, contexto no Postgres, migrador, conferências
+    captcha/             Turnstile
+    contexto/            quem chama (usuário, clínica, papel, escopo, IP, id da requisição)
+    cors/                as origens confiáveis
+    cripto/              cifra AES-256-GCM, HMAC, tokens aleatórios
+    datas/               relógio da API e o "hoje" em America/Sao_Paulo
+    email/               SMTP (nodemailer), modelos do banco, envio depois do commit
+    erros/               ErroDeNegocio, o filtro, a tradução dos erros do Postgres, a validação
+    idempotencia/        Idempotency-Key
+    ids/                 uuid da rota em minúsculas
+    limites/             limite de tentativas por chave
+    logs/                pino, sem IP, sem query e sem credencial
+    paginacao/           cursor (keyset)
+    registro-de-acesso/  Marco Civil, art. 15
+    rotinas/             rotinas agendadas, uma instância por vez
+    saude/               /api/saude e /api/saude/vivo
+    versao/              If-Match com atualizado_em
+  modulos/               (a criar) os módulos de negócio, um por parte
+test/
+  apoio/                 Postgres de teste, banco por arquivo, app de teste, contexto
+  banco/                 migrations, migrador, privilégios, contexto, conexões
+  isolamento/            a RLS de cada tabela
+  e2e/                   a API por HTTP
+  integracao/            o adaptador S3 contra um SeaweedFS de verdade
+  operacao/              papéis, privilegios.sql, iniciar.sh, a peneira das migrations
+```
+
+## Convenções
+
+### Acesso
+
+- **Padrão fechado:** o `AcessoGuard` é global. Toda rota sem `@Publico()` responde **401** (`NAO_AUTENTICADO`), mesmo que alguém esqueça de pôr a regra. Rota sem login que lê dado das clínicas (o diretório, o perfil público) usa `@DoPublico()`: a transação roda no escopo `publico`, e só as políticas públicas do banco decidem o que sai.
+- A parte de identidade e acesso traz a sessão (o Bearer do front), a clínica ativa e os decoradores de quem pode o quê (`@Papeis('gestor')`, ...), em `src/infra/acesso/decoradores.ts`, e preenche no guard o contexto (`usuarioId`, `clinicaId`, `papel`).
+- O guard roda antes dos interceptors: o contexto já está no lugar quando a transação abre.
+
+### Banco, transação e RLS
+
+- **Uma transação por requisição** (`TransacaoInterceptor`): erro no handler desfaz tudo o que ele gravou. Repositório consulta por `BancoService.db()`; fora de transação (ou numa rota `@SemTransacao()`), a consulta falha em vez de rodar sem contexto.
+- **O contexto vai ao Postgres** a cada transação, por `set_config(..., true)` (local à transação, nunca grudado na conexão do pool): `app.request_id`, `app.usuario_id`, `app.clinica_id`, `app.papel`, `app.escopo` e `app.ip`. No banco, as funções `app.request_id_atual()`, `app.usuario_atual()`, `app.clinica_atual()`, `app.papel_atual()`, `app.escopo_atual()` e `app.ip_atual()` leem esses valores (a 0001).
+- **RLS em toda tabela, com política.** Um teste (`test/isolamento/rls.spec.ts`) quebra se uma tabela do `public` não tiver a RLS ligada ou não tiver política. Tabela de dado de clínica usa a fronteira:
+  ```sql
+  alter table <tabela> enable row level security;
+  create policy fronteira on <tabela>
+    using (app.na_fronteira(clinica_id)) with check (app.na_fronteira(clinica_id));
+  ```
+  A linha é da clínica ativa, ou a requisição declarou o escopo `plataforma`.
+- **Os escopos:** comando e rotina usam `BancoService.comoPlataforma()`; dentro de uma requisição, a leitura pontual que cruza clínicas usa `lerComoPlataforma()`, e a pública, `lerComoPublico()` (as duas na mesma transação, com savepoint, devolvendo o contexto no fim). `emTransacaoPropria()` abre outra transação do pool, para o que não pode ir junto com a da requisição.
+- **Depois do commit:** e-mail e qualquer efeito fora do banco vão por `BancoService.depoisDoCommit()`: nada sai sobre o que foi desfeito.
+- **Dois papéis:** `pf_dono` é dono do banco e do schema e só roda migrations (`DATABASE_URL_MIGRACOES`); `pf_app` é o da API (`DATABASE_URL`), sem ser dono de nada, sem superusuário e sem `BYPASSRLS`, com `GRANT` explícito tabela a tabela. O `pf_app` não roda DDL (um teste confere).
+- **Datas:** `date` vem do banco como texto (`'2026-10-02'`), `numeric` como texto (dinheiro não passa por ponto flutuante). O "hoje" de negócio é o de `America/Sao_Paulo` (`Calendario.hoje()`), pelo relógio da API (`Relogio`), que os testes param num instante escolhido. Carimbos (`criado_em`, `*_em`) vêm do banco.
+- **Ids:** `@Param('id', ID_DA_ROTA)` (400 se não for uuid, e sempre em minúsculas); no corpo, `@Transform(minusculo)` antes do `@IsUUID`.
+
+### Erros e validação
+
+- Todo erro sai no mesmo formato: `{ error, codigo, campo?, detalhes?, requestId }`. O `error` é a frase em português para a tela; o `codigo` é estável e é o que o front usa para decidir (nunca o texto). O `requestId` é o que o suporte pede para achar o caso no log.
+- Erro de regra: `throw new ErroDeNegocio('CODIGO', 'Frase para a pessoa.', status, campo?)`. O status padrão é **422**.
+- Os códigos e status do padrão:
+  - **400** `REQUISICAO_INVALIDA`, `IDENTIFICADOR_INVALIDO`, `CURSOR_INVALIDO`, `VERSAO_INVALIDA`, `CHAVE_DE_IDEMPOTENCIA_INVALIDA`;
+  - **401** `NAO_AUTENTICADO`; **403** `SEM_PERMISSAO`; **404** `NAO_ENCONTRADO`;
+  - **409** `DUPLICADO` (UNIQUE ou EXCLUDE), `EM_USO` (FK no delete), `CONFLITO_CONCORRENCIA`, `VERSAO_DESATUALIZADA`;
+  - **413** `CONTEUDO_GRANDE_DEMAIS` (corpo acima de 1 MB), `ARQUIVO_GRANDE_DEMAIS`;
+  - **422** `DADOS_INVALIDOS`, `CAMPO_NAO_PERMITIDO`, `CAMPO_OBRIGATORIO`, `REFERENCIA_INVALIDA`, `REGRA_DE_NEGOCIO` (o `raise` do banco), `TIPO_DE_ARQUIVO_INVALIDO`, `CHAVE_DE_IDEMPOTENCIA_REUSADA`;
+  - **428** `VERSAO_OBRIGATORIA`; **429** `LIMITE_DE_REQUISICOES`, `LIMITE_DE_TENTATIVAS`;
+  - **500** `ERRO_INTERNO`; **503** `BANCO_INDISPONIVEL`, `TEMPO_ESGOTADO`.
+- Mensagem interna (do Postgres, do Node, de biblioteca) nunca chega ao cliente. Constraint que o usuário pode violar ganha a frase em `src/infra/erros/mensagens-do-banco.ts`; a que não estiver lá cai na genérica.
+- **Validação de entrada:** DTO com class-validator. Só passam os campos que o DTO declara: campo desconhecido dá 422 `CAMPO_NAO_PERMITIDO`, em vez de ser ignorado. A frase de cada regra fica no próprio DTO, em português; a regra sem frase própria ganha uma frase em português com o limite.
+
+### Escritas
+
+- **Idempotency-Key:** a escrita com o header e com usuário no contexto grava a resposta (24 h, por conta, com RLS). A repetição com a mesma chave devolve a resposta da primeira vez (`Idempotency-Replayed: true`), sem gravar de novo. Rota cuja resposta não pode ficar guardada (dado clínico) usa `@SemIdempotencia()`.
+- **Controle de versão:** toda tabela tem `atualizado_em`, mantido pelo gatilho (`select app.instalar_triggers('<tabela>')` na migration). O GET devolve a versão (`versao(sql.ref('t.atualizado_em'))`), o PATCH a manda em `If-Match` (`@VersaoLida()`) e grava só `where naVersao(versao)`: quem gravou no meio ganha 409 `VERSAO_DESATUALIZADA`, em vez de a última escrita apagar a anterior.
+- **Listas que crescem sem parar:** cursor por (momento, id) (`src/infra/paginacao/cursor.ts`), nunca `offset`.
+- **Auditoria:** `AuditoriaService.registrar({ acao, recurso, recursoId, detalhes })`, na mesma transação da ação. Quem, papel, clínica, IP e id da requisição vêm do contexto, pelos defaults da tabela. Nunca conteúdo clínico, senha ou token nos detalhes.
+
+### O resto da infraestrutura
+
+- **Logs:** pino, uma linha por requisição com id, método, rota (sem query string) e status. Sem IP, sem corpo, sem cabeçalho de credencial. O IP fica só no **registro de acesso** (Marco Civil, art. 15), gravado depois da resposta numa tabela em que a API só insere.
+- **E-mail:** `EmailService.enviarModelo(chave, para, variaveis)` lê o modelo de `modelos_email` (sintaxe `{{ .Variavel }}`, valor escapado no HTML, assunto numa linha só) e agenda o envio para depois do commit. Os modelos nascem por migration; a parte que manda e-mail cria o seu e troca o tipo `ModeloDeEmail` pela união das chaves. Na homologação com SMTP de verdade, `EMAIL_SO_PARA` restringe os destinos.
+- **Arquivos:** qualquer S3 (SeaweedFS no desenvolvimento), pela credencial da configuração e nunca pela cadeia da AWS.
+  - O **privado** (anexos de paciente, documentos): só por URL assinada e curta; `conferirArquivo()` confere presença, tamanho e o tipo **pelo conteúdo** (nunca pelo nome nem pelo que o navegador declarou), recusando macro, Office antigo e DTD; `guardarComLinha()` apaga o objeto se a gravação da linha falhar.
+  - O **público** (fotos de perfil, logo da clínica, posts, loja, cursos): só imagem conferida pelo conteúdo (`tipoDeImagemPublica()`), sem os metadados (`tirarMetadados()`), com chave do servidor (`chavePublica(prefixo, dono, id, tipo)`), atrás do CDN com cache de um ano. Os dois armazenamentos recusam a chave um do outro.
+- **Rotinas agendadas:** `RotinasService.registrar({ nome, intervaloMs, executar })` no `onModuleInit`. Rodam no escopo da plataforma, numa transação, e só numa instância por vez (`pg_try_advisory_xact_lock`); a primeira volta sai entre 30 s e 5 min depois de subir; o estado de cada uma aparece no `/api/saude`. Nos testes ficam desligadas, e os testes chamam `executarAgora(nome)`. Hoje: `expurgo-de-repeticoes` (diária, apaga as respostas guardadas há mais de 24 h).
+- **Limites:** 300 requisições por minuto por IP (o `ThrottlerGuard`, antes do acesso); login, 2FA e links têm limite próprio por chave (`Limitador`, 429 `LIMITE_DE_TENTATIVAS`). A saúde fica fora do limite.
+- **Captcha:** `Captcha.verificar(token, ip)` nas rotas públicas que criam coisa (Turnstile, `TURNSTILE_SECRET`). Sem segredo, fica desligado, o que só vale fora de produção.
+- **Cifra:** `Cifra` (AES-256-GCM com a `CHAVE_CIFRAGEM`) para segredo guardado no banco; `hmac()` para o código de pouca entropia; `tokenAleatorio()` e `hashDeToken()` para os links.
+- **CORS:** só o sistema (`APP_URL`), o site (`SITE_URL`) e as `ORIGENS`, sem credencial (o front usa Bearer). As respostas saem com `Cache-Control: no-store` e os cabeçalhos do helmet.
+
+## Testes
+
+```sh
+npm test
+```
+
+Cada execução sobe um Postgres 17 descartável (Testcontainers; o Docker precisa estar rodando), cria os papéis pelo `scripts/postgres/papeis.sql`, aplica as migrations num banco modelo e clona um banco por arquivo de teste. Os testes conectam como `pf_app`, o mesmo papel da API, nunca como superusuário: senão os testes de privilégio e de RLS passariam sem provar nada. Os de `test/integracao/` sobem também um SeaweedFS.
+
+- `src/**/*.spec.ts`: unidade, ao lado do código.
+- `test/e2e/`: a API por HTTP (`criarAppDeTeste`, o `AppModule` de verdade, com controllers de teste para exercitar a infraestrutura).
+
+Antes de commitar: `npm run lint && npm run format:check && npm run typecheck && npm test`.
+
+## Banco
+
+- Migrations em SQL puro, numeradas (`migrations/<NNNN>_<nome>.sql`), aplicadas em ordem e todas numa transação pelo `npm run migrar`. Número repetido é recusado. **Migration aplicada não se edita:** a mudança vira a próxima.
+- Toda tabela nova, na própria migration: `grant` só do que a API precisa, RLS ligada com política, e `app.instalar_triggers` se tiver `atualizado_em`.
+- Depois de mudar o schema:
+  - `npm run tipos` regenera `src/infra/banco/tipos.gerados.ts` (do banco de desenvolvimento migrado);
+  - `npm run privilegios` regenera `scripts/banco/privilegios.sql` (os GRANT e REVOKE, para reaplicar depois de restaurar um backup). Um teste quebra se ele estiver velho; `npm run privilegios -- --conferir` só confere.
+- **Expandir antes de contrair:** a imagem anterior tem de funcionar sobre o banco migrado (o rollback e o deploy `start-first` dependem disso). O que contrai (`drop`, `rename`, `set not null`…) vai num deploy seguinte, com o comentário `-- contrato: <motivo>`; `node scripts/conferir-migracoes.mjs <base>` recusa sem ele.
+- Ao instalar ou atualizar dependência, confira que o `package-lock.json` manteve os binários nativos de todas as plataformas (Rolldown, oxlint, lightningcss): instalações parciais do npm os apagam, e o `npm ci` de outra máquina quebra. Se sumirem: `rm -rf node_modules package-lock.json && npm install`. O `vite` está nas devDependencies por isso: só como par do vitest, o npm apagava os binários do Rolldown a cada `npm install`.
+
+## Deploy
+
+Homologação e produção no Dokploy, pela imagem do `Dockerfile` (porta 3200, `HEALTHCHECK` no `/api/saude/vivo`).
+
+- **As migrations rodam na subida do container**, pelo `scripts/iniciar.sh` (o `CMD` da imagem), com o `DATABASE_URL_MIGRACOES` (o `pf_dono`). A API sobe depois, por `exec env -u DATABASE_URL_MIGRACOES`: a credencial do dono nunca chega ao processo dela. Com `MIGRAR_NA_SUBIDA=0`, só sobe.
+- **Em produção, a API recusa subir** com o dono ou um superusuário no `DATABASE_URL`, com o `DATABASE_URL_MIGRACOES` no próprio ambiente, com migration pendente e com os padrões do desenvolvimento na configuração (localhost, http, sem captcha, sem credencial de arquivos, sem `CONFIAR_PROXY`).
+- **`CONFIAR_PROXY`:** `1` atrás do Traefik do Dokploy (a Cloudflare só DNS); `2` só com a Cloudflare em proxy e o Traefik confiando nas faixas dela (`TRAEFIK_CONFIA_NA_CLOUDFLARE=1`). Com o valor errado, todo cliente vira o IP do proxy.
+- **Os papéis** nascem do `scripts/postgres/papeis.sql` (`psql -v ON_ERROR_STOP=1 -U postgres -d postgres -v dono_senha=... -v app_senha=... -f papeis.sql`), no Postgres do Dokploy, antes do primeiro deploy. Depois de restaurar um backup, reaplique o `scripts/banco/privilegios.sql`.
+- **A configuração** vem toda de variável de ambiente: a lista comentada está no `.env.example` e é validada na subida pelo `src/config/config.ts`. `AMBIENTE` diz `homologacao` ou `producao`; o `/api/saude` mostra o ambiente, a versão, o commit e a última migration.
+
+## Próximas partes
+
+1. **Identidade e acesso:** contas, login (o Bearer do front), sessões revogáveis, 2FA, links de e-mail, papéis (`@Papeis`), a clínica ativa, o superadmin (escopo `plataforma`).
+2. **Clínica e equipe:** a clínica, os fisioterapeutas, convites, a equipe com comissões.
+3. **Clínico:** pacientes, agenda (recorrência e check-in), prontuário (evolução SOAP), anexos (o balde privado), exercícios e prescrições.
+4. **Comercial e financeiro:** leads e CRM, pacotes, pagamentos, convênios, despesas, relatórios.
+5. **Stripe e admin:** assinaturas, o webhook, o painel do superadmin.
+6. **Loja, cursos, vagas e Mari:** o catálogo e os pedidos, os cursos e as inscrições, as vagas e as candidaturas, a Mari.
+7. **Público, SEO e domínios:** o diretório e os perfis (`@DoPublico`), o sitemap, os domínios próprios das clínicas (no CORS também), os links curtos.

@@ -1,0 +1,97 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
+import { CONFIG, type Config } from '../../config/config.js';
+import { BancoService } from '../banco/banco.service.js';
+import { EnvioDeEmail, type MensagemDeEmail } from './envio.js';
+import { renderizarAssunto, renderizarHtml } from './modelos.js';
+
+/**
+ * A chave de um modelo de modelos_email. Nenhum modelo existe ainda: cada
+ * parte que manda e-mail cria o seu numa migration e troca este tipo pela
+ * união das chaves (`'confirmacao' | 'nova_senha' | …`), para o compilador
+ * pegar a chave errada.
+ */
+export type ModeloDeEmail = string;
+
+/**
+ * O destino entra na lista do EMAIL_SO_PARA (o endereço inteiro, ou
+ * "@dominio" para o domínio todo)? Lista vazia = todos (produção).
+ */
+export function destinoPermitido(para: string, lista: readonly string[]): boolean {
+  if (lista.length === 0) return true;
+  const destino = para.trim().toLowerCase();
+  return lista.some((item) => {
+    const permitido = item.trim().toLowerCase();
+    return permitido.startsWith('@') ? destino.endsWith(permitido) : destino === permitido;
+  });
+}
+
+@Injectable()
+export class EmailService {
+  constructor(
+    private readonly banco: BancoService,
+    private readonly envio: EnvioDeEmail,
+    @Inject(CONFIG) private readonly config: Config,
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext('Email');
+  }
+
+  /**
+   * Renderiza o modelo que a plataforma mantém no admin e agenda o envio para
+   * depois do commit: se a ação for desfeita, o e-mail não sai (um link de
+   * confirmação para um token que não existe só confundiria).
+   *
+   * Modelo desligado (ativo = false) não é enviado.
+   */
+  async enviarModelo(chave: ModeloDeEmail, para: string, variaveis: Record<string, string> = {}): Promise<void> {
+    const montado = await this.montarModelo(chave, para, variaveis);
+    if ('retido' in montado) return;
+    const { mensagem } = montado;
+    await this.banco.depoisDoCommit(async () => {
+      await this.envio.enviar(mensagem);
+      // Só o modelo vai para o log: o endereço é dado pessoal
+      this.logger.info({ modelo: chave }, 'E-mail enviado');
+    });
+  }
+
+  /**
+   * O e-mail montado, sem enviar: para quem precisa saber se saiu (um
+   * comando que manda direto pelo EnvioDeEmail e conta só o que o SMTP
+   * aceitou). `retido` diz por que não há o que enviar.
+   */
+  async montarModelo(
+    chave: ModeloDeEmail,
+    para: string,
+    variaveis: Record<string, string> = {},
+  ): Promise<{ mensagem: MensagemDeEmail } | { retido: string }> {
+    // Na transação de quem chama, se houver: outra conexão do pool de dentro dela travava a API com o pool cheio
+    const modelo = await this.banco
+      .conexaoAtual()
+      .selectFrom('modelos_email')
+      .select(['assunto', 'corpo', 'ativo'])
+      .where('chave', '=', chave)
+      .executeTakeFirst();
+    if (!modelo) {
+      this.logger.error({ modelo: chave }, 'Modelo de e-mail não existe');
+      return { retido: 'o modelo não existe' };
+    }
+    if (!modelo.ativo) {
+      this.logger.info({ modelo: chave }, 'Modelo de e-mail desligado: não enviado');
+      return { retido: 'o modelo está desligado' };
+    }
+    // Homologação com SMTP de verdade: só a lista recebe; o resto fica no log, sem o endereço
+    if (!destinoPermitido(para, this.config.EMAIL_SO_PARA)) {
+      this.logger.info({ modelo: chave }, 'E-mail retido: o destino está fora do EMAIL_SO_PARA');
+      return { retido: 'o destino está fora do EMAIL_SO_PARA' };
+    }
+    const valores = { SiteURL: this.config.APP_URL, Email: para, ...variaveis };
+    return {
+      mensagem: {
+        para,
+        assunto: renderizarAssunto(modelo.assunto, valores),
+        html: renderizarHtml(modelo.corpo, valores),
+      },
+    };
+  }
+}
