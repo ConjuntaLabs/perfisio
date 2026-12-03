@@ -13,3 +13,9 @@ data
 Dockerfile
 .dockerignore
 backend
+# o front (Dockerfile.front) copia só servidor/*.mjs e as páginas; o Dockerfile
+# da raiz (Express antigo, até a virada) só as páginas, server/ e package*.json
+docs
+servidor/testes
+**/*.md
+Dockerfile.*

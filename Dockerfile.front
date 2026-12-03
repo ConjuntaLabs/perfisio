@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1
+#
+# Imagem do `front` do PerFisio (servidor/README.md): o servidor Node sem
+# dependência que roteia por host, serve as páginas da lista de publicação
+# (servidor/publicacao.mjs) e repassa /api/* para a `api`.
+#
+#   docker build -f Dockerfile.front -t perfisio-front .
+#   docker run --rm -p 3000:3000 -e AMBIENTE=homologacao -e SITE_URL=… -e APP_URL=… \
+#     -e CURTO_URL=… -e API_URL_INTERNA=http://api:3200 -e ARQUIVOS_PUBLICO_URL=… \
+#     -e ARQUIVOS_ENDPOINT=… perfisio-front
+#
+# Sem `npm ci`: o servidor só usa o `node:`. A imagem leva o servidor e as
+# páginas, e mais nada (o .dockerignore tira backend/, docs/ e os testes do
+# contexto). Mesmo o que for copiado a mais só sai se estiver na lista.
+#
+# Até a virada, o `Dockerfile` da raiz continua montando o Express antigo.
+
+# A mesma base fixada da API (backend/Dockerfile)
+ARG NODE_IMAGEM=node:24.22.1-alpine3.24@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53
+
+FROM ${NODE_IMAGEM}
+ARG COMMIT=desconhecido
+LABEL org.opencontainers.image.title="perfisio-front" \
+      org.opencontainers.image.description="Front do PerFisio: páginas, roteamento por host e proxy da API" \
+      org.opencontainers.image.source="https://github.com/ConjuntaLabs/perfisio" \
+      org.opencontainers.image.revision="${COMMIT}"
+ENV NODE_ENV=production \
+    PORT=3000
+WORKDIR /app
+
+# o servidor (sem os testes) e as páginas publicadas, de dono root: o
+# processo, como `node`, só lê
+COPY servidor/*.mjs ./servidor/
+COPY *.html ./
+COPY app/*.html ./app/
+COPY admin/index.html ./admin/
+COPY assets ./assets
+
+USER node
+EXPOSE 3000
+# Não toca a API: com a API fora, o front segue de pé e responde 502 no /api
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["node", "servidor/saude.mjs"]
+CMD ["node", "servidor/iniciar.mjs"]
