@@ -150,7 +150,7 @@ export class ArmazenamentoS3Publico extends ArmazenamentoPublico {
     return listarChavesDoBalde(this.cliente, this.base, prefixo, 'Armazenamento público');
   }
 
-  /** Para o desenvolvimento: cria o balde se ainda não existir. */
+  /** Cria o balde se ainda não existir (a API chama a cada subida). */
   async garantirBalde(): Promise<void> {
     const resposta = await this.cliente.fetch(this.base, { method: 'PUT', signal: AbortSignal.timeout(10_000) });
     if (!resposta.ok && resposta.status !== 409)

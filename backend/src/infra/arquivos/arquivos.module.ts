@@ -12,13 +12,13 @@ import { FilaDeRemocao } from './fila-de-remocao.js';
       inject: [CONFIG],
       useFactory: (config: Config): Armazenamento => {
         const s3 = new ArmazenamentoS3(config);
-        if (config.NODE_ENV === 'development') {
-          // O SeaweedFS do docker-compose começa sem balde. Sem ele de pé, a
-          // API sobe mesmo assim: só o envio de arquivo falha.
-          s3.garantirBalde().catch((erro: unknown) =>
-            new Logger('Arquivos').warn(`Balde de arquivos indisponível: ${(erro as Error).message}`),
-          );
-        }
+        // O SeaweedFS de cada ambiente (o do docker-compose e o `arquivos` do
+        // Dokploy, só do PerFisio, com a chave da API como Admin) nasce sem
+        // balde: a API o garante a cada subida (HEAD e, se faltar, PUT). Sem o
+        // armazenamento de pé, a API sobe mesmo assim: só o envio de arquivo falha.
+        s3.garantirBalde().catch((erro: unknown) =>
+          new Logger('Arquivos').warn(`Balde de arquivos indisponível: ${(erro as Error).message}`),
+        );
         return s3;
       },
     },
@@ -28,11 +28,9 @@ import { FilaDeRemocao } from './fila-de-remocao.js';
       inject: [CONFIG],
       useFactory: (config: Config): ArmazenamentoPublico => {
         const s3 = new ArmazenamentoS3Publico(config);
-        if (config.NODE_ENV === 'development') {
-          s3.garantirBalde().catch((erro: unknown) =>
-            new Logger('Arquivos').warn(`Balde público indisponível: ${(erro as Error).message}`),
-          );
-        }
+        s3.garantirBalde().catch((erro: unknown) =>
+          new Logger('Arquivos').warn(`Balde público indisponível: ${(erro as Error).message}`),
+        );
         return s3;
       },
     },
