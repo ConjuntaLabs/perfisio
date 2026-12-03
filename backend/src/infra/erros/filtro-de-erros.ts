@@ -4,7 +4,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { traduzirErro } from './traduzir-erro.js';
 
 /**
- * Todo erro sai no mesmo formato: { error, codigo, campo?, requestId }.
+ * Todo erro sai no mesmo formato: { erro, codigo, campo?, detalhes?, requestId }.
  * O requestId é o que o suporte pede ao usuário para achar o caso no log.
  */
 @Catch()

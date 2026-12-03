@@ -12,8 +12,16 @@ import { idDaRequisicao } from './infra/logs/logs.js';
 export const PREFIXO_DA_API = 'api';
 
 // O front chama com Bearer (o token no localStorage), sem cookie: nenhuma
-// origem recebe credencial no CORS
-const HEADERS_PERMITIDOS = ['Authorization', 'Content-Type', 'Idempotency-Key', 'If-Match', 'X-Request-Id'];
+// origem recebe credencial no CORS. O X-Clinica escolhe a clínica ativa de
+// quem atende em mais de uma (assets/js/api.js).
+const HEADERS_PERMITIDOS = [
+  'Authorization',
+  'Content-Type',
+  'Idempotency-Key',
+  'If-Match',
+  'X-Clinica',
+  'X-Request-Id',
+];
 
 /**
  * Tudo o que vale para a aplicação inteira e não cabe em módulo. Usado

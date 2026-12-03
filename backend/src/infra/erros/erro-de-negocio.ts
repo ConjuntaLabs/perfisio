@@ -13,6 +13,6 @@ export class ErroDeNegocio extends HttpException {
     /** O que a tela precisa para decidir (ex.: com o que o horário conflita) */
     readonly detalhes?: Record<string, unknown>,
   ) {
-    super({ error: mensagem, codigo, ...(campo ? { campo } : {}), ...(detalhes ? { detalhes } : {}) }, status);
+    super({ erro: mensagem, codigo, ...(campo ? { campo } : {}), ...(detalhes ? { detalhes } : {}) }, status);
   }
 }

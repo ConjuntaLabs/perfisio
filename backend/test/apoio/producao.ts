@@ -12,8 +12,8 @@ export const VARIAVEIS_DE_PRODUCAO = {
   ARQUIVOS_CHAVE_SEGREDO: 'x',
   ARQUIVOS_ENDPOINT: 'https://br-se1.magaluobjects.com',
   ARQUIVOS_PUBLICO_URL: 'https://midia.perfisio.com.br/perfisio-publico',
-  // Só o Traefik na frente (a Cloudflare em DNS only)
-  CONFIAR_PROXY: '1',
+  // O Traefik e o serviço front na frente (a Cloudflare em DNS only)
+  CONFIAR_PROXY: '2',
   APP_URL: 'https://app.perfisio.com.br',
   SITE_URL: 'https://www.perfisio.com.br',
   ORIGENS: 'https://perfisio.com.br',

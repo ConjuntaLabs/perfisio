@@ -41,8 +41,8 @@ async function falha(tipo: new () => object, corpo: Record<string, unknown>) {
     await criarValidacao().transform(corpo, { type: 'body', metatype: tipo });
   } catch (e) {
     if (e instanceof ErroDeNegocio) {
-      const { error } = e.getResponse() as { error: string };
-      return { mensagem: error, codigo: e.codigo, campo: e.campo };
+      const { erro } = e.getResponse() as { erro: string };
+      return { mensagem: erro, codigo: e.codigo, campo: e.campo };
     }
     throw e;
   }
@@ -113,10 +113,12 @@ describe('mensagens da validação de entrada', () => {
     }
   });
 
-  it('campo desconhecido continua CAMPO_NAO_PERMITIDO', async () => {
-    expect(await falha(SemMensagens, { nome: 'a', intruso: 1 })).toMatchObject({
-      codigo: 'CAMPO_NAO_PERMITIDO',
-      campo: 'intruso',
-    });
+  it('campo desconhecido sai do corpo, sem erro (o front manda campos a mais: desenho 0.1)', async () => {
+    const limpo = await criarValidacao().transform(
+      { nome: 'a', intruso: 1, preco: null },
+      { type: 'body', metatype: SemMensagens },
+    );
+    expect(limpo).toEqual({ nome: 'a' });
+    expect(limpo).toBeInstanceOf(SemMensagens);
   });
 });

@@ -1,9 +1,15 @@
 import { HttpException, HttpStatus, PayloadTooLargeException } from '@nestjs/common';
 import { ErroDeNegocio } from './erro-de-negocio.js';
-import { MENSAGENS_DE_CHECK, MENSAGENS_DE_UNICIDADE } from './mensagens-do-banco.js';
+import {
+  CODIGOS_DE_UNICIDADE,
+  MENSAGENS_DE_CHECK,
+  MENSAGENS_DE_UNICIDADE,
+  REGRAS_DO_BANCO,
+} from './mensagens-do-banco.js';
 
 export interface CorpoDeErro {
-  error: string;
+  /** A frase para a tela: o front lê `data.erro` (assets/js/api.js, assets/js/conta.js) */
+  erro: string;
   codigo: string;
   campo?: string;
   detalhes?: Record<string, unknown>;
@@ -18,7 +24,7 @@ export interface ErroTraduzido {
 
 const GENERICO: ErroTraduzido = {
   status: HttpStatus.INTERNAL_SERVER_ERROR,
-  corpo: { error: 'Algo deu errado. Tente de novo em instantes.', codigo: 'ERRO_INTERNO' },
+  corpo: { erro: 'Algo deu errado. Tente de novo em instantes.', codigo: 'ERRO_INTERNO' },
   interno: true,
 };
 
@@ -54,9 +60,9 @@ const ERROS_DE_CONEXAO = new Set([
 ]);
 
 function traduzirPostgres(erro: ErroDoPostgres): ErroTraduzido {
-  const r = (status: number, codigo: string, error: string, campo?: string): ErroTraduzido => ({
+  const r = (status: number, codigo: string, frase: string, campo?: string): ErroTraduzido => ({
     status,
-    corpo: { error, codigo, ...(campo ? { campo } : {}) },
+    corpo: { erro: frase, codigo, ...(campo ? { campo } : {}) },
     interno: false,
   });
 
@@ -64,7 +70,7 @@ function traduzirPostgres(erro: ErroDoPostgres): ErroTraduzido {
     case '23505':
       return r(
         HttpStatus.CONFLICT,
-        'DUPLICADO',
+        (erro.constraint && CODIGOS_DE_UNICIDADE[erro.constraint]) ?? 'DUPLICADO',
         (erro.constraint && MENSAGENS_DE_UNICIDADE[erro.constraint]) ?? 'Esse registro já existe.',
       );
     case '23P01':
@@ -99,9 +105,14 @@ function traduzirPostgres(erro: ErroDoPostgres): ErroTraduzido {
     case '22007':
     case '22008':
       return r(HttpStatus.UNPROCESSABLE_ENTITY, 'DADOS_INVALIDOS', 'Dados inválidos.');
-    case 'P0001':
-      // Erro levantado de propósito no banco, já escrito para o usuário
-      return r(HttpStatus.UNPROCESSABLE_ENTITY, 'REGRA_DE_NEGOCIO', erro.message);
+    case 'P0001': {
+      // Erro levantado de propósito no banco, já escrito para o usuário; a
+      // regra com nome (using constraint) tem status e código próprios
+      const regra = erro.constraint ? REGRAS_DO_BANCO[erro.constraint] : undefined;
+      return regra
+        ? r(regra.status, regra.codigo, erro.message)
+        : r(HttpStatus.UNPROCESSABLE_ENTITY, 'REGRA_DE_NEGOCIO', erro.message);
+    }
     case '42501':
       // Privilégio ou RLS de fronteira barrou: o guard e o serviço deveriam
       // ter barrado antes. É bug (ou ataque) e vai para o log.
@@ -165,7 +176,7 @@ export function traduzirErro(erro: unknown): ErroTraduzido {
     return {
       status: erro.getStatus(),
       corpo: {
-        error: erro.mensagem,
+        erro: erro.mensagem,
         codigo: erro.codigo,
         ...(erro.campo ? { campo: erro.campo } : {}),
         ...(erro.detalhes ? { detalhes: erro.detalhes } : {}),
@@ -179,7 +190,7 @@ export function traduzirErro(erro: unknown): ErroTraduzido {
   if (erro instanceof PayloadTooLargeException && erro.message === ARQUIVO_ACIMA_DO_LIMITE_DO_MULTER) {
     return {
       status: HttpStatus.PAYLOAD_TOO_LARGE,
-      corpo: { error: 'O arquivo passa do tamanho permitido.', codigo: 'ARQUIVO_GRANDE_DEMAIS', campo: 'arquivo' },
+      corpo: { erro: 'O arquivo passa do tamanho permitido.', codigo: 'ARQUIVO_GRANDE_DEMAIS', campo: 'arquivo' },
       interno: false,
     };
   }
@@ -188,14 +199,14 @@ export function traduzirErro(erro: unknown): ErroTraduzido {
   // converte (só o JSON quebrado). É do cliente: o status dele, fora do log
   if (ehRecusaDoBodyParser(erro)) {
     const [codigo, mensagem] = POR_STATUS[erro.status] ?? ['REQUISICAO_INVALIDA', 'Requisição inválida.'];
-    return { status: erro.status, corpo: { error: mensagem, codigo }, interno: false };
+    return { status: erro.status, corpo: { erro: mensagem, codigo }, interno: false };
   }
   if (erro instanceof HttpException) {
     const status = erro.getStatus();
     const [codigo, mensagem] =
       POR_STATUS[status] ??
-      (status >= 500 ? ['ERRO_INTERNO', GENERICO.corpo.error] : ['ERRO', 'Não foi possível concluir.']);
-    return { status, corpo: { error: mensagem, codigo }, interno: status >= 500 };
+      (status >= 500 ? ['ERRO_INTERNO', GENERICO.corpo.erro] : ['ERRO', 'Não foi possível concluir.']);
+    return { status, corpo: { erro: mensagem, codigo }, interno: status >= 500 };
   }
   if (ehErroDoPostgres(erro)) {
     return traduzirPostgres(erro);
@@ -208,7 +219,7 @@ export function traduzirErro(erro: unknown): ErroTraduzido {
   ) {
     return {
       status: HttpStatus.SERVICE_UNAVAILABLE,
-      corpo: { error: 'Serviço indisponível no momento. Tente de novo em instantes.', codigo: 'BANCO_INDISPONIVEL' },
+      corpo: { erro: 'Serviço indisponível no momento. Tente de novo em instantes.', codigo: 'BANCO_INDISPONIVEL' },
       interno: true,
     };
   }

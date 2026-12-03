@@ -54,6 +54,7 @@ function comoGestorDaA<T>(fn: () => Promise<T>): Promise<T> {
     new ContextoService(cls).definir({
       requestId: 'req-teste',
       usuarioId: USUARIO_DA_A,
+      tipoConta: 'staff',
       clinicaId: A,
       papel: 'gestor',
     });
@@ -156,6 +157,7 @@ it('emTransacaoPropria, mesmo de dentro da transação da requisição, abre out
         contextoMaior.definir({
           requestId: 'req-com-trabalhadores',
           usuarioId: USUARIO_DA_A,
+          tipoConta: 'staff',
           clinicaId: A,
           papel: 'gestor',
         });

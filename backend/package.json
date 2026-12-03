@@ -20,7 +20,8 @@
     "test:watch": "vitest",
     "migrar": "tsx scripts/migrar.ts",
     "tipos": "kysely-codegen --env-file .env --url 'env(DATABASE_URL_MIGRACOES)' --dialect postgres --include-pattern 'public.*' --date-parser string --out-file src/infra/banco/tipos.gerados.ts",
-    "privilegios": "tsx scripts/banco/gerar-privilegios.ts"
+    "privilegios": "tsx scripts/banco/gerar-privilegios.ts",
+    "bootstrap:superadmin": "nest build && node dist/src/comandos/bootstrap-superadmin.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.1.2",
@@ -28,10 +29,12 @@
     "@nestjs/platform-express": "^12.1.2",
     "@nestjs/swagger": "^12.0.2",
     "@nestjs/throttler": "^6.7.1",
+    "@node-rs/argon2": "^2.2.2",
     "aws4fetch": "^1.0.20",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "helmet": "^8.3.0",
+    "jose": "^6.2.19",
     "kysely": "^0.29.6",
     "nestjs-cls": "^7.0.1",
     "nestjs-pino": "^5.2.1",

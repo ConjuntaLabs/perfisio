@@ -6,12 +6,27 @@ import { EnvioDeEmail, type MensagemDeEmail } from './envio.js';
 import { renderizarAssunto, renderizarHtml } from './modelos.js';
 
 /**
- * A chave de um modelo de modelos_email. Nenhum modelo existe ainda: cada
- * parte que manda e-mail cria o seu numa migration e troca este tipo pela
- * união das chaves (`'confirmacao' | 'nova_senha' | …`), para o compilador
- * pegar a chave errada.
+ * A chave de um modelo de modelos_email. Cada parte que manda e-mail cria o
+ * seu numa migration e acrescenta a chave aqui, para o compilador pegar a
+ * chave errada.
  */
-export type ModeloDeEmail = string;
+export type ModeloDeEmail =
+  // P1, identidade e acesso (0011)
+  | 'confirmar_email'
+  | 'confirmar_email_conta'
+  | 'redefinir_senha'
+  | 'redefinir_senha_conta'
+  | 'criar_senha'
+  | 'senha_alterada';
+
+export interface OpcoesDeEnvio {
+  /**
+   * Não segura a resposta esperando o SMTP: o envio sai depois do commit, em
+   * segundo plano. Para a rota cuja resposta não pode demorar mais quando o
+   * e-mail sai (o "esqueci a senha": o tempo diria se a conta existe).
+   */
+  semEsperar?: boolean;
+}
 
 /**
  * O destino entra na lista do EMAIL_SO_PARA (o endereço inteiro, ou
@@ -44,14 +59,24 @@ export class EmailService {
    *
    * Modelo desligado (ativo = false) não é enviado.
    */
-  async enviarModelo(chave: ModeloDeEmail, para: string, variaveis: Record<string, string> = {}): Promise<void> {
+  async enviarModelo(
+    chave: ModeloDeEmail,
+    para: string,
+    variaveis: Record<string, string> = {},
+    opcoes: OpcoesDeEnvio = {},
+  ): Promise<void> {
     const montado = await this.montarModelo(chave, para, variaveis);
     if ('retido' in montado) return;
     const { mensagem } = montado;
-    await this.banco.depoisDoCommit(async () => {
+    const enviar = async () => {
       await this.envio.enviar(mensagem);
       // Só o modelo vai para o log: o endereço é dado pessoal
       this.logger.info({ modelo: chave }, 'E-mail enviado');
+    };
+    await this.banco.depoisDoCommit(() => {
+      if (!opcoes.semEsperar) return enviar();
+      // Rastreado pelo BancoService: o desligamento espera o envio; a falha vai para o log
+      this.banco.emSegundoPlano(`email:${chave}`, enviar);
     });
   }
 

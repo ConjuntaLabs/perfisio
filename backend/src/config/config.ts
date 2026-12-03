@@ -80,12 +80,14 @@ const esquema = z
     // domínios próprios das clínicas entram na parte do público e dos domínios.
     ORIGENS: lista,
 
-    // Quantos proxies confiáveis ficam na frente da API (o Traefik do
-    // Dokploy, a Cloudflare). Sem isso, req.ip é o do proxy, e o limite de
-    // requisições e o registro de acesso passam a valer para todo mundo ao
-    // mesmo tempo.
+    // Quantos proxies confiáveis ficam na frente da API. Em homologação e
+    // produção, a API não tem domínio público: tudo chega pelo Traefik do
+    // Dokploy e pelo serviço `front` (docs/desenho.md, 1.2), então 2; com a
+    // Cloudflare em proxy na frente do Traefik, 3. Sem isso, req.ip é o do
+    // proxy, e o limite de requisições e o registro de acesso passam a valer
+    // para todo mundo ao mesmo tempo.
     CONFIAR_PROXY: z.coerce.number().int().min(0).default(0),
-    // CONFIAR_PROXY=2 (a Cloudflare com proxy na frente do Traefik) só vale
+    // CONFIAR_PROXY=3 (a Cloudflare com proxy na frente do Traefik) só vale
     // se o Traefik confia nas faixas da Cloudflare (forwardedHeaders.trustedIPs).
     // Sem isso, o Traefik troca o X-Forwarded-For pelo IP da borda, e todo
     // cliente vira um IP da Cloudflare.
@@ -121,6 +123,18 @@ const esquema = z
     // Captcha das rotas públicas que criam coisa (Turnstile, da Cloudflare).
     // Vazio = desligado, aceito só fora de produção.
     TURNSTILE_SECRET: z.string().default(''),
+    // A chave pública do widget, que o front recebe em GET /api/public/config
+    TURNSTILE_SITE_KEY: z.string().default(''),
+
+    // ---- Identidade e acesso ----
+    // O client OAuth do Google (o mesmo que o front usa no botão "Entrar com
+    // o Google"): o ID token só vale com este `aud`. Vazio = o Google
+    // desligado (503), aceito só fora de produção.
+    GOOGLE_CLIENT_ID: z.string().default(''),
+    // A sessão é deslizante: cada uso estica o prazo para este número de dias
+    SESSAO_DIAS: z.coerce.number().int().min(1).max(90).default(30),
+    // A sessão de impersonação do superadmin vence neste prazo fixo, sem esticar
+    IMPERSONACAO_MINUTOS: z.coerce.number().int().min(5).max(240).default(60),
 
     // Rotinas agendadas (expurgos). Com várias instâncias, cada rodada roda
     // numa só (trava do Postgres). Desligar só para depurar.
@@ -182,17 +196,22 @@ const esquema = z
     for (const chave of ['ARQUIVOS_CHAVE_ID', 'ARQUIVOS_CHAVE_SEGREDO'] as const) {
       if (!config[chave]) problema(chave, 'obrigatório em produção');
     }
-    // Atrás do Traefik (e da Cloudflare), sem confiar no proxy todo mundo
-    // vira um IP só: o limite de tentativas trava todos de uma vez e o
-    // registro de acesso (Marco Civil) grava o IP do proxy
-    if (config.CONFIAR_PROXY < 1) {
-      problema('CONFIAR_PROXY', 'precisa ser 1 (Traefik) ou 2 (Cloudflare com proxy + Traefik) em produção');
-    }
-    if (config.CONFIAR_PROXY > 2 || (config.CONFIAR_PROXY === 2 && !config.TRAEFIK_CONFIA_NA_CLOUDFLARE)) {
+    // Atrás do Traefik e do `front` (e da Cloudflare), sem confiar nos dois
+    // saltos todo mundo vira um IP só: o limite de tentativas trava todos de
+    // uma vez e o registro de acesso (Marco Civil) grava o IP do proxy. Com
+    // um salto a mais do que existe, o cliente escolhe o próprio IP pelo
+    // X-Forwarded-For.
+    if (config.CONFIAR_PROXY !== 2 && config.CONFIAR_PROXY !== 3) {
       problema(
         'CONFIAR_PROXY',
-        'acima de 1 em produção só com a Cloudflare em proxy e o Traefik confiando nas faixas dela: ' +
-          'CONFIAR_PROXY=2 com TRAEFIK_CONFIA_NA_CLOUDFLARE=1; sem proxy, 1',
+        'precisa ser 2 (Traefik + front) ou 3 (Cloudflare com proxy + Traefik + front) em produção',
+      );
+    }
+    if (config.CONFIAR_PROXY === 3 && !config.TRAEFIK_CONFIA_NA_CLOUDFLARE) {
+      problema(
+        'CONFIAR_PROXY',
+        '3 só com a Cloudflare em proxy e o Traefik confiando nas faixas dela (TRAEFIK_CONFIA_NA_CLOUDFLARE=1); ' +
+          'sem a Cloudflare em proxy, 2',
       );
     }
     // Os endereços que saem em e-mail, em link ou na URL assinada: o

@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import { criarBancoDeTeste, type BancoDeTeste } from '../apoio/banco.js';
+import { comoPlataforma } from '../apoio/contexto.js';
 
 // A RLS e as trilhas imutáveis só valem se a API não for dona das tabelas,
 // não for superusuária e não tiver BYPASSRLS. Estes testes quebram se alguém
@@ -9,10 +10,28 @@ import { criarBancoDeTeste, type BancoDeTeste } from '../apoio/banco.js';
 // Toda tabela nova entra numa destas listas (ou fica com o DML completo):
 // o último teste pega a tabela sem decisão.
 const TRILHAS_SO_INSERCAO_E_LEITURA = ['auditoria'];
-const SO_INSERCAO = ['registros_acesso'];
 // Os modelos de e-mail nascem por migration: a aplicação lê e muda só o texto
 const SO_O_TEXTO: Record<string, { pode: string; naoPode: string }> = {
   modelos_email: { pode: 'corpo', naoPode: 'ativo' },
+};
+// Os privilégios de tabela inteira de cada tabela que não tem o DML completo
+// (o UPDATE e o INSERT por coluna ficam de fora daqui: têm teste próprio)
+const PRIVILEGIOS_DE_TABELA: Record<string, string[]> = {
+  auditoria: ['INSERT', 'SELECT'],
+  modelos_email: ['SELECT'],
+  // a API insere; a rotina do expurgo (plataforma) apaga; nada lê o IP
+  registros_acesso: ['DELETE', 'INSERT'],
+  // P1: a clínica nunca se apaga; o UPDATE é por coluna
+  clinicas: ['INSERT', 'SELECT'],
+  // P1: o INSERT e o UPDATE são por coluna (sem a flag superadmin)
+  usuarios: ['SELECT'],
+  membros_clinica: ['DELETE', 'INSERT', 'SELECT'],
+  // P1: a ficha nunca se apaga (R17)
+  fisios: ['INSERT', 'SELECT', 'UPDATE'],
+  contas: ['INSERT', 'SELECT', 'UPDATE'],
+  // P1: só a rotina da limpeza apaga (a política restritiva); o UPDATE é por coluna
+  sessoes: ['DELETE', 'INSERT', 'SELECT'],
+  tokens_uso_unico: ['DELETE', 'INSERT', 'SELECT'],
 };
 
 let banco: BancoDeTeste;
@@ -74,17 +93,48 @@ describe('papel da aplicação (pf_app)', () => {
     }
   });
 
-  it('só insere no registro de acesso: não lê, não altera, não apaga', async () => {
-    for (const tabela of SO_INSERCAO) {
-      await sql`insert into ${sql.table(tabela)} (ip, metodo, rota, status) values ('203.0.113.7', 'GET', '/api/x', 200)`.execute(
-        banco.app,
-      );
-      await expect(sql`select 1 from ${sql.table(tabela)}`.execute(banco.app)).rejects.toMatchObject({ code: '42501' });
-      await expect(sql`update ${sql.table(tabela)} set status = 500`.execute(banco.app)).rejects.toMatchObject({
-        code: '42501',
-      });
-      await expect(sql`delete from ${sql.table(tabela)}`.execute(banco.app)).rejects.toMatchObject({ code: '42501' });
+  it('no registro de acesso, insere; não lê o IP nem altera; só a plataforma apaga (o expurgo de 6 meses)', async () => {
+    await sql`insert into registros_acesso (ip, metodo, rota, status) values ('203.0.113.7', 'GET', '/api/x', 200)`.execute(
+      banco.app,
+    );
+    await expect(sql`select ip from registros_acesso`.execute(banco.app)).rejects.toMatchObject({ code: '42501' });
+    await expect(sql`update registros_acesso set status = 500`.execute(banco.app)).rejects.toMatchObject({
+      code: '42501',
+    });
+    // Fora da plataforma, a política não deixa apagar nem ver a data de nada
+    const semEscopo = await sql`delete from registros_acesso`.execute(banco.app);
+    expect(semEscopo.numAffectedRows).toBe(0n);
+    const plataforma = await comoPlataforma(banco.app, (trx) =>
+      trx
+        .deleteFrom('registros_acesso')
+        .where('quando', '<', new Date(Date.now() + 60_000))
+        .executeTakeFirst(),
+    );
+    expect(plataforma.numDeletedRows).toBe(1n);
+  });
+
+  it('as colunas que a API grava por coluna: nunca a flag superadmin, nem o id e o dono de uma conta, nem o token da sessão', async () => {
+    const colunas = await sql<{ tabela: string; coluna: string; privilegio: string }>`
+      select table_name as tabela, column_name as coluna, privilege_type as privilegio
+        from information_schema.column_privileges
+       where grantee = 'pf_app' and table_schema = 'public'
+         and table_name in ('usuarios', 'clinicas', 'sessoes', 'tokens_uso_unico', 'membros_clinica')
+         and privilege_type in ('INSERT', 'UPDATE')`.execute(banco.dono);
+    const de = (tabela: string, privilegio: string) =>
+      colunas.rows
+        .filter((c) => c.tabela === tabela && c.privilegio === privilegio)
+        .map((c) => c.coluna)
+        .sort();
+    expect(de('usuarios', 'INSERT')).not.toContain('superadmin');
+    expect(de('usuarios', 'INSERT')).toContain('email');
+    expect(de('usuarios', 'UPDATE')).not.toEqual(expect.arrayContaining(['superadmin']));
+    for (const coluna of ['superadmin', 'criado_por_clinica_id', 'id']) {
+      expect(de('usuarios', 'UPDATE')).not.toContain(coluna);
     }
+    expect(de('clinicas', 'UPDATE')).toEqual(['email', 'nome']);
+    expect(de('sessoes', 'UPDATE')).toEqual(['expira_em', 'motivo_revogacao', 'revogada_em', 'ultimo_uso_em']);
+    expect(de('tokens_uso_unico', 'UPDATE')).toEqual(['usado_em']);
+    expect(de('membros_clinica', 'UPDATE')).toEqual(['fisio_id', 'papel']);
   });
 
   it('os modelos de e-mail: a aplicação muda só o texto; não cria nem apaga modelo, nem liga o desativado', async () => {
@@ -125,13 +175,7 @@ describe('papel da aplicação (pf_app)', () => {
     expect(linhas.rows.length).toBeGreaterThan(0);
     for (const { tabela, privilegios } of linhas.rows) {
       const dml = ['DELETE', 'INSERT', 'SELECT', 'UPDATE'];
-      const esperado = TRILHAS_SO_INSERCAO_E_LEITURA.includes(tabela)
-        ? ['INSERT', 'SELECT']
-        : SO_INSERCAO.includes(tabela)
-          ? ['INSERT']
-          : tabela in SO_O_TEXTO
-            ? ['SELECT']
-            : dml;
+      const esperado = PRIVILEGIOS_DE_TABELA[tabela] ?? dml;
       expect({ tabela, privilegios: privilegios.filter((p) => dml.includes(p)) }).toEqual({
         tabela,
         privilegios: esperado,

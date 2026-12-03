@@ -119,29 +119,24 @@ export function mensagemDaFalha(valor: unknown, restricoes: Record<string, strin
 }
 
 /**
- * Validação de entrada (regra 7 do checklist): só passam os campos que o
- * DTO declara; campo desconhecido dá 422 em vez de ser ignorado em silêncio.
- * As mensagens das regras ficam em português no próprio DTO; a regra sem
- * mensagem própria ganha a frase de `emPortugues`.
+ * Validação de entrada: só chegam ao serviço os campos que o DTO declara
+ * (`whitelist`). O campo desconhecido é tirado do corpo, sem erro
+ * (docs/desenho.md, 0.1): o front manda campos a mais (o `preco: null` da
+ * equipe, o `_c` da agenda), e recusá-los quebraria as telas de hoje. Como
+ * ele nunca chega ao serviço, também não grava nada. As mensagens das regras
+ * ficam em português no próprio DTO; a regra sem mensagem própria ganha a
+ * frase de `emPortugues`.
  */
 export function criarValidacao(): ValidationPipe {
   return new ValidationPipe({
     whitelist: true,
-    forbidNonWhitelisted: true,
+    forbidNonWhitelisted: false,
     transform: true,
     errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY,
     exceptionFactory: (erros) => {
       const erro = primeiroErro(erros);
       if (!erro) {
         return new ErroDeNegocio('DADOS_INVALIDOS', 'Dados inválidos.');
-      }
-      if (erro.restricoes.whitelistValidation) {
-        return new ErroDeNegocio(
-          'CAMPO_NAO_PERMITIDO',
-          'Campo não permitido.',
-          HttpStatus.UNPROCESSABLE_ENTITY,
-          erro.campo,
-        );
       }
       return new ErroDeNegocio(
         'DADOS_INVALIDOS',

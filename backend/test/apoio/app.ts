@@ -2,6 +2,7 @@ import type { Type } from '@nestjs/common';
 import { Module } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
 import { AppModule } from '../../src/app.module.js';
 import { CONFIG, type Config } from '../../src/config/config.js';
 import { configurarApp } from '../../src/configurar-app.js';
@@ -17,6 +18,8 @@ export const ORIGEM_DO_APP = 'http://app.teste';
 /** Uma origem a mais da lista ORIGENS */
 export const ORIGEM_PUBLICA = 'http://localhost:3201';
 export const CAPTCHA_VALIDO = 'captcha-de-teste-ok';
+/** O GOOGLE_CLIENT_ID dos testes: o `aud` dos ID tokens do JWKS falso (test/apoio/google.ts) */
+export const CLIENTE_GOOGLE_DE_TESTE = 'cliente-de-teste.apps.googleusercontent.com';
 
 export function configDeTeste(urlApp: string, ajustes: Partial<Config> = {}): Config {
   return {
@@ -40,6 +43,10 @@ export function configDeTeste(urlApp: string, ajustes: Partial<Config> = {}): Co
     EMAIL_REMETENTE: 'Teste <teste@exemplo.invalid>',
     EMAIL_SO_PARA: [],
     TURNSTILE_SECRET: '',
+    TURNSTILE_SITE_KEY: '',
+    GOOGLE_CLIENT_ID: CLIENTE_GOOGLE_DE_TESTE,
+    SESSAO_DIAS: 30,
+    IMPERSONACAO_MINUTOS: 60,
     // os testes chamam a rotina na hora (RotinasService.executarAgora)
     ROTINAS_LIGADAS: false,
     // Os testes de HTTP usam o armazenamento em memória; o adaptador S3 tem
@@ -124,7 +131,12 @@ export function caixaDeSaida(app: NestExpressApplication): CaixaDeSaidaEmMemoria
   return app.get(EnvioDeEmail, { strict: false }) as CaixaDeSaidaEmMemoria;
 }
 
-/** Os testes fazem muitas tentativas do mesmo IP: zera os limites entre um caso e outro. */
+/**
+ * Os testes fazem muitas tentativas do mesmo IP: zera os limites entre um
+ * caso e outro, os da identidade (o Limitador) e o global de 300 por minuto
+ * (o Throttler), que um arquivo de testes de ponta a ponta passa fácil.
+ */
 export function zerarLimites(app: NestExpressApplication): void {
   (app.get(Limitador, { strict: false }) as LimitadorEmMemoria).limpar();
+  (app.get(ThrottlerStorage, { strict: false }) as ThrottlerStorageService).storage.clear();
 }

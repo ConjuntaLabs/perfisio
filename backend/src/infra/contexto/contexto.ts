@@ -2,11 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { ClsService } from 'nestjs-cls';
 
 /**
- * O papel de quem chama na clínica ativa. A parte de identidade e acesso
- * confirma a lista (hoje, no sistema antigo: o gestor e o fisioterapeuta).
+ * O papel de quem chama na clínica ativa: o do vínculo (membros_clinica),
+ * numa lista fechada (a CHECK do banco é a mesma). A pessoa pode ser gestor
+ * numa clínica e fisio noutra.
  */
-export type Papel = 'gestor' | 'fisio';
-export const PAPEIS: readonly Papel[] = ['gestor', 'fisio'];
+export type Papel = 'gestor' | 'recepcao' | 'fisio';
+export const PAPEIS: readonly Papel[] = ['gestor', 'recepcao', 'fisio'];
+
+/** A equipe das clínicas (usuarios) ou a conta de paciente, aluno e candidato (contas): tabelas separadas */
+export type TipoConta = 'staff' | 'conta';
 /**
  * 'plataforma' = lê várias clínicas de propósito: o superadmin, um comando
  * ou uma rotina agendada.
@@ -23,9 +27,19 @@ export type Escopo = 'plataforma' | 'publico';
 export interface ContextoRequisicao {
   requestId: string;
   ip?: string;
+  /** O id da conta de quem chama: de `usuarios` (staff) ou de `contas`, conforme o tipoConta */
   usuarioId?: string;
+  tipoConta?: TipoConta;
+  /** A linha de `sessoes` do Bearer */
+  sessaoId?: string;
   clinicaId?: string;
   papel?: Papel;
+  /** A ficha (fisios.id) do vínculo na clínica ativa, quando há */
+  fisioId?: string;
+  /** Sessão de impersonação: o superadmin agindo como gestor da clínica */
+  impersonacao?: boolean;
+  /** O superadmin numa rota @DaPlataforma (a flag é lida a cada requisição) */
+  superadmin?: boolean;
   escopo?: Escopo;
 }
 

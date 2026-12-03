@@ -376,7 +376,11 @@ describe('a conferência das migrations na subida: a API não sobe com migration
 
   it('com tudo aplicado, a conferência passa e a API sobe; o /api/saude mostra a última migration', async () => {
     const estado = await estadoDasMigracoes(banco.app, PASTA_MIGRATIONS);
-    expect(estado).toEqual({ pendentes: [], aFrente: [], desconhecidas: [], ultima: '0001_fundacao' });
+    const ultimaNoDisco = (await readdir(PASTA_MIGRATIONS))
+      .sort()
+      .at(-1)
+      ?.replace(/\.sql$/, '');
+    expect(estado).toEqual({ pendentes: [], aFrente: [], desconhecidas: [], ultima: ultimaNoDisco });
     const app = await criarAppDeTeste(configDeTeste(banco.urlApp));
     try {
       const r = await request(app.getHttpServer()).get('/api/saude').expect(200);

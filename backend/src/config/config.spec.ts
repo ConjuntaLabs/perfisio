@@ -90,7 +90,7 @@ describe('configuração de produção', () => {
     expect(lerConfig({ ...PRODUCAO })).toMatchObject({
       NODE_ENV: 'production',
       AMBIENTE: 'producao',
-      CONFIAR_PROXY: 1,
+      CONFIAR_PROXY: 2,
     });
   });
 
@@ -103,23 +103,35 @@ describe('configuração de produção', () => {
     expect(lerConfig({ ...BASE }).TURNSTILE_SECRET).toBe('');
   });
 
-  it('CONFIAR_PROXY=0 atrás do Traefik: todo mundo vira o IP do proxy (limite e Marco Civil); produção recusa', () => {
-    expect(() => lerConfig({ ...PRODUCAO, CONFIAR_PROXY: '0' })).toThrow(/CONFIAR_PROXY: precisa ser 1/);
+  it('CONFIAR_PROXY fora de 2 ou 3 atrás do Traefik e do front: todo mundo vira o IP de um proxy; produção recusa', () => {
+    for (const valor of ['0', '1', '4']) {
+      expect(() => lerConfig({ ...PRODUCAO, CONFIAR_PROXY: valor }), valor).toThrow(
+        /CONFIAR_PROXY: precisa ser 2 \(Traefik \+ front\) ou 3/,
+      );
+    }
     const { CONFIAR_PROXY: _p, ...semProxy } = PRODUCAO;
     expect(() => lerConfig(semProxy)).toThrow(/CONFIAR_PROXY/);
   });
 
-  it('CONFIAR_PROXY=2 sem o Traefik confiar nas faixas da Cloudflare: produção recusa; acima de 2, sempre', () => {
-    expect(() => lerConfig({ ...PRODUCAO, CONFIAR_PROXY: '2' })).toThrow(
-      /CONFIAR_PROXY: acima de 1 .*TRAEFIK_CONFIA_NA_CLOUDFLARE=1/,
+  it('CONFIAR_PROXY=3 (com a Cloudflare em proxy) só com o Traefik confiando nas faixas dela', () => {
+    expect(() => lerConfig({ ...PRODUCAO, CONFIAR_PROXY: '3' })).toThrow(
+      /CONFIAR_PROXY: 3 só com a Cloudflare em proxy .*TRAEFIK_CONFIA_NA_CLOUDFLARE=1/,
     );
-    const comCloudflare = lerConfig({ ...PRODUCAO, CONFIAR_PROXY: '2', TRAEFIK_CONFIA_NA_CLOUDFLARE: '1' });
-    expect(comCloudflare.CONFIAR_PROXY).toBe(2);
-    expect(() => lerConfig({ ...PRODUCAO, CONFIAR_PROXY: '3', TRAEFIK_CONFIA_NA_CLOUDFLARE: '1' })).toThrow(
-      /CONFIAR_PROXY: acima de 1/,
-    );
+    const comCloudflare = lerConfig({ ...PRODUCAO, CONFIAR_PROXY: '3', TRAEFIK_CONFIA_NA_CLOUDFLARE: '1' });
+    expect(comCloudflare.CONFIAR_PROXY).toBe(3);
     // fora de produção, o desenvolvimento escolhe
-    expect(lerConfig({ ...BASE, CONFIAR_PROXY: '2' }).CONFIAR_PROXY).toBe(2);
+    expect(lerConfig({ ...BASE, CONFIAR_PROXY: '1' }).CONFIAR_PROXY).toBe(1);
+  });
+
+  it('as variáveis da identidade: os padrões e os limites da impersonação', () => {
+    expect(lerConfig({ ...BASE })).toMatchObject({
+      GOOGLE_CLIENT_ID: '',
+      SESSAO_DIAS: 30,
+      IMPERSONACAO_MINUTOS: 60,
+      TURNSTILE_SITE_KEY: '',
+    });
+    expect(() => lerConfig({ ...BASE, IMPERSONACAO_MINUTOS: '4' })).toThrow(/IMPERSONACAO_MINUTOS/);
+    expect(() => lerConfig({ ...BASE, IMPERSONACAO_MINUTOS: '241' })).toThrow(/IMPERSONACAO_MINUTOS/);
   });
 
   it('APP_URL, SITE_URL e ARQUIVOS_ENDPOINT em http ou localhost (os padrões): produção recusa', () => {

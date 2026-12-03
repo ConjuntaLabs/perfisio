@@ -19,6 +19,7 @@ import { CriptoModule } from './infra/cripto/cripto.module.js';
 import { DatasModule } from './infra/datas/datas.module.js';
 import { EmailModule } from './infra/email/email.module.js';
 import { FiltroDeErros } from './infra/erros/filtro-de-erros.js';
+import { GanchosModule } from './infra/ganchos/ganchos.js';
 import { criarValidacao } from './infra/erros/validacao.js';
 import { IdempotenciaModule } from './infra/idempotencia/idempotencia.module.js';
 import { LimitesModule } from './infra/limites/limitador.js';
@@ -26,9 +27,10 @@ import { configurarLogs, idDaRequisicao } from './infra/logs/logs.js';
 import { RegistroDeAcessoMiddleware } from './infra/registro-de-acesso/registro-de-acesso.middleware.js';
 import { RotinasModule } from './infra/rotinas/rotinas.module.js';
 import { SaudeController } from './infra/saude/saude.controller.js';
+import { IdentidadeModule } from './modulos/identidade/identidade.module.js';
 
-// Só a infraestrutura. Os módulos de negócio (identidade e acesso, clínica,
-// clínico, comercial...) entram aqui, um por parte (README.md, "Próximas partes").
+// A infraestrutura e os módulos de negócio, um por parte (README.md,
+// "Próximas partes"): a P1, identidade e acesso.
 @Module({
   imports: [
     ConfigModule,
@@ -63,8 +65,10 @@ import { SaudeController } from './infra/saude/saude.controller.js';
     LimitesModule,
     EmailModule,
     CaptchaModule,
+    GanchosModule,
     AcessoModule,
     IdempotenciaModule,
+    IdentidadeModule,
   ],
   controllers: [SaudeController],
   providers: [

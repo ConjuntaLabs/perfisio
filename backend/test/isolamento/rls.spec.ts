@@ -77,8 +77,10 @@ describe('auditoria (fronteira entre clínicas)', () => {
 
   it('os defaults carimbam a clínica, o usuário e o papel do contexto, sem o serviço repetir', async () => {
     const usuarioId = randomUUID();
-    await comContexto(banco.app, { clinicaId: A, usuarioId, papel: 'fisio', requestId: 'req-carimbo' }, (trx) =>
-      trx.insertInto('auditoria').values({ acao: 'carimbo', recurso: 'teste' }).execute(),
+    await comContexto(
+      banco.app,
+      { clinicaId: A, usuarioId, tipoConta: 'staff', papel: 'fisio', requestId: 'req-carimbo' },
+      (trx) => trx.insertInto('auditoria').values({ acao: 'carimbo', recurso: 'teste' }).execute(),
     );
     const linha = await banco.dono
       .selectFrom('auditoria')
@@ -151,7 +153,9 @@ describe('modelos de e-mail', () => {
       })
       .execute();
     expect(
-      await comContexto(banco.app, {}, (trx) => trx.selectFrom('modelos_email').select('chave').execute()),
+      await comContexto(banco.app, {}, (trx) =>
+        trx.selectFrom('modelos_email').select('chave').where('chave', '=', 'teste').execute(),
+      ),
     ).toEqual([{ chave: 'teste' }]);
     const daClinica = await naClinica(banco.app, A, (trx) =>
       trx

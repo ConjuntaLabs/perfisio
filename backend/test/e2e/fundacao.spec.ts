@@ -17,7 +17,7 @@ import { Publico } from '../../src/infra/acesso/decoradores.js';
 import { AuditoriaService } from '../../src/infra/auditoria/auditoria.service.js';
 import { BancoService } from '../../src/infra/banco/banco.service.js';
 import { ContextoService } from '../../src/infra/contexto/contexto.js';
-import { EmailService } from '../../src/infra/email/email.service.js';
+import { EmailService, type ModeloDeEmail } from '../../src/infra/email/email.service.js';
 import { ErroDeNegocio } from '../../src/infra/erros/erro-de-negocio.js';
 import { caixaDeSaida, configDeTeste, criarAppDeTeste, ORIGEM_DO_APP, ORIGEM_PUBLICA } from '../apoio/app.js';
 import { criarBancoDeTeste, type BancoDeTeste } from '../apoio/banco.js';
@@ -82,7 +82,7 @@ class ControleDeTeste {
 
   @Post('validacao')
   validacao(@Body() corpo: DtoDeTeste) {
-    return { recebido: corpo.nome };
+    return { recebido: corpo.nome, campos: Object.keys(corpo) };
   }
 
   @Post('grava')
@@ -99,7 +99,8 @@ class ControleDeTeste {
 
   @Post('email')
   async enviarEmail(@Body() corpo: { para: string; desfazer?: boolean }) {
-    await this.email.enviarModelo('teste', corpo.para, { Nome: '<Ana>' });
+    // O modelo 'teste' só existe neste teste (criado pelo dono)
+    await this.email.enviarModelo('teste' as ModeloDeEmail, corpo.para, { Nome: '<Ana>' });
     if (corpo.desfazer) throw new ErroDeNegocio('PROPOSITAL', 'Desfeito depois de agendar o e-mail.');
     return { ok: true };
   }
@@ -129,7 +130,9 @@ describe('saúde', () => {
       banco: 'ok',
       // a última migration aplicada e as rotinas desta instância
       migracao: expect.stringMatching(/^\d{4}_[a-z0-9_]+$/),
-      rotinas: { 'expurgo-de-repeticoes': { ultimoSucessoEm: null, ultimaFalhaEm: null, falhasSeguidas: 0 } },
+      rotinas: expect.objectContaining({
+        'expurgo-de-repeticoes': { ultimoSucessoEm: null, ultimaFalhaEm: null, falhasSeguidas: 0 },
+      }),
     });
     expect(r.headers['cache-control']).toBe('no-store');
     expect(r.headers['x-request-id']).toMatch(/^[A-Za-z0-9-]{8,64}$/);
@@ -160,7 +163,7 @@ describe('transação por requisição', () => {
   it('erro depois de gravar desfaz a gravação', async () => {
     const acao = `nao-pode-ficar-${Date.now()}`;
     const r = await request(app.getHttpServer()).post('/api/_teste/desfaz').send({ acao }).expect(422);
-    expect(r.body).toMatchObject({ codigo: 'PROPOSITAL', error: 'Falhou depois de gravar.' });
+    expect(r.body).toMatchObject({ codigo: 'PROPOSITAL', erro: 'Falhou depois de gravar.' });
     const ficou = await banco.dono.selectFrom('auditoria').select('id').where('acao', '=', acao).execute();
     expect(ficou).toEqual([]);
   });
@@ -186,17 +189,17 @@ describe('erros e validação', () => {
     const r = await request(app.getHttpServer()).post('/api/_teste/check').send({}).expect(422);
     expect(r.body).toMatchObject({
       codigo: 'DADOS_INVALIDOS',
-      error: 'Os detalhes da auditoria precisam ser um objeto.',
+      erro: 'Os detalhes da auditoria precisam ser um objeto.',
     });
     expect(r.body.requestId).toBe(r.headers['x-request-id']);
   });
 
-  it('campo que o DTO não declara dá 422 em vez de ser ignorado', async () => {
+  it('campo que o DTO não declara é ignorado: não dá erro e não chega ao handler (desenho 0.1)', async () => {
     const r = await request(app.getHttpServer())
       .post('/api/_teste/validacao')
-      .send({ nome: 'Ana', papel: 'gestor' })
-      .expect(422);
-    expect(r.body).toMatchObject({ codigo: 'CAMPO_NAO_PERMITIDO', campo: 'papel' });
+      .send({ nome: 'Ana', papel: 'gestor', preco: null })
+      .expect(201);
+    expect(r.body).toEqual({ recebido: 'Ana', campos: ['nome'] });
   });
 
   it('regra do DTO responde com a mensagem do DTO e o campo', async () => {
@@ -204,12 +207,12 @@ describe('erros e validação', () => {
       .post('/api/_teste/validacao')
       .send({ nome: 'x'.repeat(30) })
       .expect(422);
-    expect(r.body).toMatchObject({ codigo: 'DADOS_INVALIDOS', error: 'Nome longo demais.', campo: 'nome' });
+    expect(r.body).toMatchObject({ codigo: 'DADOS_INVALIDOS', erro: 'Nome longo demais.', campo: 'nome' });
   });
 
   it('rota inexistente responde em português', async () => {
     const r = await request(app.getHttpServer()).get('/api/nao-existe').expect(404);
-    expect(r.body).toMatchObject({ codigo: 'NAO_ENCONTRADO', error: 'Não encontrado.' });
+    expect(r.body).toMatchObject({ codigo: 'NAO_ENCONTRADO', erro: 'Não encontrado.' });
   });
 
   it('corpo acima do limite de 1 MB responde 413 em português, não o 500 de falha interna', async () => {
@@ -220,7 +223,7 @@ describe('erros e validação', () => {
       .set('Content-Type', 'application/json')
       .send(JSON.stringify({ nome: 'x'.repeat(1_100_000) }))
       .expect(413);
-    expect(r.body).toMatchObject({ codigo: 'CONTEUDO_GRANDE_DEMAIS', error: 'O conteúdo enviado é grande demais.' });
+    expect(r.body).toMatchObject({ codigo: 'CONTEUDO_GRANDE_DEMAIS', erro: 'O conteúdo enviado é grande demais.' });
     expect(r.body.requestId).toBe(r.headers['x-request-id']);
   });
 });
@@ -238,7 +241,7 @@ describe('CORS', () => {
     expect(estranha.headers['access-control-allow-origin']).toBeUndefined();
   });
 
-  it('o preflight libera o Authorization (o Bearer do front) e o Idempotency-Key', async () => {
+  it('o preflight libera o Authorization (o Bearer do front), o X-Clinica e o Idempotency-Key', async () => {
     const r = await request(app.getHttpServer())
       .options('/api/_teste/grava')
       .set('Origin', ORIGEM_DO_APP)
@@ -247,6 +250,7 @@ describe('CORS', () => {
       .expect(204);
     expect(r.headers['access-control-allow-headers']).toMatch(/Authorization/);
     expect(r.headers['access-control-allow-headers']).toMatch(/Idempotency-Key/);
+    expect(r.headers['access-control-allow-headers']).toMatch(/X-Clinica/);
   });
 });
 

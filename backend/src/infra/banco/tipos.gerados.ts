@@ -21,20 +21,68 @@ export type JsonPrimitive = boolean | number | string | null;
 
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
+export type Numeric = ColumnType<string, number | string, number | string>;
+
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export interface Auditoria {
   acao: string;
   clinica_id: Generated<string | null>;
+  conta_id: Generated<string | null>;
   detalhes: Generated<Json>;
   id: Generated<string>;
+  impersonacao: Generated<boolean>;
   ip: Generated<string | null>;
   papel: Generated<string | null>;
   quando: Generated<Timestamp>;
   recurso: string;
   recurso_id: string | null;
   request_id: Generated<string | null>;
+  sessao_id: Generated<string | null>;
   usuario_id: Generated<string | null>;
+}
+
+export interface Clinicas {
+  ativa: Generated<boolean>;
+  atualizado_em: Generated<Timestamp>;
+  criado_em: Generated<Timestamp>;
+  email: string | null;
+  excluida_em: Timestamp | null;
+  id: Generated<string>;
+  nome: string;
+}
+
+export interface Contas {
+  atualizado_em: Generated<Timestamp>;
+  bloqueado_em: Timestamp | null;
+  criado_em: Generated<Timestamp>;
+  email: string;
+  email_verificado_em: Timestamp | null;
+  foto_url: string | null;
+  google_sub: string | null;
+  id: Generated<string>;
+  nome: string;
+  senha_alterada_em: Timestamp | null;
+  senha_hash: string | null;
+  telefone: string | null;
+  telefone_digitos: Generated<string | null>;
+  ultimo_acesso_em: Timestamp | null;
+}
+
+export interface Fisios {
+  ativo: Generated<boolean>;
+  atualizado_em: Generated<Timestamp>;
+  carrega_perfil: Generated<boolean>;
+  clinica_id: string;
+  comissao: Generated<Numeric>;
+  cor: Generated<string>;
+  crefito: string | null;
+  criado_em: Generated<Timestamp>;
+  esp: string | null;
+  excluido_em: Timestamp | null;
+  id: Generated<string>;
+  nome: string;
+  usuario_id: string | null;
 }
 
 export interface Idempotencia {
@@ -45,6 +93,18 @@ export interface Idempotencia {
   metodo: string;
   rota: string;
   status: number | null;
+  usuario_id: string;
+}
+
+export interface MembrosClinica {
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  criado_em: Generated<Timestamp>;
+  criado_por: Generated<string | null>;
+  fisio_id: string | null;
+  id: Generated<string>;
+  origem: string;
+  papel: string;
   usuario_id: string;
 }
 
@@ -74,9 +134,64 @@ export interface RegistrosAcesso {
   usuario_id: string | null;
 }
 
+export interface Sessoes {
+  agente: string | null;
+  atualizado_em: Generated<Timestamp>;
+  conta_id: string | null;
+  criado_em: Generated<Timestamp>;
+  expira_em: Timestamp;
+  id: Generated<string>;
+  impersonacao_clinica_id: string | null;
+  impersonacao_motivo: string | null;
+  ip: string | null;
+  motivo_revogacao: string | null;
+  revogada_em: Timestamp | null;
+  tipo: string;
+  token_hash: string;
+  ultimo_uso_em: Generated<Timestamp>;
+  usuario_id: string | null;
+}
+
+export interface TokensUsoUnico {
+  atualizado_em: Generated<Timestamp>;
+  conta_id: string | null;
+  criado_em: Generated<Timestamp>;
+  expira_em: Timestamp;
+  finalidade: string;
+  hash: string;
+  id: Generated<string>;
+  usado_em: Timestamp | null;
+  usuario_id: string | null;
+}
+
+export interface Usuarios {
+  atualizado_em: Generated<Timestamp>;
+  bloqueado_em: Timestamp | null;
+  clinica_padrao_id: string | null;
+  criado_em: Generated<Timestamp>;
+  criado_por_clinica_id: string | null;
+  email: string;
+  email_verificado_em: Timestamp | null;
+  excluido_em: Timestamp | null;
+  google_sub: string | null;
+  id: Generated<string>;
+  nome: string;
+  senha_alterada_em: Timestamp | null;
+  senha_hash: string | null;
+  superadmin: Generated<boolean>;
+  ultimo_acesso_em: Timestamp | null;
+}
+
 export interface DB {
   auditoria: Auditoria;
+  clinicas: Clinicas;
+  contas: Contas;
+  fisios: Fisios;
   idempotencia: Idempotencia;
+  membros_clinica: MembrosClinica;
   modelos_email: ModelosEmail;
   registros_acesso: RegistrosAcesso;
+  sessoes: Sessoes;
+  tokens_uso_unico: TokensUsoUnico;
+  usuarios: Usuarios;
 }

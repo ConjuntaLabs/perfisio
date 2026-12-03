@@ -2,7 +2,7 @@
 
 NestJS 12 + PostgreSQL 17 + Kysely. É a API nova do PerFisio, que substitui, parte por parte, o Express de `../server/server.js`. O front (as páginas HTML da raiz, `app/`, `admin/`, `assets/`) chama a API com caminho relativo, `/api/...`, e o token no `Authorization: Bearer`: o prefixo de todas as rotas é `api`.
 
-Esta é a **fundação**: a infraestrutura que todas as partes usam (banco com RLS, contexto da requisição, erros, validação, logs, e-mail, arquivos, rotinas, saúde) e o acesso fechado por padrão. Nenhuma regra de negócio ainda: elas chegam nas [próximas partes](#próximas-partes).
+A **fundação** é a infraestrutura que todas as partes usam (banco com RLS, contexto da requisição, erros, validação, logs, e-mail, arquivos, rotinas, saúde) e o acesso fechado por padrão. A **P1, identidade e acesso**, está feita (contas, sessões, a clínica ativa, os papéis, o superadmin, a conta de paciente: veja [Identidade e acesso](#identidade-e-acesso-p1)); as outras chegam nas [próximas partes](#próximas-partes). O contrato de todas é o `docs/desenho.md`.
 
 ## Rodar no desenvolvimento
 
@@ -39,7 +39,9 @@ src/
   app.module.ts          liga os módulos de infraestrutura, os guards, o filtro e o pipe
   config/                a configuração (zod), validada na subida
   infra/
-    acesso/              AcessoGuard (fechado por padrão) e os decoradores (@Publico, @DoPublico)
+    acesso/              AcessoGuard (fechado por padrão), os decoradores de quem pode o quê, as sessões e o inventário das rotas
+    campos/              as regras de campo do contrato (nome, email, telefone, senha, token) para os DTOs
+    ganchos/             eventos entre módulos, na transação de quem os provoca (clinica-criada, conta-staff-verificada)
     arquivos/            S3 por aws4fetch: balde privado (URL assinada) e público (CDN); tipo pelo conteúdo
     auditoria/           quem fez o quê, na mesma transação da ação
     banco/               Kysely, transação por requisição, contexto no Postgres, migrador, conferências
@@ -59,7 +61,9 @@ src/
     rotinas/             rotinas agendadas, uma instância por vez
     saude/               /api/saude e /api/saude/vivo
     versao/              If-Match com atualizado_em
-  modulos/               (a criar) os módulos de negócio, um por parte
+  modulos/               os módulos de negócio, um por parte
+    identidade/          P1: cadastro, login (senha e Google), /api/me, a conta de paciente, e-mail e senha, impersonação
+  comandos/              comandos de operação (bootstrap:superadmin)
 test/
   apoio/                 Postgres de teste, banco por arquivo, app de teste, contexto
   banco/                 migrations, migrador, privilégios, contexto, conexões
@@ -73,8 +77,16 @@ test/
 
 ### Acesso
 
-- **Padrão fechado:** o `AcessoGuard` é global. Toda rota sem `@Publico()` responde **401** (`NAO_AUTENTICADO`), mesmo que alguém esqueça de pôr a regra. Rota sem login que lê dado das clínicas (o diretório, o perfil público) usa `@DoPublico()`: a transação roda no escopo `publico`, e só as políticas públicas do banco decidem o que sai.
-- A parte de identidade e acesso traz a sessão (o Bearer do front), a clínica ativa e os decoradores de quem pode o quê (`@Papeis('gestor')`, ...), em `src/infra/acesso/decoradores.ts`, e preenche no guard o contexto (`usuarioId`, `clinicaId`, `papel`).
+- **Padrão fechado:** o `AcessoGuard` é global. Toda rota sem decorador de acesso responde **401** (`NAO_AUTENTICADO`), mesmo que alguém esqueça de pôr a regra; o teste do inventário (`inventarioDasRotas`) quebra com ela. Rota sem login que lê dado das clínicas (o diretório, o perfil público) usa `@DoPublico()`: a transação roda no escopo `publico`, e só as políticas públicas do banco decidem o que sai.
+- **Os decoradores** (`src/infra/acesso/decoradores.ts`, desenho 3.1), um por rota:
+  - `@Publico()`, `@DoPublico()`;
+  - `@SessaoOpcional('staff' | 'conta')`: o Bearer válido entra no contexto; o inválido vale como visitante;
+  - `@DaConta({ verificada? })`: a sessão da conta de paciente (403 `EMAIL_NAO_VERIFICADO` com `verificada`);
+  - `@DoUsuario()`: a sessão da equipe (a clínica entra no contexto se o `X-Clinica`, ou a padrão, valer);
+  - `@DaClinica(...papeis)`: o vínculo com a clínica ativa (`X-Clinica` ou a padrão), no ar, com o papel na lista (`gestor`, `recepcao`, `fisio`; vazia = qualquer um). Sem vínculo, 403 `sem_vinculo`; desativada, 403 `CLINICA_DESATIVADA`; excluída, 401;
+  - `@DaPlataforma()`: o superadmin, com a flag lida no banco a cada requisição, no escopo `plataforma`;
+  - `@SemImpersonacao()`, junto de `@DaClinica`/`@DoUsuario`: 403 `NAO_NA_IMPERSONACAO` na sessão de impersonação.
+- **A sessão** é conferida no banco a cada requisição, sem cache: revogar vale na requisição seguinte. O token só vem do header `Authorization: Bearer` (nunca da URL). O guard preenche o contexto (`usuarioId`, `tipoConta`, `sessaoId`, `clinicaId`, `papel`, `fisioId`, `impersonacao`, `superadmin`), que a transação leva ao Postgres (`app.usuario_staff_atual()`, `app.conta_atual()`, `app.fisio_atual()`, `app.sessao_atual()`, `app.impersonando()`, `app.na_plataforma()`).
 - O guard roda antes dos interceptors: o contexto já está no lugar quando a transação abre.
 
 ### Banco, transação e RLS
@@ -96,18 +108,19 @@ test/
 
 ### Erros e validação
 
-- Todo erro sai no mesmo formato: `{ error, codigo, campo?, detalhes?, requestId }`. O `error` é a frase em português para a tela; o `codigo` é estável e é o que o front usa para decidir (nunca o texto). O `requestId` é o que o suporte pede para achar o caso no log.
+- Todo erro sai no mesmo formato: `{ erro, codigo, campo?, detalhes?, requestId }`. O `erro` é a frase em português para a tela (o front lê `data.erro`); o `codigo` é estável e é o que o front usa para decidir (nunca o texto). O `requestId` é o que o suporte pede para achar o caso no log.
 - Erro de regra: `throw new ErroDeNegocio('CODIGO', 'Frase para a pessoa.', status, campo?)`. O status padrão é **422**.
 - Os códigos e status do padrão:
   - **400** `REQUISICAO_INVALIDA`, `IDENTIFICADOR_INVALIDO`, `CURSOR_INVALIDO`, `VERSAO_INVALIDA`, `CHAVE_DE_IDEMPOTENCIA_INVALIDA`;
   - **401** `NAO_AUTENTICADO`; **403** `SEM_PERMISSAO`; **404** `NAO_ENCONTRADO`;
   - **409** `DUPLICADO` (UNIQUE ou EXCLUDE), `EM_USO` (FK no delete), `CONFLITO_CONCORRENCIA`, `VERSAO_DESATUALIZADA`;
   - **413** `CONTEUDO_GRANDE_DEMAIS` (corpo acima de 1 MB), `ARQUIVO_GRANDE_DEMAIS`;
-  - **422** `DADOS_INVALIDOS`, `CAMPO_NAO_PERMITIDO`, `CAMPO_OBRIGATORIO`, `REFERENCIA_INVALIDA`, `REGRA_DE_NEGOCIO` (o `raise` do banco), `TIPO_DE_ARQUIVO_INVALIDO`, `CHAVE_DE_IDEMPOTENCIA_REUSADA`;
+  - **422** `DADOS_INVALIDOS`, `CAMPO_OBRIGATORIO`, `REFERENCIA_INVALIDA`, `REGRA_DE_NEGOCIO` (o `raise` do banco), `TIPO_DE_ARQUIVO_INVALIDO`, `CHAVE_DE_IDEMPOTENCIA_REUSADA`;
   - **428** `VERSAO_OBRIGATORIA`; **429** `LIMITE_DE_REQUISICOES`, `LIMITE_DE_TENTATIVAS`;
   - **500** `ERRO_INTERNO`; **503** `BANCO_INDISPONIVEL`, `TEMPO_ESGOTADO`.
 - Mensagem interna (do Postgres, do Node, de biblioteca) nunca chega ao cliente. Constraint que o usuário pode violar ganha a frase em `src/infra/erros/mensagens-do-banco.ts`; a que não estiver lá cai na genérica.
-- **Validação de entrada:** DTO com class-validator. Só passam os campos que o DTO declara: campo desconhecido dá 422 `CAMPO_NAO_PERMITIDO`, em vez de ser ignorado. A frase de cada regra fica no próprio DTO, em português; a regra sem frase própria ganha uma frase em português com o limite.
+- **Validação de entrada:** DTO com class-validator. Só chegam ao serviço os campos que o DTO declara; o campo desconhecido sai do corpo sem erro (desenho 0.1: o front manda campos a mais). As regras de campo do contrato (`nome`, `email`, `telefone`…) estão em `src/infra/campos`. A frase de cada regra fica no próprio DTO, em português; a regra sem frase própria ganha uma frase em português com o limite.
+- **Regra do banco com nome:** o `raise ... using constraint = '<nome>'` sai com o status e o código de `REGRAS_DO_BANCO` (`mensagens-do-banco.ts`; o último gestor dá 409 `ULTIMO_GESTOR`); a UNIQUE com código próprio, por `CODIGOS_DE_UNICIDADE` (o e-mail repetido dá 409 `EMAIL_EM_USO`).
 
 ### Escritas
 
@@ -119,12 +132,12 @@ test/
 ### O resto da infraestrutura
 
 - **Logs:** pino, uma linha por requisição com id, método, rota (sem query string) e status. Sem IP, sem corpo, sem cabeçalho de credencial. O IP fica só no **registro de acesso** (Marco Civil, art. 15), gravado depois da resposta numa tabela em que a API só insere.
-- **E-mail:** `EmailService.enviarModelo(chave, para, variaveis)` lê o modelo de `modelos_email` (sintaxe `{{ .Variavel }}`, valor escapado no HTML, assunto numa linha só) e agenda o envio para depois do commit. Os modelos nascem por migration; a parte que manda e-mail cria o seu e troca o tipo `ModeloDeEmail` pela união das chaves. Na homologação com SMTP de verdade, `EMAIL_SO_PARA` restringe os destinos.
+- **E-mail:** `EmailService.enviarModelo(chave, para, variaveis)` lê o modelo de `modelos_email` (sintaxe `{{ .Variavel }}`, valor escapado no HTML, assunto numa linha só) e agenda o envio para depois do commit. Os modelos nascem por migration; a parte que manda e-mail cria o seu e acrescenta a chave ao tipo `ModeloDeEmail`. Com `{ semEsperar: true }`, o envio sai em segundo plano depois do commit, sem segurar a resposta (o "esqueci a senha", cujo tempo não pode dizer se a conta existe). Na homologação com SMTP de verdade, `EMAIL_SO_PARA` restringe os destinos.
 - **Arquivos:** qualquer S3 (SeaweedFS no desenvolvimento), pela credencial da configuração e nunca pela cadeia da AWS.
   - O **privado** (anexos de paciente, documentos): só por URL assinada e curta; `conferirArquivo()` confere presença, tamanho e o tipo **pelo conteúdo** (nunca pelo nome nem pelo que o navegador declarou), recusando macro, Office antigo e DTD; `guardarComLinha()` apaga o objeto se a gravação da linha falhar.
   - O **público** (fotos de perfil, logo da clínica, posts, loja, cursos): só imagem conferida pelo conteúdo (`tipoDeImagemPublica()`), sem os metadados (`tirarMetadados()`), com chave do servidor (`chavePublica(prefixo, dono, id, tipo)`), atrás do CDN com cache de um ano. Os dois armazenamentos recusam a chave um do outro.
-- **Rotinas agendadas:** `RotinasService.registrar({ nome, intervaloMs, executar })` no `onModuleInit`. Rodam no escopo da plataforma, numa transação, e só numa instância por vez (`pg_try_advisory_xact_lock`); a primeira volta sai entre 30 s e 5 min depois de subir; o estado de cada uma aparece no `/api/saude`. Nos testes ficam desligadas, e os testes chamam `executarAgora(nome)`. Hoje: `expurgo-de-repeticoes` (diária, apaga as respostas guardadas há mais de 24 h).
-- **Limites:** 300 requisições por minuto por IP (o `ThrottlerGuard`, antes do acesso); login, 2FA e links têm limite próprio por chave (`Limitador`, 429 `LIMITE_DE_TENTATIVAS`). A saúde fica fora do limite.
+- **Rotinas agendadas:** `RotinasService.registrar({ nome, intervaloMs, executar })` no `onModuleInit`. Rodam no escopo da plataforma, numa transação, e só numa instância por vez (`pg_try_advisory_xact_lock`); a primeira volta sai entre 30 s e 5 min depois de subir; o estado de cada uma aparece no `/api/saude`. Nos testes ficam desligadas, e os testes chamam `executarAgora(nome)`. Hoje: `expurgo-de-repeticoes` (diária, as respostas guardadas há mais de 24 h), `expurgo-do-registro-de-acesso` (diária, o que passou de 6 meses), `limpeza-da-identidade` (diária, as sessões vencidas ou revogadas há mais de 30 dias e os links usados ou vencidos há mais de 7) e `impersonacoes-vencidas` (a cada 15 min, fecha na auditoria a impersonação que venceu).
+- **Limites:** 300 requisições por minuto por IP (o `ThrottlerGuard`, antes do acesso); o login, o cadastro, o Google, os links e as senhas têm limite próprio por IP e por e-mail ou conta (`Limitador`, 429 `LIMITE_DE_TENTATIVAS`; os valores em `src/modulos/identidade/limites.ts`). A saúde fica fora do limite.
 - **Captcha:** `Captcha.verificar(token, ip)` nas rotas públicas que criam coisa (Turnstile, `TURNSTILE_SECRET`). Sem segredo, fica desligado, o que só vale fora de produção.
 - **Cifra:** `Cifra` (AES-256-GCM com a `CHAVE_CIFRAGEM`) para segredo guardado no banco; `hmac()` para o código de pouca entropia; `tokenAleatorio()` e `hashDeToken()` para os links.
 - **CORS:** só o sistema (`APP_URL`), o site (`SITE_URL`) e as `ORIGENS`, sem credencial (o front usa Bearer). As respostas saem com `Cache-Control: no-store` e os cabeçalhos do helmet.
@@ -158,13 +171,29 @@ Homologação e produção no Dokploy, pela imagem do `Dockerfile` (porta 3200, 
 
 - **As migrations rodam na subida do container**, pelo `scripts/iniciar.sh` (o `CMD` da imagem), com o `DATABASE_URL_MIGRACOES` (o `pf_dono`). A API sobe depois, por `exec env -u DATABASE_URL_MIGRACOES`: a credencial do dono nunca chega ao processo dela. Com `MIGRAR_NA_SUBIDA=0`, só sobe.
 - **Em produção, a API recusa subir** com o dono ou um superusuário no `DATABASE_URL`, com o `DATABASE_URL_MIGRACOES` no próprio ambiente, com migration pendente e com os padrões do desenvolvimento na configuração (localhost, http, sem captcha, sem credencial de arquivos, sem `CONFIAR_PROXY`).
-- **`CONFIAR_PROXY`:** `1` atrás do Traefik do Dokploy (a Cloudflare só DNS); `2` só com a Cloudflare em proxy e o Traefik confiando nas faixas dela (`TRAEFIK_CONFIA_NA_CLOUDFLARE=1`). Com o valor errado, todo cliente vira o IP do proxy.
+- **`CONFIAR_PROXY`:** a API não tem domínio público; tudo chega pelo Traefik do Dokploy e pelo serviço `front`: `2` (a Cloudflare só DNS); `3` só com a Cloudflare em proxy e o Traefik confiando nas faixas dela (`TRAEFIK_CONFIA_NA_CLOUDFLARE=1`). Em produção, a configuração recusa outro valor. Com o valor errado, todo cliente vira o IP do proxy.
 - **Os papéis** nascem do `scripts/postgres/papeis.sql` (`psql -v ON_ERROR_STOP=1 -U postgres -d postgres -v dono_senha=... -v app_senha=... -f papeis.sql`), no Postgres do Dokploy, antes do primeiro deploy. Depois de restaurar um backup, reaplique o `scripts/banco/privilegios.sql`.
 - **A configuração** vem toda de variável de ambiente: a lista comentada está no `.env.example` e é validada na subida pelo `src/config/config.ts`. `AMBIENTE` diz `homologacao` ou `producao`; o `/api/saude` mostra o ambiente, a versão, o commit e a última migration.
 
+## Identidade e acesso (P1)
+
+As rotas são as de `docs/desenho.md` (4, P1), em `src/modulos/identidade`: `POST /api/auth/register`, `/google`, `/login`, `GET /api/auth/verificacao`, `POST /api/auth/reenviar-verificacao`, `/verificar-email`, `/esqueci-senha`, `/redefinir-senha`, `PUT /api/auth/senha`, `POST /api/auth/sair`, `GET /api/me` e as da conta de paciente em `/api/conta/*` (`registrar`, `login`, `me`, `google`, `reenviar-verificacao`, `esqueci-senha`, `senha`, `sair`).
+
+- **As contas:** `usuarios` (a equipe e o superadmin) e `contas` (paciente, aluno, candidato) são tabelas separadas, com sessões de tipos separados (`pfs_…` e `pfc_…`, 256 bits; no banco, só o SHA-256). O papel está no vínculo (`membros_clinica`): a mesma pessoa é gestor numa clínica e fisio noutra. O último gestor de uma clínica não sai (gatilho, 409 `ULTIMO_GESTOR`).
+- **A sessão** é deslizante (`SESSAO_DIAS`, uma escrita por hora no máximo) e cai quando: a pessoa sai; troca a senha (as outras); redefine pelo link (todas); perde o último vínculo (`SessoesService.aoRemoverAcesso`); a clínica sai do ar (`aoTirarClinicaDoAr`, plataforma); a conta é bloqueada ou removida.
+- **As senhas:** argon2id (os parâmetros do Domínio), de 8 a 128 caracteres e não só números (422 `SENHA_FRACA`). Os links de e-mail (confirmar 48 h, redefinir 1 h, criar a senha 7 dias) são de uso único e guardados só em hash; saem sempre do `APP_URL` (equipe) ou do `SITE_URL` (conta), nunca do `Host`.
+- **O Google:** o ID token é conferido no servidor (JWKS do Google, `aud = GOOGLE_CLIENT_ID`, e-mail verificado). Sem a variável, 503. A conta achada pelo e-mail sem verificação perde a senha e as sessões (o pré-sequestro); o superadmin entra só pela senha.
+- **A impersonação** (`ImpersonacaoService.iniciar`, chamada pela rota da P5): uma sessão própria do superadmin como gestor da clínica, com prazo fixo (`IMPERSONACAO_MINUTOS`), auditada no início e no fim; toda ação nela sai na auditoria com `impersonacao = true`. Não abre `@DaPlataforma` nem `@SemImpersonacao`.
+- **O primeiro superadmin** vem do comando, que grava como o dono do banco (o `pf_app` não grava a coluna `superadmin`) e manda o link de criar a senha só por e-mail:
+  ```sh
+  npm run bootstrap:superadmin -- --email pessoa@perfisio.com.br --nome "Fulana"
+  # no container: node dist/src/comandos/bootstrap-superadmin.js --email … --nome …  (com o DATABASE_URL_MIGRACOES)
+  ```
+- **Os ganchos** (`src/infra/ganchos`): `clinica-criada` (a P2 faz os slugs; a P4, os pacotes) e `conta-staff-verificada` (a P2 liga os convites), na transação de quem os provoca.
+
 ## Próximas partes
 
-1. **Identidade e acesso:** contas, login (o Bearer do front), sessões revogáveis, 2FA, links de e-mail, papéis (`@Papeis`), a clínica ativa, o superadmin (escopo `plataforma`).
+1. **Identidade e acesso (feita):** contas, login (o Bearer do front), sessões revogáveis, links de e-mail, papéis (`@DaClinica`), a clínica ativa, o superadmin (escopo `plataforma`), a impersonação, a conta de paciente.
 2. **Clínica e equipe:** a clínica, os fisioterapeutas, convites, a equipe com comissões.
 3. **Clínico:** pacientes, agenda (recorrência e check-in), prontuário (evolução SOAP), anexos (o balde privado), exercícios e prescrições.
 4. **Comercial e financeiro:** leads e CRM, pacotes, pagamentos, convênios, despesas, relatórios.

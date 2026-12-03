@@ -19,6 +19,10 @@ export async function aplicarContexto(trx: QueryExecutorProvider, contexto: Cont
       set_config('app.clinica_id', ${contexto.clinicaId ?? ''}, true),
       set_config('app.papel', ${contexto.papel ?? ''}, true),
       set_config('app.ip', ${contexto.ip ?? ''}, true),
-      set_config('app.escopo', ${contexto.escopo ?? ''}, true)
+      set_config('app.escopo', ${contexto.escopo ?? ''}, true),
+      set_config('app.tipo_conta', ${contexto.usuarioId ? (contexto.tipoConta ?? '') : ''}, true),
+      set_config('app.sessao_id', ${contexto.sessaoId ?? ''}, true),
+      set_config('app.fisio_id', ${contexto.fisioId ?? ''}, true),
+      set_config('app.impersonacao', ${contexto.impersonacao ? '1' : ''}, true)
   `.execute(trx);
 }

@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import type { Trx } from '../banco/banco.js';
 import { BancoService } from '../banco/banco.service.js';
+import { ContextoService } from '../contexto/contexto.js';
 
 export interface EventoDeAuditoria {
   acao: string;
@@ -9,9 +11,11 @@ export interface EventoDeAuditoria {
   detalhes?: Record<string, string | number | boolean | null | string[]>;
   /**
    * De quem é o evento, quando ainda não há usuário no contexto (login,
-   * link de e-mail). Sem isto, vale o usuário da requisição.
+   * link de e-mail). Sem isto, vale o usuário da equipe da requisição.
    */
   usuarioId?: string;
+  /** Idem, para a conta de paciente (sem isto, vale a conta da requisição) */
+  contaId?: string;
   /** A clínica do evento, quando não é a clínica ativa (rota da plataforma, cadastro). */
   clinicaId?: string;
 }
@@ -24,11 +28,29 @@ export interface EventoDeAuditoria {
  */
 @Injectable()
 export class AuditoriaService {
-  constructor(private readonly banco: BancoService) {}
+  constructor(
+    private readonly banco: BancoService,
+    private readonly contexto: ContextoService,
+  ) {}
 
   async registrar(evento: EventoDeAuditoria): Promise<void> {
-    await this.banco
-      .db()
+    await this.inserir(this.banco.db(), evento);
+  }
+
+  /**
+   * Numa transação própria, no escopo da plataforma: o evento fica gravado
+   * mesmo que a requisição termine em erro (o login que falhou). O IP vai
+   * junto, do contexto da requisição. Só de rota @SemTransacao: de dentro da
+   * transação da requisição, seria uma segunda conexão do pool por
+   * requisição, e BANCO_POOL_MAX requisições assim parariam a API.
+   */
+  async registrarForaDaTransacao(evento: EventoDeAuditoria): Promise<void> {
+    const { ip } = this.contexto.atual();
+    await this.banco.emTransacaoPropria(`auditoria:${evento.acao}`, (trx) => this.inserir(trx, evento, ip));
+  }
+
+  private async inserir(db: Trx, evento: EventoDeAuditoria, ip?: string): Promise<void> {
+    await db
       .insertInto('auditoria')
       .values({
         acao: evento.acao,
@@ -36,7 +58,9 @@ export class AuditoriaService {
         recurso_id: evento.recursoId ?? null,
         detalhes: JSON.stringify(evento.detalhes ?? {}),
         ...(evento.usuarioId ? { usuario_id: evento.usuarioId } : {}),
+        ...(evento.contaId ? { conta_id: evento.contaId } : {}),
         ...(evento.clinicaId ? { clinica_id: evento.clinicaId } : {}),
+        ...(ip ? { ip } : {}),
       })
       .execute();
   }

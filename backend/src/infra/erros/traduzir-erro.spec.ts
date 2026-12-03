@@ -18,9 +18,9 @@ describe('tradução de erros para o front', () => {
     );
     expect(r).toMatchObject({
       status: 422,
-      corpo: { codigo: 'DADOS_INVALIDOS', error: 'Chave de repetição inválida.' },
+      corpo: { codigo: 'DADOS_INVALIDOS', erro: 'Chave de repetição inválida.' },
     });
-    expect(r.corpo.error).not.toMatch(/violates|constraint|relation/);
+    expect(r.corpo.erro).not.toMatch(/violates|constraint|relation/);
   });
 
   it('CHECK desconhecido cai na mensagem genérica, sem vazar o nome da regra', () => {
@@ -30,7 +30,7 @@ describe('tradução de erros para o front', () => {
         message: 'violates check constraint "regra_que_ninguem_mapeou"',
       }),
     );
-    expect(r.corpo).toEqual({ error: 'Dados inválidos.', codigo: 'DADOS_INVALIDOS' });
+    expect(r.corpo).toEqual({ erro: 'Dados inválidos.', codigo: 'DADOS_INVALIDOS' });
   });
 
   it('referência de outra clínica (FK composta) vira 422, e apagar algo em uso vira 409', () => {
@@ -62,16 +62,16 @@ describe('tradução de erros para o front', () => {
       ),
     ).toEqual({
       status: 409,
-      corpo: { codigo: 'DUPLICADO', error: 'Esta chave de repetição já foi usada.' },
+      corpo: { codigo: 'DUPLICADO', erro: 'Esta chave de repetição já foi usada.' },
       interno: false,
     });
     expect(traduzirErro(erroDoPostgres('23505', { constraint: 'outra_unica' })).corpo).toEqual({
       codigo: 'DUPLICADO',
-      error: 'Esse registro já existe.',
+      erro: 'Esse registro já existe.',
     });
     expect(traduzirErro(erroDoPostgres('23P01', { constraint: 'outra_exclusao' })).corpo).toEqual({
       codigo: 'DUPLICADO',
-      error: 'Esse registro conflita com outro.',
+      erro: 'Esse registro conflita com outro.',
     });
   });
 
@@ -79,8 +79,28 @@ describe('tradução de erros para o front', () => {
     const r = traduzirErro(erroDoPostgres('P0001', { message: 'Esse horário está bloqueado na agenda' }));
     expect(r).toMatchObject({
       status: 422,
-      corpo: { codigo: 'REGRA_DE_NEGOCIO', error: 'Esse horário está bloqueado na agenda' },
+      corpo: { codigo: 'REGRA_DE_NEGOCIO', erro: 'Esse horário está bloqueado na agenda' },
     });
+  });
+
+  it('a regra do banco com nome (using constraint) sai com o status e o código dela: o último gestor dá 409', () => {
+    const r = traduzirErro(
+      erroDoPostgres('P0001', { constraint: 'ultimo_gestor', message: 'A clínica precisa de pelo menos um gestor.' }),
+    );
+    expect(r).toEqual({
+      status: 409,
+      corpo: { codigo: 'ULTIMO_GESTOR', erro: 'A clínica precisa de pelo menos um gestor.' },
+      interno: false,
+    });
+  });
+
+  it('o e-mail repetido (a corrida de dois cadastros) dá 409 EMAIL_EM_USO, não o DUPLICADO genérico', () => {
+    for (const constraint of ['usuarios_email_key', 'contas_email_key']) {
+      expect(traduzirErro(erroDoPostgres('23505', { constraint }))).toMatchObject({
+        status: 409,
+        corpo: { codigo: 'EMAIL_EM_USO' },
+      });
+    }
   });
 
   it('permissão negada pelo banco vira 403', () => {
@@ -95,18 +115,18 @@ describe('tradução de erros para o front', () => {
   it('banco fora do ar vira 503 e é marcado como falha interna (vai para o log)', () => {
     const r = traduzirErro(Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5433'), { code: 'ECONNREFUSED' }));
     expect(r).toMatchObject({ status: 503, corpo: { codigo: 'BANCO_INDISPONIVEL' }, interno: true });
-    expect(r.corpo.error).not.toMatch(/ECONNREFUSED|127\.0\.0\.1/);
+    expect(r.corpo.erro).not.toMatch(/ECONNREFUSED|127\.0\.0\.1/);
   });
 
   it('erro inesperado vira 500 genérico, sem a mensagem interna', () => {
     const r = traduzirErro(new TypeError("Cannot read properties of undefined (reading 'id')"));
     expect(r).toMatchObject({ status: 500, corpo: { codigo: 'ERRO_INTERNO' }, interno: true });
-    expect(r.corpo.error).not.toMatch(/undefined|reading/);
+    expect(r.corpo.erro).not.toMatch(/undefined|reading/);
   });
 
   it('rota inexistente responde em português, não com o "Cannot GET" do Express', () => {
     const r = traduzirErro(new NotFoundException('Cannot GET /api/nada'));
-    expect(r.corpo).toEqual({ error: 'Não encontrado.', codigo: 'NAO_ENCONTRADO' });
+    expect(r.corpo).toEqual({ erro: 'Não encontrado.', codigo: 'NAO_ENCONTRADO' });
   });
 
   it('limite de requisições vira 429 com código estável', () => {
@@ -119,7 +139,7 @@ describe('tradução de erros para o front', () => {
   it('arquivo cortado pelo limite do multer responde como a recusa do serviço; outro 413 segue genérico', () => {
     expect(traduzirErro(new PayloadTooLargeException('File too large'))).toEqual({
       status: 413,
-      corpo: { error: 'O arquivo passa do tamanho permitido.', codigo: 'ARQUIVO_GRANDE_DEMAIS', campo: 'arquivo' },
+      corpo: { erro: 'O arquivo passa do tamanho permitido.', codigo: 'ARQUIVO_GRANDE_DEMAIS', campo: 'arquivo' },
       interno: false,
     });
     expect(traduzirErro(new PayloadTooLargeException())).toMatchObject({
@@ -135,7 +155,7 @@ describe('tradução de erros para o front', () => {
       Object.assign(new Error('mensagem técnica do body-parser'), { status, statusCode: status, expose: true, type });
     expect(traduzirErro(recusa(413, 'entity.too.large'))).toEqual({
       status: 413,
-      corpo: { error: 'O conteúdo enviado é grande demais.', codigo: 'CONTEUDO_GRANDE_DEMAIS' },
+      corpo: { erro: 'O conteúdo enviado é grande demais.', codigo: 'CONTEUDO_GRANDE_DEMAIS' },
       interno: false,
     });
     expect(traduzirErro(recusa(415, 'encoding.unsupported'))).toMatchObject({
@@ -155,7 +175,7 @@ describe('tradução de erros para o front', () => {
     const r = traduzirErro(new ErroDeNegocio('HORARIO_BLOQUEADO', 'Esse horário está bloqueado.', 409, 'hora'));
     expect(r).toEqual({
       status: 409,
-      corpo: { error: 'Esse horário está bloqueado.', codigo: 'HORARIO_BLOQUEADO', campo: 'hora' },
+      corpo: { erro: 'Esse horário está bloqueado.', codigo: 'HORARIO_BLOQUEADO', campo: 'hora' },
       interno: false,
     });
   });

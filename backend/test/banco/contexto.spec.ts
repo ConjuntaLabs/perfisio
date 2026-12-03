@@ -59,6 +59,7 @@ describe('contexto da requisição no Postgres', () => {
       await aplicarContexto(trx, {
         requestId: 'req-auditoria',
         usuarioId,
+        tipoConta: 'staff',
         clinicaId,
         papel: 'gestor',
         ip: '203.0.113.7',

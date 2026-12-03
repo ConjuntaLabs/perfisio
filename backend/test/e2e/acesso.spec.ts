@@ -3,13 +3,14 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'kysely';
 import request from 'supertest';
 import { DoPublico, Publico } from '../../src/infra/acesso/decoradores.js';
+import { inventarioDasRotas } from '../../src/infra/acesso/inventario.js';
 import { BancoService } from '../../src/infra/banco/banco.service.js';
-import { configDeTeste, criarAppDeTeste } from '../apoio/app.js';
+import { CAPTCHA_VALIDO, configDeTeste, criarAppDeTeste } from '../apoio/app.js';
 import { criarBancoDeTeste, type BancoDeTeste } from '../apoio/banco.js';
 
-// O acesso é fechado por padrão: a rota que não diz @Publico responde 401,
-// mesmo que alguém esqueça de pôr a regra de quem pode. As partes seguintes
-// trazem a sessão; até lá, nenhuma rota sem @Publico abre.
+// O acesso é fechado por padrão: a rota sem decorador de acesso responde
+// 401, mesmo que alguém esqueça de pôr a regra de quem pode, e mesmo com uma
+// sessão válida. O inventário das rotas aponta a esquecida.
 
 let rodouAFechada = false;
 
@@ -75,16 +76,37 @@ describe('o acesso fechado por padrão', () => {
     const leitura = await request(app.getHttpServer()).get('/api/_fechada').expect(401);
     expect(leitura.body).toEqual({
       codigo: 'NAO_AUTENTICADO',
-      error: 'Entre na sua conta para continuar.',
+      erro: 'Entre na sua conta para continuar.',
       requestId: leitura.headers['x-request-id'],
     });
     await request(app.getHttpServer()).post('/api/_fechada').send({}).expect(401);
     expect(rodouAFechada).toBe(false);
   });
 
-  it('um Bearer qualquer não abre a rota: ainda não há sessão que o confira', async () => {
+  it('nem uma sessão válida abre a rota sem decorador', async () => {
     await request(app.getHttpServer()).get('/api/_fechada').set('Authorization', 'Bearer qualquer-coisa').expect(401);
+    const cadastro = await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({
+        clinica: 'Clínica',
+        nome: 'Ana Souza',
+        email: 'ana@fechada.com',
+        senha: 'senha-boa-123',
+        captcha: CAPTCHA_VALIDO,
+      })
+      .expect(200);
+    await request(app.getHttpServer())
+      .get('/api/_fechada')
+      .set('Authorization', `Bearer ${cadastro.body.token as string}`)
+      .expect(401);
     expect(rodouAFechada).toBe(false);
+  });
+
+  it('o inventário das rotas aponta a que ficou sem decorador (e só ela)', () => {
+    const semRegra = inventarioDasRotas(app)
+      .filter((rota) => rota.regra === undefined)
+      .map((rota) => rota.nome);
+    expect(semRegra).toEqual(['ControleSemDecorador.gravar', 'ControleSemDecorador.ler']);
   });
 
   it('@Publico no handler abre só ele; o resto do controller continua fechado', async () => {

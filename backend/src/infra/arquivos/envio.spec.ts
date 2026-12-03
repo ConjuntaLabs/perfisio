@@ -29,7 +29,7 @@ describe('conferência do arquivo enviado', () => {
   it('sem arquivo, ou com arquivo vazio: 422 ARQUIVO_OBRIGATORIO no campo arquivo', () => {
     const esperado = {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
-      corpo: { error: 'Escolha o arquivo.', codigo: 'ARQUIVO_OBRIGATORIO', campo: 'arquivo' },
+      corpo: { erro: 'Escolha o arquivo.', codigo: 'ARQUIVO_OBRIGATORIO', campo: 'arquivo' },
     };
     expect(recusa(() => conferirArquivo(undefined, REGRAS))).toEqual(esperado);
     expect(recusa(() => conferirArquivo(arquivo(Buffer.alloc(0)), REGRAS))).toEqual(esperado);
@@ -40,28 +40,28 @@ describe('conferência do arquivo enviado', () => {
     expect(recusa(() => conferirArquivo(arquivo(PDF), { ...REGRAS, maxBytes: PDF.length - 1 }))).toEqual({
       status: HttpStatus.PAYLOAD_TOO_LARGE,
       corpo: {
-        error: `O arquivo passa de ${PDF.length - 1} bytes.`,
+        erro: `O arquivo passa de ${PDF.length - 1} bytes.`,
         codigo: 'ARQUIVO_GRANDE_DEMAIS',
         campo: 'arquivo',
       },
     });
     // o tamanho que o multer contou (sem alocar 20 MB no teste)
     expect(recusa(() => conferirArquivo(arquivo(PDF, 'x.pdf', 20 * MB + 1), REGRAS)).corpo).toMatchObject({
-      error: 'O arquivo passa de 20 MB.',
+      erro: 'O arquivo passa de 20 MB.',
     });
     expect(conferirArquivo(arquivo(PDF, 'x.pdf', 20 * MB), REGRAS).tipo).toBe('application/pdf');
     expect(
       recusa(() => conferirArquivo(arquivo(PDF, 'x.pdf', 30 * MB + 1), { ...REGRAS, maxBytes: 30 * MB })).corpo,
-    ).toMatchObject({ error: 'O arquivo passa de 30 MB.' });
+    ).toMatchObject({ erro: 'O arquivo passa de 30 MB.' });
     expect(
       recusa(() => conferirArquivo(arquivo(PDF, 'x.pdf', 2 * MB), { ...REGRAS, maxBytes: 1.5 * MB })).corpo,
-    ).toMatchObject({ error: 'O arquivo passa de 1,5 MB.' });
+    ).toMatchObject({ erro: 'O arquivo passa de 1,5 MB.' });
   });
 
   it('o tipo sai do conteúdo, nunca do nome: página chamada .pdf é 422; CSV chamado .pdf é CSV', () => {
     expect(recusa(() => conferirArquivo(arquivo(Buffer.from('<html><script>'), 'nota.pdf'), REGRAS))).toEqual({
       status: HttpStatus.UNPROCESSABLE_ENTITY,
-      corpo: { error: 'Envie o arquivo como PDF ou CSV.', codigo: 'TIPO_DE_ARQUIVO_INVALIDO', campo: 'arquivo' },
+      corpo: { erro: 'Envie o arquivo como PDF ou CSV.', codigo: 'TIPO_DE_ARQUIVO_INVALIDO', campo: 'arquivo' },
     });
     expect(conferirArquivo(arquivo(CSV, 'extrato.pdf'), REGRAS)).toEqual({
       tipo: 'text/csv',
@@ -73,13 +73,13 @@ describe('conferência do arquivo enviado', () => {
   it('mensagemDeTipo troca só a frase dos aceitos; a recusa com motivo fica', () => {
     const regras = { ...REGRAS, mensagemDeTipo: 'Envie o extrato em CSV ou o PDF do banco.' };
     expect(recusa(() => conferirArquivo(arquivo(Buffer.from('MZ\x90\x00')), regras)).corpo).toEqual({
-      error: 'Envie o extrato em CSV ou o PDF do banco.',
+      erro: 'Envie o extrato em CSV ou o PDF do banco.',
       codigo: 'TIPO_DE_ARQUIVO_INVALIDO',
       campo: 'arquivo',
     });
     const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('a;b\n', 'utf16le')]);
     expect(recusa(() => conferirArquivo(arquivo(utf16), regras)).corpo).toEqual({
-      error: 'O arquivo de texto está em UTF-16. Salve em UTF-8 e envie de novo.',
+      erro: 'O arquivo de texto está em UTF-16. Salve em UTF-8 e envie de novo.',
       codigo: 'TIPO_DE_ARQUIVO_INVALIDO',
       campo: 'arquivo',
     });
