@@ -153,6 +153,8 @@ describe('as políticas da P1', () => {
       'da_clinica_alteracao:UPDATE',
       'dos_meus_vinculos:SELECT',
       'insercao_da_plataforma:INSERT',
+      // a P2: a página pública lê as clínicas no ar
+      'publico:SELECT',
     ]);
     expect(de('usuarios')).toEqual([
       'conta_criada_pela_clinica:INSERT',
@@ -169,7 +171,8 @@ describe('as políticas da P1', () => {
       'so_o_gestor_apaga:DELETE:restritiva',
       'so_o_gestor_insere:INSERT:restritiva',
     ]);
-    expect(de('fisios')).toEqual(['fronteira:ALL']);
+    // a P2: o perfil publicado
+    expect(de('fisios')).toEqual(['fronteira:ALL', 'publico:SELECT']);
     expect(de('contas')).toEqual(['plataforma:ALL', 'propria:ALL']);
     expect(de('sessoes')).toEqual([
       'impersonacao_da_plataforma:INSERT:restritiva',

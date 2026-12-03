@@ -23,6 +23,31 @@ export const MENSAGENS_DE_CHECK: Record<string, string> = {
   contas_nome_check: 'O nome precisa ter de 2 a 120 caracteres, sem < e >.',
   contas_email_check: 'E-mail inválido.',
   contas_telefone_check: 'Telefone inválido: use DDD e número (10 a 13 dígitos).',
+  // P2 — clínica e equipe (0020–0022)
+  clinicas_cnpj_check: 'CNPJ inválido: use os 14 dígitos.',
+  clinicas_telefone_check: 'Telefone inválido: use DDD e número (10 a 13 dígitos).',
+  clinicas_endereco_check: 'O endereço pode ter até 300 caracteres.',
+  clinicas_horario_check: 'O horário pode ter até 300 caracteres.',
+  clinicas_resp_tecnico_check: 'O responsável técnico pode ter até 120 caracteres, sem < e >.',
+  clinicas_perfil_check: 'O perfil público da clínica tem um campo inválido.',
+  clinicas_slug_check: 'Endereço da clínica inválido.',
+  clinicas_dominio_check: 'Domínio inválido. Use algo como clinicamovimente.com.br',
+  fisios_slug_check: 'Endereço inválido: use de 3 a 40 letras sem acento, números e hífen.',
+  fisios_especialidades_check: 'As especialidades podem ter até 500 caracteres, sem < e >.',
+  fisios_bairro_check: 'O bairro pode ter até 120 caracteres, sem < e >.',
+  fisios_cidade_check: 'Escolha o estado e a cidade na lista.',
+  fisios_lat_check: 'Latitude inválida.',
+  fisios_lng_check: 'Longitude inválida.',
+  fisios_bio_check: 'A bio pode ter até 2.000 caracteres.',
+  fisios_whatsapp_check: 'WhatsApp inválido: use DDD e número (10 a 13 dígitos).',
+  fisios_tratamentos_check: 'Os tratamentos podem ter até 1.000 caracteres.',
+  fisios_regioes_check: 'As regiões podem ter até 300 caracteres.',
+  fisios_instagram_check: 'Instagram inválido: use só o usuário, sem @ nem endereço.',
+  fisios_valor_consulta_check: 'O valor da consulta precisa ficar entre 0 e 9.999.999,99.',
+  fisios_crefito_check: 'O CREFITO pode ter até 30 caracteres, sem < e >.',
+  fisios_esp_check: 'A especialidade pode ter até 120 caracteres, sem < e >.',
+  fisio_fotos_nome_check: 'O nome da foto pode ter até 120 caracteres, sem < e >.',
+  convites_clinica_email_check: 'E-mail inválido.',
 };
 
 /** UNIQUE (23505) e EXCLUDE (23P01) */
@@ -36,12 +61,23 @@ export const MENSAGENS_DE_UNICIDADE: Record<string, string> = {
   membros_clinica_clinica_id_usuario_id_key: 'Esta pessoa já faz parte da equipe da clínica.',
   membros_clinica_um_login_por_ficha: 'Este profissional já tem um acesso.',
   fisios_uma_ficha_por_clinica: 'Esta pessoa já tem uma ficha nesta clínica.',
+  // P2 — clínica e equipe (0020–0022)
+  clinicas_slug_key: 'Este endereço já está em uso.',
+  clinicas_dominio_key: 'Este domínio já está em uso por outra clínica.',
+  fisios_slug_key: 'Este endereço já está em uso.',
+  fisio_slugs_antigos_pkey: 'Este endereço já está em uso.',
+  convites_um_pendente: 'Já existe um convite esperando a resposta deste e-mail.',
 };
 
 /** UNIQUE com código próprio, que o front ou o serviço usam para decidir (sem ele, DUPLICADO) */
 export const CODIGOS_DE_UNICIDADE: Record<string, string> = {
   usuarios_email_key: 'EMAIL_EM_USO',
   contas_email_key: 'EMAIL_EM_USO',
+  // P2: o endereço e o domínio de outra pessoa ou clínica (a corrida que o serviço não pegou)
+  clinicas_dominio_key: 'DOMINIO_EM_USO',
+  fisios_slug_key: 'SLUG_EM_USO',
+  fisio_slugs_antigos_pkey: 'SLUG_EM_USO',
+  convites_um_pendente: 'CONVITE_PENDENTE',
 };
 
 /**
@@ -51,4 +87,7 @@ export const CODIGOS_DE_UNICIDADE: Record<string, string> = {
  */
 export const REGRAS_DO_BANCO: Record<string, { status: number; codigo: string }> = {
   ultimo_gestor: { status: 409, codigo: 'ULTIMO_GESTOR' },
+  // P2: a 13ª foto da galeria (R15) e o convite fora do prazo
+  galeria_cheia: { status: 409, codigo: 'GALERIA_CHEIA' },
+  convite_vencido: { status: 409, codigo: 'CONVITE_VENCIDO' },
 };

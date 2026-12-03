@@ -2,6 +2,7 @@ import { Global, Logger, Module } from '@nestjs/common';
 import { CONFIG, type Config } from '../../config/config.js';
 import { Armazenamento, ArmazenamentoS3 } from './armazenamento.js';
 import { ArmazenamentoPublico, ArmazenamentoS3Publico } from './armazenamento-publico.js';
+import { FilaDeRemocao } from './fila-de-remocao.js';
 
 @Global()
 @Module({
@@ -35,7 +36,9 @@ import { ArmazenamentoPublico, ArmazenamentoS3Publico } from './armazenamento-pu
         return s3;
       },
     },
+    // Os objetos que saíram de uso (foto trocada, logo apagado) e a rotina que os tira do balde
+    FilaDeRemocao,
   ],
-  exports: [Armazenamento, ArmazenamentoPublico],
+  exports: [Armazenamento, ArmazenamentoPublico, FilaDeRemocao],
 })
 export class ArquivosModule {}

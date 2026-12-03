@@ -112,6 +112,22 @@ const esquema = z
     APP_URL: z.url().default('http://localhost:3200'),
     // O site público (www.perfisio.com.br): o diretório, os perfis, a loja
     SITE_URL: z.url().default('http://localhost:3200'),
+    // O link curto do perfil (perfis.io/<username>): o QR e a url_curta
+    CURTO_URL: z.url().default('http://localhost:3200'),
+
+    // ---- Domínio próprio das clínicas ----
+    // O host para onde o CNAME do domínio da clínica aponta (o do sistema,
+    // cadastrado no Dokploy). Só o host, sem esquema nem porta.
+    DOMINIO_ALVO: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9-]+(\.[a-z0-9-]+)*$/, 'só o host, sem esquema, porta nem caminho')
+      .default('localhost'),
+    // Sufixos aceitos como domínio de clínica fora do DNS de verdade (os
+    // domínios de teste): "-hml.perfisio.com.br" na homologação,
+    // ".clinica.localhost" no desenvolvimento. Vazio em produção.
+    DOMINIOS_DE_TESTE: lista,
 
     SMTP_URL: z.string().default('smtp://localhost:1026'),
     EMAIL_REMETENTE: z.string().default('PerFisio <nao-responda@perfisio.com.br>'),
@@ -216,11 +232,18 @@ const esquema = z
     }
     // Os endereços que saem em e-mail, em link ou na URL assinada: o
     // navegador de outra pessoa abre, então https e nunca localhost
-    for (const chave of ['APP_URL', 'SITE_URL', 'ARQUIVOS_ENDPOINT'] as const) {
+    for (const chave of ['APP_URL', 'SITE_URL', 'CURTO_URL', 'ARQUIVOS_ENDPOINT'] as const) {
       const valor = config[chave];
       if (!valor.startsWith('https://') || ehHostLocal(valor)) {
         problema(chave, 'precisa ser https e não localhost em produção');
       }
+    }
+    // O alvo do CNAME é o host público do sistema; os domínios de teste só fora da produção
+    if (ehHostLocal(`https://${config.DOMINIO_ALVO}`)) {
+      problema('DOMINIO_ALVO', 'precisa ser o host público do sistema em produção, não localhost');
+    }
+    if (config.AMBIENTE === 'producao' && config.DOMINIOS_DE_TESTE.length > 0) {
+      problema('DOMINIOS_DE_TESTE', 'precisa ficar vazio em produção');
     }
     const ruins = config.ORIGENS.filter((origem) => !origem.startsWith('https://') || ehHostLocal(origem));
     if (ruins.length > 0) problema('ORIGENS', `só https e sem localhost em produção (${ruins.join(', ')})`);

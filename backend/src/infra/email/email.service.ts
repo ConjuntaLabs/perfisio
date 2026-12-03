@@ -17,7 +17,10 @@ export type ModeloDeEmail =
   | 'redefinir_senha'
   | 'redefinir_senha_conta'
   | 'criar_senha'
-  | 'senha_alterada';
+  | 'senha_alterada'
+  // P2: o convite de outra clínica (0022)
+  | 'convite_clinica'
+  | 'convite_clinica_sem_conta';
 
 export interface OpcoesDeEnvio {
   /**

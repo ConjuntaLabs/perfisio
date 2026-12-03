@@ -1,10 +1,11 @@
 import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface.js';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import type { NextFunction, Request, Response } from 'express';
+import { json, type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import type { Config } from './config/config.js';
+import { LIMITE_DO_CORPO_COM_FOTO } from './infra/arquivos/imagem-em-base64.js';
 import { OrigensConfiaveis } from './infra/cors/origens-confiaveis.js';
 import { idDaRequisicao } from './infra/logs/logs.js';
 
@@ -21,6 +22,20 @@ const HEADERS_PERMITIDOS = [
   'If-Match',
   'X-Clinica',
   'X-Request-Id',
+];
+
+/**
+ * As rotas que recebem arquivo em base64 no corpo JSON, com o limite próprio
+ * (docs/desenho.md, 0.1), lido antes do parser geral de 1 MB: o corpo que
+ * esse parser já leu, o geral não lê de novo. O caminho casa em qualquer
+ * caixa, como o roteamento.
+ */
+export const CORPOS_COM_ARQUIVO: ReadonlyArray<{ caminhos: string[]; limite: string }> = [
+  {
+    // a foto e a galeria do perfil, o logo da clínica (P2)
+    caminhos: ['clinica/logo', 'fisios/:id/foto', 'fisios/:id/galeria'].map((c) => `/${PREFIXO_DA_API}/${c}`),
+    limite: LIMITE_DO_CORPO_COM_FOTO,
+  },
 ];
 
 /**
@@ -48,6 +63,7 @@ export function configurarApp(app: NestExpressApplication, config: Config): void
     resposta.setHeader('Cache-Control', 'no-store');
     next();
   });
+  for (const { caminhos, limite } of CORPOS_COM_ARQUIVO) app.use(caminhos, json({ limit: limite }));
   app.useBodyParser('json', { limit: '1mb' });
 
   const origens = app.get(OrigensConfiaveis);

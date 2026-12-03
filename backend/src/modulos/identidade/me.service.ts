@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { sql } from 'kysely';
 import { clinicaDesativada, sessaoEncerrada } from '../../infra/acesso/erros.js';
 import { lerAcessoAClinica } from '../../infra/acesso/sessoes.service.js';
 import { BancoService } from '../../infra/banco/banco.service.js';
@@ -109,30 +110,20 @@ export class MeService {
       superadmin: false,
       clinica_nome: clinica.nome,
       clinica_origem: padrao?.clinicaId ?? clinicaId,
-      vinculos: await this.vinculos(usuarioId),
+      vinculos: await this.vinculos(),
       impersonando: false,
     };
   }
 
   /**
    * As clínicas no ar em que a pessoa tem vínculo, na ordem em que entrou. A
-   * leitura cruza clínicas de propósito (a ficha e o nome de cada uma), é
-   * estreita (só os vínculos desta conta) e passa pelo escopo da plataforma.
+   * leitura cruza clínicas de propósito (o nome de cada uma e a cor da ficha
+   * dela ali) e passa só por app.meus_vinculos(), que devolve os vínculos da
+   * conta do contexto e de nenhuma outra.
    */
-  private async vinculos(usuarioId: string): Promise<Vinculo[]> {
-    return this.banco.lerComoPlataforma('meus-vinculos', (db) =>
-      db
-        .selectFrom('membros_clinica as m')
-        .innerJoin('clinicas as c', 'c.id', 'm.clinica_id')
-        .leftJoin('fisios as f', (j) => j.onRef('f.clinica_id', '=', 'm.clinica_id').onRef('f.id', '=', 'm.fisio_id'))
-        .select(['m.fisio_id', 'm.clinica_id', 'c.nome as clinica_nome', 'f.cor', 'f.ativo', 'm.papel'])
-        .where('m.usuario_id', '=', usuarioId)
-        .where('c.ativa', '=', true)
-        .where('c.excluida_em', 'is', null)
-        .where((eb) => eb.or([eb('f.id', 'is', null), eb('f.excluido_em', 'is', null)]))
-        .orderBy('m.criado_em')
-        .orderBy('m.id')
-        .execute(),
-    );
+  private async vinculos(): Promise<Vinculo[]> {
+    const { rows } = await sql<Vinculo>`
+      select fisio_id, clinica_id, clinica_nome, cor, ativo, papel from app.meus_vinculos()`.execute(this.banco.db());
+    return rows;
   }
 }

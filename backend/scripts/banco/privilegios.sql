@@ -4,23 +4,34 @@
 -- Não edite à mão; o teste de sincronia falha se ficar diferente do que
 -- as migrations dão a um banco recém-migrado.
 --
--- ultima-migracao: 0011_modelos_de_email_da_identidade
+-- ultima-migracao: 0022_convites
 -- ============================================================
 \set ON_ERROR_STOP on
 begin;
 GRANT USAGE ON SCHEMA app TO pf_app;
 REVOKE USAGE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO pf_app;
+REVOKE ALL ON FUNCTION app.aceitar_convite(p_convite uuid, p_agora timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION app.aceitar_convite(p_convite uuid, p_agora timestamp with time zone) TO pf_app;
 REVOKE ALL ON FUNCTION app.acesso_a_clinica(p_usuario uuid, p_clinica uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION app.acesso_a_clinica(p_usuario uuid, p_clinica uuid) TO pf_app;
+REVOKE ALL ON FUNCTION app.convite_para_mim(p_convite uuid, p_agora timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION app.convite_para_mim(p_convite uuid, p_agora timestamp with time zone) TO pf_app;
+REVOKE ALL ON FUNCTION app.convites_para_mim(p_agora timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION app.convites_para_mim(p_agora timestamp with time zone) TO pf_app;
 REVOKE ALL ON FUNCTION app.credenciais_conta(p_email public.citext, p_google_sub text) FROM PUBLIC;
 GRANT ALL ON FUNCTION app.credenciais_conta(p_email public.citext, p_google_sub text) TO pf_app;
 REVOKE ALL ON FUNCTION app.credenciais_staff(p_email public.citext, p_google_sub text) FROM PUBLIC;
 GRANT ALL ON FUNCTION app.credenciais_staff(p_email public.citext, p_google_sub text) TO pf_app;
 REVOKE ALL ON FUNCTION app.instalar_triggers(tabela regclass) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.limite_da_galeria() FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.manter_um_gestor() FROM PUBLIC;
+REVOKE ALL ON FUNCTION app.meus_vinculos() FROM PUBLIC;
+GRANT ALL ON FUNCTION app.meus_vinculos() TO pf_app;
 REVOKE ALL ON FUNCTION app.migracoes_aplicadas() FROM PUBLIC;
 GRANT ALL ON FUNCTION app.migracoes_aplicadas() TO pf_app;
+REVOKE ALL ON FUNCTION app.recusar_convite(p_convite uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION app.recusar_convite(p_convite uuid) TO pf_app;
 REVOKE ALL ON FUNCTION app.revogar_sessoes_de(p_usuario uuid, p_motivo text) FROM PUBLIC;
 GRANT ALL ON FUNCTION app.revogar_sessoes_de(p_usuario uuid, p_motivo text) TO pf_app;
 REVOKE ALL ON FUNCTION app.sessao_do_token(p_hash text) FROM PUBLIC;
@@ -29,11 +40,38 @@ REVOKE ALL ON FUNCTION app.tocar_sessao(p_sessao uuid, p_agora timestamp with ti
 GRANT ALL ON FUNCTION app.tocar_sessao(p_sessao uuid, p_agora timestamp with time zone, p_dias integer) TO pf_app;
 REVOKE ALL ON FUNCTION app.token_de_email(p_hash text) FROM PUBLIC;
 GRANT ALL ON FUNCTION app.token_de_email(p_hash text) TO pf_app;
+REVOKE ALL ON FUNCTION app.transferir_perfil(p_de uuid, p_para uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION app.transferir_perfil(p_de uuid, p_para uuid) TO pf_app;
+REVOKE ALL ON FUNCTION app.vinculos_das_fichas() FROM PUBLIC;
+GRANT ALL ON FUNCTION app.vinculos_das_fichas() TO pf_app;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.arquivos_a_remover TO pf_app;
 GRANT SELECT,INSERT ON TABLE public.auditoria TO pf_app;
 GRANT SELECT,INSERT ON TABLE public.clinicas TO pf_app;
 GRANT UPDATE(nome) ON TABLE public.clinicas TO pf_app;
 GRANT UPDATE(email) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(cnpj) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(telefone) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(endereco) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(horario) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(resp_tecnico) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(perfil) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(slug) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(logo_chave) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(logo_tipo) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(dominio) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(dominio_status) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(dominio_verificado_em) ON TABLE public.clinicas TO pf_app;
 GRANT SELECT,INSERT,UPDATE ON TABLE public.contas TO pf_app;
+GRANT SELECT,INSERT ON TABLE public.convites_clinica TO pf_app;
+GRANT UPDATE(usuario_id) ON TABLE public.convites_clinica TO pf_app;
+GRANT UPDATE(status) ON TABLE public.convites_clinica TO pf_app;
+GRANT UPDATE(respondido_em) ON TABLE public.convites_clinica TO pf_app;
+GRANT SELECT,INSERT,DELETE ON TABLE public.fisio_fotos TO pf_app;
+GRANT UPDATE(clinica_id) ON TABLE public.fisio_fotos TO pf_app;
+GRANT UPDATE(fisio_id) ON TABLE public.fisio_fotos TO pf_app;
+GRANT SELECT,INSERT,DELETE ON TABLE public.fisio_slugs_antigos TO pf_app;
+GRANT UPDATE(clinica_id) ON TABLE public.fisio_slugs_antigos TO pf_app;
+GRANT UPDATE(fisio_id) ON TABLE public.fisio_slugs_antigos TO pf_app;
 GRANT SELECT,INSERT,UPDATE ON TABLE public.fisios TO pf_app;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.idempotencia TO pf_app;
 GRANT SELECT,INSERT,DELETE ON TABLE public.membros_clinica TO pf_app;
@@ -43,6 +81,7 @@ GRANT SELECT ON TABLE public.modelos_email TO pf_app;
 GRANT UPDATE(assunto) ON TABLE public.modelos_email TO pf_app;
 GRANT UPDATE(corpo) ON TABLE public.modelos_email TO pf_app;
 GRANT UPDATE(atualizado_em) ON TABLE public.modelos_email TO pf_app;
+GRANT SELECT ON TABLE public.municipios TO pf_app;
 GRANT INSERT,DELETE ON TABLE public.registros_acesso TO pf_app;
 GRANT SELECT(quando) ON TABLE public.registros_acesso TO pf_app;
 GRANT SELECT,INSERT,DELETE ON TABLE public.sessoes TO pf_app;

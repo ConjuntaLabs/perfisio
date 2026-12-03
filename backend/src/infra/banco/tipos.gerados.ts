@@ -25,6 +25,17 @@ export type Numeric = ColumnType<string, number | string, number | string>;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface ArquivosARemover {
+  atualizado_em: Generated<Timestamp>;
+  balde: string;
+  chave: string;
+  criado_em: Generated<Timestamp>;
+  id: Generated<string>;
+  motivo: string;
+  removido_em: Timestamp | null;
+  tentativas: Generated<number>;
+}
+
 export interface Auditoria {
   acao: string;
   clinica_id: Generated<string | null>;
@@ -45,11 +56,25 @@ export interface Auditoria {
 export interface Clinicas {
   ativa: Generated<boolean>;
   atualizado_em: Generated<Timestamp>;
+  cnpj: string | null;
   criado_em: Generated<Timestamp>;
+  dominio: string | null;
+  dominio_status: Generated<string>;
+  dominio_verificado_em: Timestamp | null;
   email: string | null;
+  endereco: string | null;
   excluida_em: Timestamp | null;
+  horario: string | null;
   id: Generated<string>;
+  logo_chave: string | null;
+  logo_tipo: string | null;
   nome: string;
+  perfil: Generated<Json>;
+  plano_cursos: Generated<boolean>;
+  plano_social: Generated<boolean>;
+  resp_tecnico: string | null;
+  slug: string | null;
+  telefone: string | null;
 }
 
 export interface Contas {
@@ -69,20 +94,71 @@ export interface Contas {
   ultimo_acesso_em: Timestamp | null;
 }
 
+export interface ConvitesClinica {
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  convidado_por: Generated<string | null>;
+  criado_em: Generated<Timestamp>;
+  email: string;
+  expira_em: Timestamp;
+  id: Generated<string>;
+  respondido_em: Timestamp | null;
+  status: Generated<string>;
+  usuario_id: string | null;
+}
+
+export interface FisioFotos {
+  altura: number | null;
+  atualizado_em: Generated<Timestamp>;
+  chave: string;
+  clinica_id: string;
+  criado_em: Generated<Timestamp>;
+  fisio_id: string;
+  id: Generated<string>;
+  largura: number | null;
+  nome: string | null;
+  tamanho: number;
+  tipo: string;
+}
+
 export interface Fisios {
   ativo: Generated<boolean>;
   atualizado_em: Generated<Timestamp>;
+  bairro: string | null;
+  bio: string | null;
   carrega_perfil: Generated<boolean>;
+  cidade: string | null;
   clinica_id: string;
   comissao: Generated<Numeric>;
   cor: Generated<string>;
   crefito: string | null;
   criado_em: Generated<Timestamp>;
+  domiciliar: Generated<boolean>;
   esp: string | null;
+  especialidades: string | null;
   excluido_em: Timestamp | null;
+  foto_chave: string | null;
+  foto_tipo: string | null;
   id: Generated<string>;
+  instagram: string | null;
+  lat: Numeric | null;
+  lng: Numeric | null;
   nome: string;
+  publico: Generated<boolean>;
+  regioes: string | null;
+  slug: string | null;
+  tratamentos: string | null;
   usuario_id: string | null;
+  valor_consulta: Numeric | null;
+  whatsapp: string | null;
+}
+
+export interface FisioSlugsAntigos {
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  criado_em: Generated<Timestamp>;
+  fisio_id: string;
+  slug: string;
 }
 
 export interface Idempotencia {
@@ -121,6 +197,15 @@ export interface ModelosEmail {
   nome: string;
   ordem: Generated<number>;
   variaveis: string | null;
+}
+
+export interface Municipios {
+  atualizado_em: Generated<Timestamp>;
+  criado_em: Generated<Timestamp>;
+  id: Generated<string>;
+  nome: string;
+  slug: string;
+  uf: string;
 }
 
 export interface RegistrosAcesso {
@@ -183,13 +268,18 @@ export interface Usuarios {
 }
 
 export interface DB {
+  arquivos_a_remover: ArquivosARemover;
   auditoria: Auditoria;
   clinicas: Clinicas;
   contas: Contas;
+  convites_clinica: ConvitesClinica;
+  fisio_fotos: FisioFotos;
+  fisio_slugs_antigos: FisioSlugsAntigos;
   fisios: Fisios;
   idempotencia: Idempotencia;
   membros_clinica: MembrosClinica;
   modelos_email: ModelosEmail;
+  municipios: Municipios;
   registros_acesso: RegistrosAcesso;
   sessoes: Sessoes;
   tokens_uso_unico: TokensUsoUnico;

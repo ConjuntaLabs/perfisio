@@ -32,6 +32,12 @@ const PRIVILEGIOS_DE_TABELA: Record<string, string[]> = {
   // P1: só a rotina da limpeza apaga (a política restritiva); o UPDATE é por coluna
   sessoes: ['DELETE', 'INSERT', 'SELECT'],
   tokens_uso_unico: ['DELETE', 'INSERT', 'SELECT'],
+  // P2: o UPDATE é por coluna (o slug antigo e a galeria vão com o perfil; o convite só muda o estado e o dono)
+  fisio_slugs_antigos: ['DELETE', 'INSERT', 'SELECT'],
+  fisio_fotos: ['DELETE', 'INSERT', 'SELECT'],
+  convites_clinica: ['INSERT', 'SELECT'],
+  // P2: a referência do IBGE, só leitura
+  municipios: ['SELECT'],
 };
 
 let banco: BancoDeTeste;
@@ -118,7 +124,7 @@ describe('papel da aplicação (pf_app)', () => {
       select table_name as tabela, column_name as coluna, privilege_type as privilegio
         from information_schema.column_privileges
        where grantee = 'pf_app' and table_schema = 'public'
-         and table_name in ('usuarios', 'clinicas', 'sessoes', 'tokens_uso_unico', 'membros_clinica')
+         and table_name in ('usuarios', 'clinicas', 'sessoes', 'tokens_uso_unico', 'membros_clinica', 'convites_clinica')
          and privilege_type in ('INSERT', 'UPDATE')`.execute(banco.dono);
     const de = (tabela: string, privilegio: string) =>
       colunas.rows
@@ -131,7 +137,24 @@ describe('papel da aplicação (pf_app)', () => {
     for (const coluna of ['superadmin', 'criado_por_clinica_id', 'id']) {
       expect(de('usuarios', 'UPDATE')).not.toContain(coluna);
     }
-    expect(de('clinicas', 'UPDATE')).toEqual(['email', 'nome']);
+    // P2: o cadastro, o perfil, o logo, o domínio e o slug; nunca os planos (só a plataforma, na P5), nem o estado
+    expect(de('clinicas', 'UPDATE')).toEqual([
+      'cnpj',
+      'dominio',
+      'dominio_status',
+      'dominio_verificado_em',
+      'email',
+      'endereco',
+      'horario',
+      'logo_chave',
+      'logo_tipo',
+      'nome',
+      'perfil',
+      'resp_tecnico',
+      'slug',
+      'telefone',
+    ]);
+    expect(de('convites_clinica', 'UPDATE')).toEqual(['respondido_em', 'status', 'usuario_id']);
     expect(de('sessoes', 'UPDATE')).toEqual(['expira_em', 'motivo_revogacao', 'revogada_em', 'ultimo_uso_em']);
     expect(de('tokens_uso_unico', 'UPDATE')).toEqual(['usado_em']);
     expect(de('membros_clinica', 'UPDATE')).toEqual(['fisio_id', 'papel']);

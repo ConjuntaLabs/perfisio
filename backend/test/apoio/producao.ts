@@ -16,6 +16,8 @@ export const VARIAVEIS_DE_PRODUCAO = {
   CONFIAR_PROXY: '2',
   APP_URL: 'https://app.perfisio.com.br',
   SITE_URL: 'https://www.perfisio.com.br',
+  CURTO_URL: 'https://perfis.io',
+  DOMINIO_ALVO: 'app.perfisio.com.br',
   ORIGENS: 'https://perfisio.com.br',
   SMTP_URL: 'smtp://usuario:senha@smtp.exemplo.com.br:587?requireTLS=true',
   VERSAO: '0.1.0+1',

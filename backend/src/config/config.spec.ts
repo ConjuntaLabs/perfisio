@@ -134,14 +134,28 @@ describe('configuração de produção', () => {
     expect(() => lerConfig({ ...BASE, IMPERSONACAO_MINUTOS: '241' })).toThrow(/IMPERSONACAO_MINUTOS/);
   });
 
-  it('APP_URL, SITE_URL e ARQUIVOS_ENDPOINT em http ou localhost (os padrões): produção recusa', () => {
-    for (const chave of ['APP_URL', 'SITE_URL', 'ARQUIVOS_ENDPOINT'] as const) {
+  it('APP_URL, SITE_URL, CURTO_URL e ARQUIVOS_ENDPOINT em http ou localhost (os padrões): produção recusa', () => {
+    for (const chave of ['APP_URL', 'SITE_URL', 'CURTO_URL', 'ARQUIVOS_ENDPOINT'] as const) {
       const { [chave]: _x, ...sem } = PRODUCAO;
       expect(() => lerConfig(sem), chave).toThrow(new RegExp(`${chave}: precisa ser https e não localhost`));
     }
     expect(() => lerConfig({ ...PRODUCAO, APP_URL: 'https://127.0.0.1' })).toThrow(/APP_URL/);
     expect(() => lerConfig({ ...PRODUCAO, APP_URL: 'https://app.localhost' })).toThrow(/APP_URL/);
     expect(() => lerConfig({ ...PRODUCAO, SITE_URL: 'http://www.perfisio.com.br' })).toThrow(/SITE_URL/);
+  });
+
+  it('o domínio próprio das clínicas: o alvo do CNAME não é localhost, e os domínios de teste ficam vazios em produção', () => {
+    const { DOMINIO_ALVO: _d, ...semAlvo } = PRODUCAO;
+    expect(() => lerConfig(semAlvo)).toThrow(/DOMINIO_ALVO: precisa ser o host público/);
+    expect(() => lerConfig({ ...PRODUCAO, DOMINIO_ALVO: 'https://app.perfisio.com.br' })).toThrow(/DOMINIO_ALVO/);
+    expect(() => lerConfig({ ...PRODUCAO, DOMINIOS_DE_TESTE: '-hml.perfisio.com.br' })).toThrow(
+      /DOMINIOS_DE_TESTE: precisa ficar vazio em produção/,
+    );
+    // A homologação aceita os domínios de teste
+    expect(
+      lerConfig({ ...PRODUCAO, AMBIENTE: 'homologacao', DOMINIOS_DE_TESTE: '-hml.perfisio.com.br' }).DOMINIOS_DE_TESTE,
+    ).toEqual(['-hml.perfisio.com.br']);
+    expect(lerConfig({ ...PRODUCAO, DOMINIO_ALVO: ' App.PerFisio.com.br ' }).DOMINIO_ALVO).toBe('app.perfisio.com.br');
   });
 
   it('ORIGENS com http ou localhost: produção recusa, dizendo qual', () => {

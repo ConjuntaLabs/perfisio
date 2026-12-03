@@ -63,6 +63,9 @@ export interface AcessoAClinica {
   excluida: boolean;
   fichaExcluida: boolean;
   impersonacao: boolean;
+  /** Os add-ons da clínica (a P5 os mantém): as redes sociais e os cursos */
+  planoSocial: boolean;
+  planoCursos: boolean;
 }
 
 interface LinhaDoAcesso {
@@ -74,6 +77,8 @@ interface LinhaDoAcesso {
   excluida: boolean;
   ficha_excluida: boolean;
   impersonacao: boolean;
+  plano_social: boolean;
+  plano_cursos: boolean;
 }
 
 /**
@@ -98,6 +103,8 @@ export async function lerAcessoAClinica(
         excluida: linha.excluida,
         fichaExcluida: linha.ficha_excluida,
         impersonacao: linha.impersonacao,
+        planoSocial: linha.plano_social,
+        planoCursos: linha.plano_cursos,
       }
     : undefined;
 }
