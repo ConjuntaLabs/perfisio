@@ -200,6 +200,7 @@
   <script src="assets/js/app.js"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/localidade.js"></script>
+  <script src="assets/js/indicacao.js?v=1"></script>
   <script>
     /* ===== onboarding em 4 passos =====
        A conta nasce no passo 1 (e-mail/senha ou Google); os passos seguintes só completam
@@ -245,6 +246,7 @@
         const r = await PF.api('/api/auth/register', { method: 'POST', body: {
           clinica: tipo === 'clinica' ? (cClinica.value.trim() || nome) : nome,
           nome, email, senha: cSenha.value,
+          ref: Indicacao.atual(),   // quem apresentou o PerFisio para esta pessoa
         } });
         PF.setClinica(null); PF.setSession(r.token, r.usuario);
         await depoisDaConta();
@@ -433,6 +435,7 @@
         const r = await PF.api('/api/auth/google', { method: 'POST', body: {
           credential: resposta.credential,
           clinica: tipo === 'clinica' ? cClinica.value.trim() : '',
+          ref: Indicacao.atual(),
         } });
         PF.setClinica(null); PF.setSession(r.token, r.usuario);
         if (!r.novo && r.usuario.perfil === 'fisio') { location.href = 'app/agenda.html'; return; }

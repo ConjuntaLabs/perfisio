@@ -464,6 +464,53 @@ CREATE TABLE IF NOT EXISTS demos (
   criado_em timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS demos_horario_uniq ON demos (data, hora) WHERE status <> 'cancelada';
+-- APRESENTADORES: a página da Mari virou molde. Cada pessoa do comercial (sendo
+-- fisioterapeuta ou não) ganha a sua página, a sua agenda e o seu link — e toda
+-- clínica que assina vinda daquele link gera comissão para quem apresentou.
+CREATE TABLE IF NOT EXISTS apresentadores (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug text NOT NULL UNIQUE,                -- /fale-com/<slug>
+  nome text NOT NULL,
+  artigo text NOT NULL DEFAULT 'a',         -- "a Mari", "o Thiago": muda o texto da página inteira
+  papel text,                               -- "fisioterapeuta", "consultor comercial"
+  fisioterapeuta boolean NOT NULL DEFAULT false,
+  chamada text, lead text, frase text,      -- o que a página diz; em branco, cai no texto padrão
+  email text NOT NULL, whatsapp text,
+  foto_url text, video_youtube text,
+  duracao int NOT NULL DEFAULT 30,
+  dias int[] NOT NULL DEFAULT '{1,2,3,4,5}',
+  horas text[] NOT NULL DEFAULT '{09:00,09:30,10:00,10:30,11:00,11:30,14:00,14:30,15:00,15:30,16:00,16:30,17:00,17:30}',
+  antecedencia int NOT NULL DEFAULT 3,      -- horas mínimas entre agora e a conversa
+  janela int NOT NULL DEFAULT 60,           -- dias de agenda abertos à frente
+  comissao numeric(5,2) NOT NULL DEFAULT 20,    -- % do que a clínica paga por mês
+  comissao_meses int NOT NULL DEFAULT 12,       -- por quantos meses recebe (0 = enquanto durar)
+  chave text NOT NULL UNIQUE,               -- link privado do painel: /meus-resultados/<chave>
+  ativo boolean NOT NULL DEFAULT true,
+  criado_em timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE demos ADD COLUMN IF NOT EXISTS apresentador_id uuid REFERENCES apresentadores(id) ON DELETE SET NULL;
+-- a agenda é de cada pessoa: o mesmo horário pode estar livre com outra
+DROP INDEX IF EXISTS demos_horario_uniq;
+CREATE UNIQUE INDEX IF NOT EXISTS demos_horario_uniq
+  ON demos (apresentador_id, data, hora) WHERE status <> 'cancelada';
+-- quem trouxe a clínica, e desde quando (o prazo da comissão conta daqui)
+ALTER TABLE clinicas ADD COLUMN IF NOT EXISTS apresentador_id uuid REFERENCES apresentadores(id) ON DELETE SET NULL;
+ALTER TABLE clinicas ADD COLUMN IF NOT EXISTS indicada_em timestamptz;
+CREATE TABLE IF NOT EXISTS comissoes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  apresentador_id uuid NOT NULL REFERENCES apresentadores(id) ON DELETE CASCADE,
+  clinica_id uuid REFERENCES clinicas(id) ON DELETE SET NULL,
+  referencia text NOT NULL UNIQUE,          -- id da fatura na Stripe: a mesma fatura nunca paga duas vezes
+  descricao text,
+  base numeric(10,2) NOT NULL DEFAULT 0,    -- quanto a clínica pagou
+  percentual numeric(5,2) NOT NULL DEFAULT 0,
+  valor numeric(10,2) NOT NULL DEFAULT 0,
+  competencia date,
+  status text NOT NULL DEFAULT 'a_pagar',   -- a_pagar | paga | cancelada
+  pago_em timestamptz,
+  criado_em timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS comissoes_apresentador_idx ON comissoes (apresentador_id, criado_em DESC);
 `;
 
 /* migração de dados: pacientes com histórico ganham um tratamento inicial */
@@ -724,6 +771,9 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
       if (o.metadata?.pedido) {
         await pool.query(`UPDATE pedidos SET status='pago' WHERE upper(codigo)=upper($1)`, [o.metadata.pedido]);
       }
+    } else if (evento.type === 'invoice.payment_succeeded') {
+      // dinheiro que entrou de verdade: é daqui que sai a comissão de quem indicou
+      await gerarComissao(o);
     } else if (evento.type.startsWith('customer.subscription.')) {
       await sincronizarAssinatura(o);
     }
@@ -1206,6 +1256,8 @@ app.post('/api/auth/register', async (req, res) => {
       [c.id, nome, email.toLowerCase(), hash, 'gestor', f.id])).rows[0];
     await seedClinica(client, c.id);
     await client.query('COMMIT');
+    // de quem veio esta clínica: o ?ref guardado no navegador, ou a conversa que ela marcou
+    await marcarIndicacao(c.id, email.toLowerCase(), (req.body || {}).ref);
     await preencherSlugs();
     // manda o e-mail de confirmação (a conta já entra, mas fica pendente de verificação)
     const envio = await criarEnvioVerificacao(u.id, u.email, u.nome, urlBase(req)).catch(e => {
@@ -1273,6 +1325,8 @@ app.post('/api/auth/google', async (req, res) => {
       [c.id, nome, email, bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 10), f.id, g.sub])).rows[0];
     await seedClinica(client, c.id);
     await client.query('COMMIT');
+    // de quem veio esta clínica: o ?ref guardado no navegador, ou a conversa que ela marcou
+    await marcarIndicacao(c.id, u.email, (req.body || {}).ref);
     await preencherSlugs();
     res.json({ novo: true, token: sign(u), usuario: { ...u, clinica_nome: nomeClinica, email_verificado: true } });
   } catch (e) {
@@ -3538,30 +3592,20 @@ app.get('/api/conta/candidaturas', authConta, async (req, res) => {
   res.json(r.rows);
 });
 
-/* ============ APRESENTAÇÃO COM A MARI ============
-   /fale-com-a-mari: o fisioterapeuta escolhe um horário na agenda da Mari e
-   recebe uma conversa de 30 minutos por vídeo. Agenda própria e simples —
-   dias da semana + horários fixos; o que já foi marcado some da lista. */
-const MARI = {
-  nome: process.env.MARI_NOME || 'Mari',
-  email: (process.env.MARI_EMAIL || process.env.SUPERADMIN_EMAIL || '').toLowerCase(),
-  whatsapp: (process.env.MARI_WHATSAPP || '').replace(/\D/g, ''),
-  frase: process.env.MARI_FRASE || null,   // a fala dela, quando ela mesma escrever
+/* ============ APRESENTAÇÃO AO VIVO E INDICAÇÃO ============
+   A página da Mari virou molde. Cada pessoa do comercial — fisioterapeuta ou
+   não — tem a sua página em /fale-com/<slug>, com a sua agenda, a sua fala e o
+   seu link. Toda clínica que assina vinda daquele link gera comissão para quem
+   apresentou, mês a mês, enquanto durar o prazo combinado.
 
-  duracao: 30,
-  dias: [1, 2, 3, 4, 5],            // segunda a sexta
-  horas: ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
-    '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30'],
-  antecedencia: 3,                  // horas mínimas entre agora e a conversa
-  janela: 60,                       // quantos dias à frente a agenda abre
-  fuso: 'America/Sao_Paulo',
-};
-const AGENDA_MARI = { dias: MARI.dias, horas: MARI.horas, duracao: MARI.duracao, janela: MARI.janela };
+   Quem cria, edita e define a comissão é o superadmin. A pessoa acompanha o que
+   fez (e o que tem a receber) por um link privado, sem senha. */
+const FUSO_AGENDA = 'America/Sao_Paulo';
 
 // "agora" no fuso de Brasília, como 'YYYY-MM-DD HH:MM' (o servidor roda em UTC)
 function momentoSP(deslocamentoHoras = 0) {
   const f = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: MARI.fuso, year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone: FUSO_AGENDA, year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', hour12: false,
   });
   const [data, hora] = f.format(new Date(Date.now() + deslocamentoHoras * 3600e3)).split(' ');
@@ -3571,29 +3615,69 @@ const diaDaSemana = data => new Date(data + 'T12:00:00Z').getUTCDay();
 const dataPorExtenso = data => new Date(data + 'T12:00:00Z')
   .toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
-function horarioValido(data, hora) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !MARI.horas.includes(hora)) return 'Escolha um horário da agenda';
-  if (!MARI.dias.includes(diaDaSemana(data))) return 'A Mari atende de segunda a sexta';
-  const limite = momentoSP(MARI.antecedencia).carimbo;
-  if (`${data} ${hora}` < limite) return `Escolha um horário com pelo menos ${MARI.antecedencia}h de antecedência`;
-  const ultimo = new Date(Date.now() + MARI.janela * 86400e3).toISOString().slice(0, 10);
+const APRES_COLS = `a.id, a.slug, a.nome, a.artigo, a.papel, a.fisioterapeuta, a.chamada, a.lead, a.frase,
+  a.email, a.whatsapp, a.foto_url, a.video_youtube, a.duracao, a.dias, a.horas, a.antecedencia, a.janela,
+  a.comissao::float8 AS comissao, a.comissao_meses, a.ativo, a.criado_em`;
+
+const chaveSecreta = () => require('node:crypto').randomBytes(9).toString('base64url');
+
+/* A primeira apresentadora é a Mari, com o que já estava nas variáveis de
+   ambiente — assim /fale-com-a-mari continua igual e as conversas antigas
+   ganham dono. Daqui para frente, quem cria é o superadmin. */
+async function seedApresentadores() {
+  const slug = (process.env.MARI_SLUG || 'mari').toLowerCase();
+  const achada = await pool.query('SELECT id FROM apresentadores WHERE slug=$1', [slug]);
+  let id = achada.rows[0] && achada.rows[0].id;
+  if (!id) {
+    const nova = await pool.query(`
+      INSERT INTO apresentadores (slug, nome, artigo, papel, fisioterapeuta, frase, email, whatsapp,
+        video_youtube, chave)
+      VALUES ($1,$2,'a','fisioterapeuta',true,$3,$4,$5,$6,$7) RETURNING id`,
+      [slug, process.env.MARI_NOME || 'Mari', process.env.MARI_FRASE || null,
+        (process.env.MARI_EMAIL || process.env.SUPERADMIN_EMAIL || '').toLowerCase(),
+        (process.env.MARI_WHATSAPP || '').replace(/\D/g, '') || null,
+        process.env.MARI_VIDEO_YOUTUBE || null, chaveSecreta()]);
+    id = nova.rows[0].id;
+    console.log(`✅ Apresentação criada em /fale-com/${slug}`);
+  }
+  await pool.query('UPDATE demos SET apresentador_id=$1 WHERE apresentador_id IS NULL', [id]);
+}
+
+async function apresentadorPorSlug(slug, exigirAtivo = true) {
+  const r = await pool.query(
+    `SELECT ${APRES_COLS} FROM apresentadores a WHERE a.slug = $1 ${exigirAtivo ? 'AND a.ativo' : ''}`,
+    [String(slug || '').toLowerCase()]);
+  return r.rows[0] || null;
+}
+// a página /fale-com-a-mari (e os links antigos) continuam caindo na primeira pessoa
+const apresentadorPadrao = () => apresentadorPorSlug(process.env.MARI_SLUG || 'mari');
+
+function horarioValido(ap, data, hora) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !ap.horas.includes(hora)) return 'Escolha um horário da agenda';
+  if (!ap.dias.includes(diaDaSemana(data))) return `${ap.artigo === 'o' ? 'Ele' : 'Ela'} não atende nesse dia da semana`;
+  const limite = momentoSP(ap.antecedencia).carimbo;
+  if (`${data} ${hora}` < limite) return `Escolha um horário com pelo menos ${ap.antecedencia}h de antecedência`;
+  const ultimo = new Date(Date.now() + ap.janela * 86400e3).toISOString().slice(0, 10);
   if (data > ultimo) return 'A agenda ainda não está aberta para essa data';
   return null;
 }
 
-app.get('/api/public/mari/agenda', async (req, res) => {
+async function agendaDe(ap, req) {
   const de = /^\d{4}-\d{2}-\d{2}$/.test(req.query.from || '') ? req.query.from : momentoSP().data;
   const ate = /^\d{4}-\d{2}-\d{2}$/.test(req.query.to || '') ? req.query.to
-    : new Date(Date.now() + MARI.janela * 86400e3).toISOString().slice(0, 10);
+    : new Date(Date.now() + ap.janela * 86400e3).toISOString().slice(0, 10);
   const r = await pool.query(
     `SELECT to_char(data, 'YYYY-MM-DD') AS data, hora FROM demos
-     WHERE status <> 'cancelada' AND data BETWEEN $1 AND $2`, [de, ate]);
-  res.json({ ...AGENDA_MARI, agora: momentoSP(MARI.antecedencia).carimbo, ocupados: r.rows });
-});
+     WHERE apresentador_id = $1 AND status <> 'cancelada' AND data BETWEEN $2 AND $3`, [ap.id, de, ate]);
+  return {
+    dias: ap.dias, horas: ap.horas, duracao: ap.duracao, janela: ap.janela,
+    agora: momentoSP(ap.antecedencia).carimbo, ocupados: r.rows,
+  };
+}
 
-const htmlDemoParaMari = d => `
+const htmlDemoParaApresentador = (ap, d) => `
   <div style="font-family:Arial,sans-serif;font-size:15px;color:#26343A;line-height:1.6;">
-    <p><b>${esc(d.nome)}</b> marcou uma apresentação do PerFisio.</p>
+    <p><b>${esc(d.nome)}</b> marcou uma apresentação do PerFisio com você.</p>
     <p><b>${dataPorExtenso(d.data)} às ${esc(d.hora)}</b> (horário de Brasília) · código ${esc(d.codigo)}</p>
     <p>
       E-mail: ${esc(d.email)}<br>
@@ -3605,17 +3689,17 @@ const htmlDemoParaMari = d => `
     ${d.obs ? `<p><i>${esc(d.obs)}</i></p>` : ''}
   </div>`;
 
-const htmlDemoParaFisio = d => `
+const htmlDemoParaFisio = (ap, d) => `
   <div style="font-family:Arial,sans-serif;font-size:15px;color:#26343A;line-height:1.6;">
     <p>Olá, ${esc(d.nome.split(' ')[0])}!</p>
-    <p>Sua conversa com a ${esc(MARI.nome)} está marcada para
+    <p>Sua conversa com ${esc(ap.artigo)} ${esc(ap.nome)} está marcada para
        <b>${dataPorExtenso(d.data)} às ${esc(d.hora)}</b> (horário de Brasília).
-       São ${MARI.duracao} minutos por vídeo — o link chega antes, no seu WhatsApp ou neste e-mail.</p>
+       São ${ap.duracao} minutos por vídeo — o link chega antes, no seu WhatsApp ou neste e-mail.</p>
     <p>Precisa remarcar? É só responder este e-mail.</p>
     <p style="color:#64737A;font-size:13px;">Código ${esc(d.codigo)} · PerFisio</p>
   </div>`;
 
-app.post('/api/public/mari/agendar', async (req, res) => {
+async function marcarConversa(ap, req, res) {
   const b = req.body || {};
   const nome = String(b.nome || '').trim();
   const email = String(b.email || '').trim().toLowerCase();
@@ -3626,13 +3710,13 @@ app.post('/api/public/mari/agendar', async (req, res) => {
   if (nome.length < 3) return res.status(400).json({ erro: 'Informe seu nome' });
   if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) return res.status(400).json({ erro: 'Informe um e-mail válido' });
   if (!/^\d{10,13}$/.test(whatsapp.replace(/\D/g, ''))) return res.status(400).json({ erro: 'Informe um WhatsApp com DDD' });
-  const problema = horarioValido(data, hora);
+  const problema = horarioValido(ap, data, hora);
   if (problema) return res.status(400).json({ erro: problema });
 
   const jaTem = await pool.query(
     `SELECT codigo, to_char(data, 'YYYY-MM-DD') AS data, hora FROM demos
-     WHERE lower(email) = $1 AND status = 'marcada' AND (data || ' ' || hora) >= $2 LIMIT 1`,
-    [email, momentoSP().carimbo]);
+     WHERE lower(email) = $1 AND apresentador_id = $2 AND status = 'marcada' AND (data || ' ' || hora) >= $3 LIMIT 1`,
+    [email, ap.id, momentoSP().carimbo]);
   if (jaTem.rowCount) {
     const j = jaTem.rows[0];
     return res.status(409).json({
@@ -3642,35 +3726,35 @@ app.post('/api/public/mari/agendar', async (req, res) => {
 
   let demo;
   for (let tentativa = 0; tentativa < 5 && !demo; tentativa++) {
-    const codigo = 'MARI-' + Math.random().toString(36).slice(2, 7).toUpperCase();
+    const codigo = 'DEMO-' + Math.random().toString(36).slice(2, 7).toUpperCase();
     try {
       const r = await pool.query(
-        `INSERT INTO demos (codigo, nome, email, whatsapp, crefito, cidade, interesse, obs, data, hora, origem)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+        `INSERT INTO demos (codigo, nome, email, whatsapp, crefito, cidade, interesse, obs, data, hora, origem, apresentador_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
          ON CONFLICT (codigo) DO NOTHING
          RETURNING id, codigo, nome, email, whatsapp, crefito, cidade, interesse, obs,
                    to_char(data, 'YYYY-MM-DD') AS data, hora`,
         [codigo, nome, email, whatsapp, String(b.crefito || '').trim() || null,
           String(b.cidade || '').trim() || null, String(b.interesse || '').trim() || null,
-          String(b.obs || '').trim() || null, data, hora, String(b.origem || '').trim() || null]);
+          String(b.obs || '').trim() || null, data, hora, String(b.origem || '').trim() || null, ap.id]);
       if (r.rowCount) demo = r.rows[0];
     } catch (e) {
-      // o índice único guarda o horário: dois cliques no mesmo minuto não viram duas conversas
+      // o índice único guarda o horário de cada pessoa: dois cliques no mesmo minuto não viram duas conversas
       if (e.code === '23505') return res.status(409).json({ erro: 'Esse horário acabou de ser reservado. Escolha outro, por favor.' });
       throw e;
     }
   }
   if (!demo) return res.status(500).json({ erro: 'Não foi possível gerar o código da conversa' });
 
-  if (MARI.email) {
+  if (ap.email) {
     await enviarEmail({
-      para: MARI.email, assunto: `Apresentação marcada: ${demo.nome} · ${demo.data} ${demo.hora}`,
-      html: htmlDemoParaMari(demo),
-    }).catch(e => console.error('aviso da demo para a Mari falhou:', e.message));
+      para: ap.email, assunto: `Apresentação marcada: ${demo.nome} · ${demo.data} ${demo.hora}`,
+      html: htmlDemoParaApresentador(ap, demo),
+    }).catch(e => console.error('aviso da demo falhou:', e.message));
   }
   await enviarEmail({
-    para: demo.email, assunto: `Conversa com a ${MARI.nome} marcada — ${dataPorExtenso(demo.data)}, ${demo.hora}`,
-    html: htmlDemoParaFisio(demo),
+    para: demo.email, assunto: `Conversa com ${ap.artigo} ${ap.nome} marcada — ${dataPorExtenso(demo.data)}, ${demo.hora}`,
+    html: htmlDemoParaFisio(ap, demo),
   }).catch(e => console.error('confirmação da demo falhou:', e.message));
 
   // UTC para o convite .ics que o fisioterapeuta baixa (Brasília é UTC-3 o ano todo)
@@ -3678,18 +3762,246 @@ app.post('/api/public/mari/agendar', async (req, res) => {
     .toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   res.status(201).json({
     codigo: demo.codigo, data: demo.data, hora: demo.hora,
-    duracao: MARI.duracao, quando: dataPorExtenso(demo.data),
-    inicio_utc: emUTC(0), fim_utc: emUTC(MARI.duracao),
+    duracao: ap.duracao, quando: dataPorExtenso(demo.data),
+    inicio_utc: emUTC(0), fim_utc: emUTC(ap.duracao),
+  });
+}
+
+/* ---- agenda pública, por pessoa ---- */
+app.get('/api/public/apresentadores/:slug/agenda', async (req, res) => {
+  const ap = await apresentadorPorSlug(req.params.slug);
+  if (!ap) return res.status(404).json({ erro: 'Apresentação não encontrada' });
+  res.json(await agendaDe(ap, req));
+});
+
+app.post('/api/public/apresentadores/:slug/agendar', async (req, res) => {
+  const ap = await apresentadorPorSlug(req.params.slug);
+  if (!ap) return res.status(404).json({ erro: 'Apresentação não encontrada' });
+  await marcarConversa(ap, req, res);
+});
+
+// endereços antigos da página da Mari continuam respondendo
+app.get('/api/public/mari/agenda', async (req, res) => {
+  const ap = await apresentadorPadrao();
+  if (!ap) return res.status(404).json({ erro: 'Apresentação não encontrada' });
+  res.json(await agendaDe(ap, req));
+});
+app.post('/api/public/mari/agendar', async (req, res) => {
+  const ap = await apresentadorPadrao();
+  if (!ap) return res.status(404).json({ erro: 'Apresentação não encontrada' });
+  await marcarConversa(ap, req, res);
+});
+
+/* ---- painel de quem apresenta: link privado, sem senha ---- */
+app.get('/api/public/apresentador/:chave/painel', async (req, res) => {
+  const r = await pool.query(`SELECT ${APRES_COLS}, a.chave FROM apresentadores a WHERE a.chave = $1`,
+    [String(req.params.chave || '')]);
+  if (!r.rowCount) return res.status(404).json({ erro: 'Painel não encontrado' });
+  const ap = r.rows[0];
+  const [demos, clinicas, comissoes] = await Promise.all([
+    pool.query(`SELECT codigo, nome, email, whatsapp, cidade, interesse, status,
+                       to_char(data, 'YYYY-MM-DD') AS data, hora, criado_em
+                FROM demos WHERE apresentador_id = $1 ORDER BY data DESC, hora DESC LIMIT 200`, [ap.id]),
+    pool.query(`SELECT c.nome, c.indicada_em, c.assinatura_status, c.licencas,
+                       (SELECT count(*)::int FROM fisios f WHERE f.clinica_id = c.id AND f.ativo) AS profissionais
+                FROM clinicas c WHERE c.apresentador_id = $1 AND c.excluida_em IS NULL
+                ORDER BY c.indicada_em DESC NULLS LAST LIMIT 200`, [ap.id]),
+    pool.query(`SELECT k.descricao, k.base::float8 AS base, k.percentual::float8 AS percentual,
+                       k.valor::float8 AS valor, k.status, to_char(k.competencia, 'YYYY-MM-DD') AS competencia,
+                       k.pago_em, k.criado_em, c.nome AS clinica_nome
+                FROM comissoes k LEFT JOIN clinicas c ON c.id = k.clinica_id
+                WHERE k.apresentador_id = $1 ORDER BY k.criado_em DESC LIMIT 300`, [ap.id]),
+  ]);
+  const soma = status => comissoes.rows.filter(k => k.status === status).reduce((s, k) => s + k.valor, 0);
+  res.json({
+    apresentador: {
+      nome: ap.nome, artigo: ap.artigo, slug: ap.slug, papel: ap.papel,
+      comissao: ap.comissao, comissao_meses: ap.comissao_meses, ativo: ap.ativo,
+    },
+    demos: demos.rows, clinicas: clinicas.rows, comissoes: comissoes.rows,
+    totais: { a_pagar: soma('a_pagar'), pago: soma('paga') },
   });
 });
+
+/* ---- superadmin: quem apresenta e quanto recebe ---- */
+const CAMPOS_APRES = ['nome', 'artigo', 'papel', 'fisioterapeuta', 'chamada', 'lead', 'frase', 'email',
+  'whatsapp', 'foto_url', 'video_youtube', 'duracao', 'dias', 'horas', 'antecedencia', 'janela',
+  'comissao', 'comissao_meses', 'ativo'];
+
+function valorApres(campo, v) {
+  if (campo === 'artigo') return v === 'o' ? 'o' : 'a';
+  if (campo === 'fisioterapeuta' || campo === 'ativo') return !!v;
+  if (campo === 'duracao') return Math.min(Math.max(parseInt(v, 10) || 30, 10), 180);
+  if (campo === 'antecedencia') return Math.max(parseInt(v, 10) || 0, 0);
+  if (campo === 'janela') return Math.min(Math.max(parseInt(v, 10) || 60, 1), 365);
+  if (campo === 'comissao') return Math.min(Math.max(Number(v) || 0, 0), 100);
+  if (campo === 'comissao_meses') return Math.max(parseInt(v, 10) || 0, 0);
+  if (campo === 'dias') {
+    const dias = (Array.isArray(v) ? v : String(v || '').split(',')).map(d => parseInt(d, 10))
+      .filter(d => d >= 0 && d <= 6);
+    return [...new Set(dias)].sort();
+  }
+  if (campo === 'horas') {
+    const horas = (Array.isArray(v) ? v : String(v || '').split(/[\s,;]+/))
+      .map(h => String(h).trim()).filter(h => /^\d{2}:\d{2}$/.test(h));
+    return [...new Set(horas)].sort();
+  }
+  if (campo === 'email') return String(v || '').trim().toLowerCase() || null;
+  if (campo === 'whatsapp') return String(v || '').replace(/\D/g, '') || null;
+  return String(v == null ? '' : v).trim() || null;
+}
+
+app.get('/api/admin/apresentadores', superauth, async (req, res) => {
+  const r = await pool.query(`
+    SELECT ${APRES_COLS}, a.chave,
+           (SELECT count(*)::int FROM demos d WHERE d.apresentador_id = a.id) AS conversas,
+           (SELECT count(*)::int FROM demos d WHERE d.apresentador_id = a.id AND d.status = 'feita') AS conversas_feitas,
+           (SELECT count(*)::int FROM clinicas c WHERE c.apresentador_id = a.id AND c.excluida_em IS NULL) AS indicadas,
+           (SELECT count(*)::int FROM clinicas c WHERE c.apresentador_id = a.id AND c.assinatura_status = 'active') AS assinantes,
+           coalesce((SELECT sum(k.valor) FROM comissoes k WHERE k.apresentador_id = a.id AND k.status = 'a_pagar'), 0)::float8 AS a_pagar,
+           coalesce((SELECT sum(k.valor) FROM comissoes k WHERE k.apresentador_id = a.id AND k.status = 'paga'), 0)::float8 AS pago
+    FROM apresentadores a ORDER BY a.criado_em`);
+  res.json({ apresentadores: r.rows });
+});
+
+app.post('/api/admin/apresentadores', superauth, async (req, res) => {
+  const b = req.body || {};
+  const nome = String(b.nome || '').trim();
+  if (nome.length < 2) return res.status(400).json({ erro: 'Informe o nome de quem vai apresentar' });
+  const base = slugificar(b.slug || nome).slice(0, 40);
+  if (!base) return res.status(400).json({ erro: 'Não consegui montar o endereço da página' });
+  const dup = await pool.query('SELECT 1 FROM apresentadores WHERE slug=$1', [base]);
+  const slug = dup.rowCount ? `${base}-${Date.now().toString(36).slice(-3)}` : base;
+
+  const campos = CAMPOS_APRES.filter(c => c in b || c === 'nome');
+  const vals = [slug, chaveSecreta()];
+  campos.forEach(c => vals.push(valorApres(c, c === 'nome' ? nome : b[c])));
+  const r = await pool.query(`
+    INSERT INTO apresentadores (slug, chave, ${campos.join(', ')})
+    VALUES ($1, $2, ${campos.map((_, i) => '$' + (i + 3)).join(', ')})
+    RETURNING id, slug, chave`, vals);
+  res.status(201).json(r.rows[0]);
+});
+
+app.put('/api/admin/apresentadores/:id', superauth, async (req, res) => {
+  const b = req.body || {};
+  const sets = []; const vals = [req.params.id];
+  for (const campo of CAMPOS_APRES) {
+    if (!(campo in b)) continue;
+    vals.push(valorApres(campo, b[campo]));
+    sets.push(`${campo}=$${vals.length}`);
+  }
+  if (!sets.length) return res.status(400).json({ erro: 'Nada para alterar' });
+  const r = await pool.query(`UPDATE apresentadores SET ${sets.join(', ')} WHERE id=$1 RETURNING id`, vals);
+  if (!r.rowCount) return res.status(404).json({ erro: 'Apresentador não encontrado' });
+  res.json({ ok: true });
+});
+
+app.delete('/api/admin/apresentadores/:id', superauth, async (req, res) => {
+  const usado = await pool.query(
+    `SELECT (SELECT count(*)::int FROM demos d WHERE d.apresentador_id = $1) AS conversas,
+            (SELECT count(*)::int FROM clinicas c WHERE c.apresentador_id = $1) AS clinicas`,
+    [req.params.id]);
+  const u = usado.rows[0];
+  if (u.conversas || u.clinicas) {
+    return res.status(409).json({
+      erro: `Esta pessoa já tem ${u.conversas} conversa(s) e ${u.clinicas} clínica(s) indicada(s). Desative em vez de excluir — o histórico de comissão precisa continuar existindo.`,
+    });
+  }
+  const r = await pool.query('DELETE FROM apresentadores WHERE id=$1', [req.params.id]);
+  res.json({ removidos: r.rowCount });
+});
+
+const STATUS_COMISSAO = ['a_pagar', 'paga', 'cancelada'];
+app.get('/api/admin/comissoes', superauth, async (req, res) => {
+  const where = []; const vals = [];
+  if (STATUS_COMISSAO.includes(req.query.status)) { vals.push(req.query.status); where.push(`k.status = $${vals.length}`); }
+  if (req.query.apresentador) { vals.push(req.query.apresentador); where.push(`k.apresentador_id = $${vals.length}`); }
+  const r = await pool.query(`
+    SELECT k.id, k.descricao, k.base::float8 AS base, k.percentual::float8 AS percentual,
+           k.valor::float8 AS valor, k.status, to_char(k.competencia, 'YYYY-MM-DD') AS competencia,
+           k.pago_em, k.criado_em, k.referencia,
+           a.nome AS apresentador_nome, a.id AS apresentador_id, c.nome AS clinica_nome
+    FROM comissoes k JOIN apresentadores a ON a.id = k.apresentador_id
+    LEFT JOIN clinicas c ON c.id = k.clinica_id
+    ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+    ORDER BY k.criado_em DESC LIMIT 300`, vals);
+  const totais = await pool.query(`
+    SELECT k.status, coalesce(sum(k.valor), 0)::float8 AS total, count(*)::int AS n
+    FROM comissoes k GROUP BY k.status`);
+  res.json({ comissoes: r.rows, totais: totais.rows });
+});
+
+app.put('/api/admin/comissoes/:id', superauth, async (req, res) => {
+  const status = String((req.body || {}).status || '');
+  if (!STATUS_COMISSAO.includes(status)) return res.status(400).json({ erro: 'Situação inválida' });
+  const r = await pool.query(
+    `UPDATE comissoes SET status=$2, pago_em = CASE WHEN $2 = 'paga' THEN now() ELSE NULL END
+     WHERE id=$1 RETURNING id, status`, [req.params.id, status]);
+  if (!r.rowCount) return res.status(404).json({ erro: 'Comissão não encontrada' });
+  res.json(r.rows[0]);
+});
+
+/* ---- a indicação: de quem veio a clínica ---- */
+/* O link divulgado é /fale-com/<slug>, mas qualquer página do site aceita
+   ?ref=<slug>. O navegador guarda isso e devolve no cadastro; se não devolver,
+   ainda tentamos pelo e-mail de quem marcou conversa com alguém. */
+async function marcarIndicacao(clinicaId, email, ref) {
+  try {
+    let ap = null;
+    if (ref) ap = await apresentadorPorSlug(ref, false);
+    if (!ap && email) {
+      const porDemo = await pool.query(`
+        SELECT a.id FROM demos d JOIN apresentadores a ON a.id = d.apresentador_id
+        WHERE lower(d.email) = $1 ORDER BY d.criado_em DESC LIMIT 1`, [String(email).toLowerCase()]);
+      if (porDemo.rowCount) ap = { id: porDemo.rows[0].id };
+    }
+    if (!ap) return null;
+    await pool.query('UPDATE clinicas SET apresentador_id=$2, indicada_em=now() WHERE id=$1 AND apresentador_id IS NULL',
+      [clinicaId, ap.id]);
+    return ap.id;
+  } catch (e) {
+    console.error('indicação não registrada:', e.message);   // nunca derruba um cadastro
+    return null;
+  }
+}
+
+/* A comissão nasce de cada fatura paga na Stripe: é o único momento em que
+   dinheiro entrou de verdade. A referência é o id da fatura, e a coluna é
+   única — a mesma fatura nunca gera duas comissões, mesmo se o webhook repetir. */
+async function gerarComissao(fatura) {
+  const cliente = typeof fatura.customer === 'string' ? fatura.customer : fatura.customer && fatura.customer.id;
+  const pago = (fatura.amount_paid || 0) / 100;
+  if (!cliente || pago <= 0) return;
+  const r = await pool.query(`
+    SELECT c.id, c.nome, c.indicada_em, a.id AS apresentador_id, a.nome AS apresentador_nome,
+           a.comissao::float8 AS comissao, a.comissao_meses
+    FROM clinicas c JOIN apresentadores a ON a.id = c.apresentador_id
+    WHERE c.stripe_customer_id = $1`, [cliente]);
+  if (!r.rowCount) return;
+  const c = r.rows[0];
+  if (!c.comissao) return;
+  if (c.comissao_meses && c.indicada_em) {
+    const fim = new Date(c.indicada_em);
+    fim.setMonth(fim.getMonth() + c.comissao_meses);
+    if (Date.now() > fim.getTime()) return;   // o prazo da indicação acabou
+  }
+  const valor = Math.round(pago * c.comissao) / 100;
+  await pool.query(`
+    INSERT INTO comissoes (apresentador_id, clinica_id, referencia, descricao, base, percentual, valor, competencia)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,current_date) ON CONFLICT (referencia) DO NOTHING`,
+    [c.apresentador_id, c.id, fatura.id, `Assinatura de ${c.nome}`, pago, c.comissao, valor]);
+}
 
 const STATUS_DEMO = ['marcada', 'confirmada', 'feita', 'faltou', 'cancelada'];
 app.get('/api/admin/demos', superauth, async (req, res) => {
   const r = await pool.query(
-    `SELECT id, codigo, nome, email, whatsapp, crefito, cidade, interesse, obs, status, origem,
-            to_char(data, 'YYYY-MM-DD') AS data, hora, criado_em
-     FROM demos ORDER BY data DESC, hora DESC LIMIT 200`);
-  res.json({ mari: { nome: MARI.nome, duracao: MARI.duracao, horas: MARI.horas, dias: MARI.dias }, demos: r.rows });
+    `SELECT d.id, d.codigo, d.nome, d.email, d.whatsapp, d.crefito, d.cidade, d.interesse, d.obs,
+            d.status, d.origem, to_char(d.data, 'YYYY-MM-DD') AS data, d.hora, d.criado_em,
+            a.nome AS apresentador_nome, a.slug AS apresentador_slug
+     FROM demos d LEFT JOIN apresentadores a ON a.id = d.apresentador_id
+     ORDER BY d.data DESC, d.hora DESC LIMIT 200`);
+  res.json({ demos: r.rows });
 });
 
 app.put('/api/admin/demos/:id', superauth, async (req, res) => {
@@ -4888,51 +5200,84 @@ app.get('/inscricao/:codigo', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-/* ---------- APRESENTAÇÃO COM A MARI ----------
-   A foto e o vídeo são opcionais: a página mostra o que existir na pasta
-   (assets/img/mari.jpg e assets/video/mari.mp4) ou, na falta deles, o cartão
-   com a fala dela. Assim o Thiago só precisa soltar o arquivo no lugar. */
+/* ---------- PÁGINAS DE APRESENTAÇÃO ----------
+   Uma página por pessoa: /fale-com/<slug>. A foto e o vídeo podem vir do
+   cadastro (superadmin) ou de arquivos na pasta com o nome do slug — assim dá
+   para só soltar o arquivo em assets/img/<slug>.jpg e pronto. */
 // vídeo público usado como prévia (TED — "How to Speak So That People Want to
-// Listen"): entra só enquanto não houver vídeo da Mari, e a página diz que é exemplo
+// Listen"): entra só enquanto a pessoa não tiver o vídeo dela, e a página avisa
 const VIDEO_EXEMPLO = 'eIho2S0ZahI';
-const midiaCache = { quando: 0, valor: null };
-function midiaDaMari() {
-  if (Date.now() - midiaCache.quando < 30000 && midiaCache.valor) return midiaCache.valor;
+const midiaCache = {};
+function midiaDe(ap) {
+  const cache = midiaCache[ap.slug];
+  if (cache && Date.now() - cache.quando < 30000) return cache.valor;
   const existe = arq => { try { return require('node:fs').existsSync(path.join(ROOT, arq)); } catch (e) { return false; } };
   const achar = (base, extensoes) => extensoes.map(e => `${base}.${e}`).find(existe) || null;
-  // enquanto a apresentação da Mari não é gravada, a página mostra um vídeo
-  // público de alguém apresentando, marcado como exemplo. Para trocar: solte o
-  // arquivo em assets/video/mari.mp4 ou defina MARI_VIDEO_YOUTUBE.
-  const youtube = process.env.MARI_VIDEO_YOUTUBE || null;
-  midiaCache.valor = {
-    foto: achar('assets/img/mari', ['jpg', 'jpeg', 'png', 'webp']),
-    video: achar('assets/video/mari', ['mp4', 'webm']),
-    poster: achar('assets/img/mari-poster', ['jpg', 'jpeg', 'png', 'webp']),
-    youtube: youtube || VIDEO_EXEMPLO,
-    youtubeExemplo: !youtube,
+  const valor = {
+    foto: ap.foto_url || achar(`assets/img/${ap.slug}`, ['jpg', 'jpeg', 'png', 'webp']),
+    video: achar(`assets/video/${ap.slug}`, ['mp4', 'webm']),
+    poster: achar(`assets/img/${ap.slug}-poster`, ['jpg', 'jpeg', 'png', 'webp']),
+    youtube: ap.video_youtube || VIDEO_EXEMPLO,
+    youtubeExemplo: !ap.video_youtube,
   };
-  midiaCache.quando = Date.now();
-  return midiaCache.valor;
+  midiaCache[ap.slug] = { quando: Date.now(), valor };
+  return valor;
 }
 
+async function servirApresentacao(req, res, next, ap, caminho) {
+  if (!ap) return next();
+  const url = urlPublica(req, caminho);
+  const ele = ap.artigo === 'o' ? 'ele' : 'ela';
+  const quem = `${ap.artigo} ${ap.nome}`;
+  const papel = ap.papel || (ap.fisioterapeuta ? 'fisioterapeuta' : 'do time do PerFisio');
+  await servirSeo(res, 'apresentacao.html', {
+    titulo: `Converse com ${quem} — ${ap.fisioterapeuta
+      ? `${ap.artigo === 'o' ? 'um fisioterapeuta' : 'uma fisioterapeuta'} mostra o PerFisio`
+      : 'uma apresentação ao vivo do PerFisio'}`,
+    descricao: `${ap.duracao} minutos por vídeo, sem compromisso: ${quem} abre o sistema com o seu caso na `
+      + `frente e mostra como o PerFisio organiza a agenda, o prontuário e a captação de pacientes. `
+      + `Escolha o horário na agenda d${ele}.`,
+    url, tipo: 'profile',
+    dados: {
+      apresentador: {
+        slug: ap.slug, nome: ap.nome, artigo: ap.artigo, papel, fisioterapeuta: ap.fisioterapeuta,
+        chamada: ap.chamada, lead: ap.lead, frase: ap.frase,
+        duracao: ap.duracao, whatsapp: ap.whatsapp,
+      },
+      midia: midiaDe(ap),
+    },
+    jsonld: {
+      '@context': 'https://schema.org', '@type': 'WebPage', inLanguage: 'pt-BR',
+      name: `Converse com ${quem} sobre o PerFisio`, url,
+      about: { '@type': 'SoftwareApplication', name: 'PerFisio', applicationCategory: 'BusinessApplication' },
+    },
+  });
+}
+
+app.get('/fale-com/:slug', async (req, res, next) => {
+  try {
+    const ap = await apresentadorPorSlug(req.params.slug);
+    await servirApresentacao(req, res, next, ap, `/fale-com/${req.params.slug}`);
+  } catch (e) { next(e); }
+});
+
+// o endereço antigo continua sendo o da primeira pessoa (nada de link quebrado)
 app.get('/fale-com-a-mari', async (req, res, next) => {
   try {
-    const url = urlPublica(req, '/fale-com-a-mari');
-    await servirSeo(res, 'fale-com-a-mari.html', {
-      titulo: `Converse com a ${MARI.nome} — uma fisioterapeuta mostra o PerFisio`,
-      descricao: `${MARI.duracao} minutos por vídeo, sem compromisso: a ${MARI.nome} é fisioterapeuta e mostra, `
-        + `com o seu caso, como o PerFisio organiza a agenda, o prontuário e a captação de pacientes. `
-        + `Escolha o horário na agenda dela.`,
-      url, tipo: 'profile',
-      dados: {
-        mari: { nome: MARI.nome, duracao: MARI.duracao, whatsapp: MARI.whatsapp, frase: MARI.frase },
-        midia: midiaDaMari(),
-      },
-      jsonld: {
-        '@context': 'https://schema.org', '@type': 'WebPage', inLanguage: 'pt-BR',
-        name: `Converse com a ${MARI.nome} sobre o PerFisio`, url,
-        about: { '@type': 'SoftwareApplication', name: 'PerFisio', applicationCategory: 'BusinessApplication' },
-      },
+    const ap = await apresentadorPadrao();
+    await servirApresentacao(req, res, next, ap, '/fale-com-a-mari');
+  } catch (e) { next(e); }
+});
+
+// painel de quem apresenta: link privado, fora do índice
+app.get('/meus-resultados/:chave', async (req, res, next) => {
+  try {
+    res.setHeader('X-Robots-Tag', 'noindex');
+    await servirSeo(res, 'meus-resultados.html', {
+      titulo: 'Seus resultados — PerFisio',
+      descricao: 'Conversas marcadas, clínicas indicadas e comissões.',
+      url: urlPublica(req, `/meus-resultados/${req.params.chave}`),
+      dados: { chave: String(req.params.chave || '').trim() },
     });
   } catch (e) { next(e); }
 });
@@ -5267,6 +5612,7 @@ async function seedSuperadmin() {
     await grandfatherVerificacao();
     await seedSuperadmin();
     await seedLoja();
+    await seedApresentadores();
     console.log('✅ Schema verificado/migrado');
   }
   app.listen(PORT, () => console.log(`PerFisio rodando na porta ${PORT}`));

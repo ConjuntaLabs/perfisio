@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Seus resultados — PerFisio</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="/assets/img/simbolo-perfisio.svg">
+  <link rel="stylesheet" href="/assets/css/app.css">
+  <style>.i{width:1.15em;height:1.15em;fill:currentColor;vertical-align:-.22em;flex:none}</style>
+  <style>
+    body { background: var(--bg); padding: 26px 16px 60px; }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    .topo { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 22px; }
+    .topo img { height: 26px; width: auto; }
+    .topo .quem { margin-left: auto; font-size: .86rem; color: var(--text-soft); }
+    .topo .quem b { color: var(--ink); }
+
+    .link-box { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px;
+      box-shadow: var(--shadow); margin-bottom: 20px; }
+    .link-box h2 { font-size: 1rem; font-weight: 800; color: var(--ink); }
+    .link-box p { font-size: .86rem; color: var(--text-soft); line-height: 1.65; margin-top: 6px; }
+    .link-linha { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+    .link-linha code { flex: 1; min-width: 240px; background: var(--bg); border: 1px dashed var(--line);
+      border-radius: 10px; padding: 11px 14px; font-size: .88rem; color: var(--ink); font-family: inherit; font-weight: 600; }
+
+    .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 22px; }
+    .cartao { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow); }
+    .cartao .rotulo { font-size: .74rem; font-weight: 700; color: var(--text-soft); text-transform: uppercase; letter-spacing: .6px; }
+    .cartao .valor { font-size: 1.5rem; font-weight: 900; color: var(--ink); letter-spacing: -.6px; margin-top: 6px; }
+    .cartao .nota { font-size: .76rem; color: var(--text-soft); margin-top: 2px; }
+    .cartao.destaque { background: linear-gradient(135deg, var(--primary), #0F2A2E); border-color: transparent; }
+    .cartao.destaque .rotulo, .cartao.destaque .nota { color: rgba(255,255,255,.78); }
+    .cartao.destaque .valor { color: #fff; }
+
+    .bloco { background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); margin-bottom: 20px; overflow: hidden; }
+    .bloco > h2 { font-size: 1rem; font-weight: 800; color: var(--ink); padding: 18px 22px 0; }
+    .bloco > .ajuda { font-size: .82rem; color: var(--text-soft); padding: 4px 22px 0; line-height: 1.6; }
+    table.data td, table.data th { white-space: nowrap; }
+    .vazio { padding: 28px 22px; color: var(--text-soft); font-size: .88rem; }
+    @media (max-width: 760px) { .cards { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topo">
+      <a href="/"><img src="/assets/img/logo-perfisio.svg" alt="PerFisio"></a>
+      <span class="quem" id="quem"></span>
+    </div>
+    <div id="conteudo"><div class="bloco"><div class="vazio">Carregando seus resultados...</div></div></div>
+  </div>
+
+  <script src="/assets/js/app.js"></script>
+  <script>
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const ICO = n => `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#${n}"></use></svg>`;
+    const moeda = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 });
+    const dataBR = iso => iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
+    const CHAVE = (window.__PF && window.__PF.chave) || location.pathname.split('/').filter(Boolean).pop();
+    const caixa = document.getElementById('conteudo');
+
+    const ST_DEMO = { marcada: ['blue', 'marcada'], confirmada: ['primary', 'confirmada'], feita: ['green', 'feita'],
+      faltou: ['amber', 'faltou'], cancelada: ['gray', 'cancelada'] };
+    const ST_COM = { a_pagar: ['amber', 'a pagar'], paga: ['green', 'paga'], cancelada: ['gray', 'cancelada'] };
+
+    function desenhar(d) {
+      const a = d.apresentador;
+      const link = `${location.origin}/fale-com/${a.slug}`;
+      document.getElementById('quem').innerHTML = `<b>${esc(a.nome)}</b> · ${esc(a.papel || 'apresenta o PerFisio')}`;
+      document.title = `${a.nome} — seus resultados | PerFisio`;
+
+      const marcadas = d.demos.filter(x => ['marcada', 'confirmada'].includes(x.status)).length;
+      const feitas = d.demos.filter(x => x.status === 'feita').length;
+      const assinantes = d.clinicas.filter(c => c.assinatura_status === 'active').length;
+
+      caixa.innerHTML = `
+        <div class="link-box">
+          <h2>Seu link</h2>
+          <p>Toda pessoa que entrar por aqui e criar conta no PerFisio fica ligada a você —
+             e cada mês que ela pagar gera ${a.comissao}% de comissão${a.comissao_meses
+               ? `, durante ${a.comissao_meses} meses a partir do cadastro` : ', enquanto ela for cliente'}.</p>
+          <div class="link-linha">
+            <code id="meuLink">${esc(link)}</code>
+            <button class="btn btn-primary btn-sm" onclick="copiar()">${ICO('copiar')} Copiar</button>
+            <a class="btn btn-ghost btn-sm" href="/fale-com/${esc(a.slug)}" target="_blank">${ICO('externo')} Ver a página</a>
+          </div>
+        </div>
+
+        <div class="cards">
+          <div class="cartao"><div class="rotulo">Conversas marcadas</div><div class="valor">${marcadas}</div>
+            <div class="nota">${feitas} já aconteceram</div></div>
+          <div class="cartao"><div class="rotulo">Clínicas indicadas</div><div class="valor">${d.clinicas.length}</div>
+            <div class="nota">${assinantes} assinando hoje</div></div>
+          <div class="cartao destaque"><div class="rotulo">A receber</div><div class="valor">${moeda(d.totais.a_pagar)}</div>
+            <div class="nota">comissões ainda não pagas</div></div>
+          <div class="cartao"><div class="rotulo">Já recebido</div><div class="valor">${moeda(d.totais.pago)}</div>
+            <div class="nota">desde o começo</div></div>
+        </div>
+
+        <div class="bloco">
+          <h2>Comissões</h2>
+          <div class="ajuda">Uma linha por mês pago por cada clínica que você trouxe.</div>
+          ${d.comissoes.length ? `<div class="table-wrap" style="padding-top:10px;"><table class="data">
+            <thead><tr><th>Quando</th><th>Clínica</th><th style="text-align:right;">Pagou</th><th style="text-align:right;">Sua parte</th><th>Situação</th></tr></thead>
+            <tbody>${d.comissoes.map(k => `
+              <tr>
+                <td>${dataBR(k.competencia || k.criado_em)}</td>
+                <td>${esc(k.clinica_nome || k.descricao || '—')}</td>
+                <td style="text-align:right;">${moeda(k.base)}</td>
+                <td style="text-align:right;font-weight:700;">${moeda(k.valor)} <span style="color:var(--text-soft);font-weight:500;">(${k.percentual}%)</span></td>
+                <td><span class="badge ${ST_COM[k.status] ? ST_COM[k.status][0] : 'gray'}">${ST_COM[k.status] ? ST_COM[k.status][1] : esc(k.status)}</span></td>
+              </tr>`).join('')}</tbody></table></div>`
+            : '<div class="vazio">Nenhuma comissão ainda. Ela aparece aqui no primeiro mês que uma clínica sua pagar a assinatura.</div>'}
+        </div>
+
+        <div class="bloco">
+          <h2>Clínicas que você trouxe</h2>
+          ${d.clinicas.length ? `<div class="table-wrap" style="padding-top:10px;"><table class="data">
+            <thead><tr><th>Clínica</th><th>Desde</th><th>Profissionais</th><th>Assinatura</th></tr></thead>
+            <tbody>${d.clinicas.map(c => `
+              <tr>
+                <td style="font-weight:600;color:var(--ink);">${esc(c.nome)}</td>
+                <td>${dataBR(c.indicada_em)}</td>
+                <td>${c.profissionais}</td>
+                <td>${c.assinatura_status === 'active'
+                  ? `<span class="badge green">assinando${c.licencas ? ` · ${c.licencas} licença(s)` : ''}</span>`
+                  : '<span class="badge gray">ainda não assinou</span>'}</td>
+              </tr>`).join('')}</tbody></table></div>`
+            : '<div class="vazio">Nenhuma clínica ainda. Divulgue seu link: quem criar conta por ele entra nesta lista.</div>'}
+        </div>
+
+        <div class="bloco">
+          <h2>Suas conversas</h2>
+          ${d.demos.length ? `<div class="table-wrap" style="padding-top:10px;"><table class="data">
+            <thead><tr><th>Quando</th><th>Quem</th><th>Contato</th><th>Situação</th></tr></thead>
+            <tbody>${d.demos.map(x => `
+              <tr>
+                <td>${dataBR(x.data)} · ${esc(x.hora)}</td>
+                <td><div style="font-weight:600;color:var(--ink);">${esc(x.nome)}</div>
+                  <div style="font-size:.74rem;color:var(--text-soft);">${esc(x.cidade || '')}${x.interesse ? ' · ' + esc(x.interesse) : ''}</div></td>
+                <td style="font-size:.8rem;">
+                  <a href="mailto:${esc(x.email)}" style="color:var(--primary-dark);">${esc(x.email)}</a>
+                  ${x.whatsapp ? `<br><a href="https://wa.me/55${esc(String(x.whatsapp).replace(/\D/g, ''))}" target="_blank" style="color:var(--primary-dark);">${esc(x.whatsapp)}</a>` : ''}</td>
+                <td><span class="badge ${ST_DEMO[x.status] ? ST_DEMO[x.status][0] : 'gray'}">${ST_DEMO[x.status] ? ST_DEMO[x.status][1] : esc(x.status)}</span></td>
+              </tr>`).join('')}</tbody></table></div>`
+            : '<div class="vazio">Ninguém marcou conversa com você ainda.</div>'}
+        </div>`;
+    }
+
+    function copiar() {
+      const texto = document.getElementById('meuLink').textContent;
+      navigator.clipboard.writeText(texto)
+        .then(() => App.toast('Link copiado'))
+        .catch(() => App.toast('Copie o link manualmente', 'error'));
+    }
+
+    (async function carregar() {
+      try {
+        const r = await fetch('/api/public/apresentador/' + encodeURIComponent(CHAVE) + '/painel');
+        if (!r.ok) throw new Error('não achei');
+        desenhar(await r.json());
+      } catch (e) {
+        caixa.innerHTML = `<div class="bloco"><div class="vazio" style="text-align:center;padding:48px 20px;">
+          <b style="display:block;color:var(--ink);font-size:1rem;margin-bottom:6px;">Painel não encontrado</b>
+          Confira o link que você recebeu do PerFisio — ele é pessoal e não muda.
+        </div></div>`;
+      }
+    })();
+  </script>
+</body>
+</html>

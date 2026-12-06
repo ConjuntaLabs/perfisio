@@ -226,16 +226,14 @@
   <section class="mari-hero">
     <div>
       <div class="kicker">Apresentação ao vivo</div>
-      <h1 class="anima-t">Quem vai te mostrar o PerFisio é a <em>Mari</em> — fisioterapeuta, como você.</h1>
-      <p class="lead">São 30 minutos por vídeo, sem compromisso. Ela abre o sistema com o <b>seu</b> caso na
-        frente: a sua semana de atendimentos, os seus pacotes, o seu jeito de registrar evolução. E responde
-        o que você quiser — inclusive preço.</p>
+      <h1 class="anima-t" id="chamada">Quem vai te mostrar o PerFisio</h1>
+      <p class="lead" id="lead"></p>
       <div class="acoes">
         <a class="btn btn-primary" href="#agendar">Escolher um horário</a>
         <a class="btn btn-ghost" href="/site-para-fisioterapeutas">Prefiro ver sozinho primeiro</a>
       </div>
       <div class="selos">
-        <span class="selo"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#relogio"></use></svg> 30 minutos</span>
+        <span class="selo"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#relogio"></use></svg> <span data-duracao>30</span> minutos</span>
         <span class="selo"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#camera"></use></svg> por vídeo, de onde você estiver</span>
         <span class="selo"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#cartao"></use></svg> sem cartão, sem compromisso</span>
       </div>
@@ -267,27 +265,27 @@
     <div class="cards3">
       <div class="card-m" data-sobe>
         <div class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#estetoscopio"></use></svg></div>
-        <h3>Ela conhece a rotina</h3>
+        <h3 id="tituloRotina">Quem conhece a rotina</h3>
         <p>O encaixe de última hora, a evolução que ficou para depois e nunca voltou, o pacote que ninguém
           sabe quantas sessões ainda tem. A conversa começa daí, não de um slide.</p>
       </div>
       <div class="card-m" data-sobe>
         <div class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg></div>
         <h3>Com o seu consultório na tela</h3>
-        <p>Leve a sua semana e os seus valores. A Mari monta na hora: agenda, pacotes, prontuário em SOAP e o
-          perfil público que traz paciente da sua região.</p>
+        <p>Leve a sua semana e os seus valores. <span data-pf="Quem"></span> monta na hora: agenda, pacotes,
+          prontuário em SOAP e o perfil público que traz paciente da sua região.</p>
       </div>
       <div class="card-m" data-sobe>
         <div class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#coracao"></use></svg></div>
         <h3>Sem empurrar plano</h3>
-        <p>Se não fizer sentido para o seu momento, ela diz. Dá para usar de graça até 10 consultas por mês —
+        <p>Se não fizer sentido para o seu momento, <span data-pf="ele"></span> diz. Dá para usar de graça até 10 consultas por mês —
           e o sistema completo custa R$ 40 por fisioterapeuta, sem fidelidade.</p>
       </div>
     </div>
   </section>
 
   <section class="sec">
-    <h2 class="anima-t">Como são os <em>30 minutos</em></h2>
+    <h2 class="anima-t">Como são os <em><span data-duracao>30</span> minutos</em></h2>
     <div class="roteiro">
       <div class="passo" data-sobe>
         <div class="min">0 a 5 min</div>
@@ -312,7 +310,7 @@
 
   <section class="agenda-sec" id="agendar">
     <h2 class="anima-t" style="font-size:clamp(1.45rem,3vw,2rem);font-weight:900;color:var(--ink);letter-spacing:-.8px;text-align:center;line-height:1.2;">
-      Escolha um horário na <em style="color:var(--primary);font-style:normal;">agenda da Mari</em></h2>
+      Escolha um horário na <em style="color:var(--primary);font-style:normal;">agenda <span data-pf="de-quem"></span></em></h2>
     <p style="color:var(--text-soft);text-align:center;margin:14px auto 34px;font-size:.98rem;max-width:620px;line-height:1.75;">
       Horário de Brasília. Depois de escolher, você recebe a confirmação por e-mail e o link da chamada
       chega antes da conversa.</p>
@@ -321,9 +319,9 @@
       <div class="agenda-lado">
         <div class="av" id="avMari">M</div>
         <h3 id="nomeMari">Mari</h3>
-        <div class="papel">Fisioterapeuta · apresenta o PerFisio</div>
+        <div class="papel" id="papelApres">apresenta o PerFisio</div>
         <div class="meta">
-          <div><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#relogio"></use></svg> 30 minutos</div>
+          <div><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#relogio"></use></svg> <span data-duracao>30</span> minutos</div>
           <div><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#camera"></use></svg> Chamada de vídeo (o link vem por e-mail)</div>
           <div><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg> Segunda a sexta, manhã e tarde</div>
           <div><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#escudo"></use></svg> Sem cartão e sem compromisso</div>
@@ -352,7 +350,7 @@
       </details>
       <details>
         <summary>Dá para trazer meus pacientes que já estão em outro lugar?</summary>
-        <p>Dá. Na conversa a Mari mostra como fica a ficha do paciente, o histórico de evoluções e os créditos
+        <p>Dá. Na conversa <span data-pf="quem"></span> mostra como fica a ficha do paciente, o histórico de evoluções e os créditos
           de pacote, e combina com você o jeito mais rápido de passar a sua lista para dentro do sistema.</p>
       </details>
       <details>
@@ -369,9 +367,9 @@
   </section>
 
   <section class="fecho">
-    <h2 class="anima-t">Trinta minutos agora, ou mais um mês <em style="color:var(--accent);font-style:normal;">com a agenda no caderno</em></h2>
-    <p>Se preferir ver sozinho antes, o perfil é grátis e fica pronto em poucos minutos. A conversa com a
-      Mari continua aqui quando você quiser.</p>
+    <h2 class="anima-t"><span data-duracao>30</span> minutos agora, ou mais um mês <em style="color:var(--accent);font-style:normal;">com a agenda no caderno</em></h2>
+    <p>Se preferir ver sozinho antes, o perfil é grátis e fica pronto em poucos minutos. A conversa com
+      <span data-pf="quem"></span> continua aqui quando você quiser.</p>
     <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
       <a class="btn btn-primary" href="#agendar">Escolher um horário</a>
       <a class="btn btn-ghost" href="/cadastro" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.3);">Criar meu perfil grátis</a>
@@ -388,7 +386,15 @@
   <script src="/assets/js/api.js"></script>
   <script>
     const DADOS = window.__PF || {};
-    const MARI = Object.assign({ nome: 'Mari', duracao: 30, whatsapp: '' }, DADOS.mari || {});
+    /* A página é a mesma para todo mundo que apresenta o PerFisio: o nome, o
+       artigo ("a Mari", "o Thiago"), o papel e a fala vêm do cadastro feito
+       pelo superadmin. O que não for preenchido cai num texto padrão. */
+    const MARI = Object.assign({ slug: 'mari', nome: 'Mari', artigo: 'a', papel: 'fisioterapeuta',
+      fisioterapeuta: true, duracao: 30, whatsapp: '' }, DADOS.apresentador || DADOS.mari || {});
+    const ELE = MARI.artigo === 'o' ? 'ele' : 'ela';
+    const QUEM = `${MARI.artigo} ${MARI.nome}`;                 // "a Mari"
+    const DE_QUEM = `d${MARI.artigo} ${MARI.nome}`;             // "da Mari"
+    const maiuscula = s => s.charAt(0).toUpperCase() + s.slice(1);
     const MIDIA = DADOS.midia || {};
     const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const ICO = n => `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#${n}"></use></svg>`;
@@ -406,7 +412,7 @@
         <div>
           ${MARI.frase
             ? `<div class="aspas">&ldquo;</div><blockquote>${esc(MARI.frase)}</blockquote>`
-            : `<blockquote>Trinta minutos, uma tela compartilhada e as suas perguntas —
+            : `<blockquote>${MARI.duracao} minutos, uma tela compartilhada e as suas perguntas —
                  do jeito que você explicaria para uma colega de consultório.</blockquote>
                <p style="color:#9FB4B1;font-size:.92rem;line-height:1.7;margin-top:16px;">
                  Sem apresentação pronta, sem gravação genérica: a conversa vai para onde a sua
@@ -414,7 +420,7 @@
         </div>
         <div class="quem">
           <span class="av">${MIDIA.foto ? `<img src="/${esc(MIDIA.foto)}" alt="${esc(MARI.nome)}">` : esc(MARI.nome[0] || 'M')}</span>
-          <span><b>${esc(MARI.nome)}</b><span>Fisioterapeuta · quem conduz a conversa</span></span>
+          <span><b>${esc(MARI.nome)}</b><span>${esc(maiuscula(MARI.papel || 'quem conduz a conversa'))} · quem conduz a conversa</span></span>
         </div>`;
     })();
 
@@ -428,7 +434,7 @@
       const nota = document.getElementById('notaVideo');
       const exemplo = !!MIDIA.youtubeExemplo && !MIDIA.video;
       const selo = exemplo ? '<span class="marca-exemplo">prévia</span>' : '';
-      const titulo = exemplo ? 'Vídeo de exemplo' : `Vídeo da ${esc(MARI.nome)}`;
+      const titulo = exemplo ? 'Vídeo de exemplo' : `Vídeo ${esc(DE_QUEM)}`;
 
       if (MIDIA.video) {
         box.innerHTML = `<video controls preload="metadata" playsinline ${MIDIA.poster ? `poster="${esc(MIDIA.poster)}"` : ''}>
@@ -450,7 +456,7 @@
       }
 
       nota.innerHTML = exemplo
-        ? `<b>Vídeo de exemplo.</b> A apresentação da ${esc(MARI.nome)} entra aqui em breve —
+        ? `<b>Vídeo de exemplo.</b> A apresentação ${esc(DE_QUEM)} entra aqui em breve —
            até lá, é só marcar um horário que ela mostra tudo ao vivo.`
         : `Gravado uma vez. A conversa ao vivo é onde ela abre o sistema com o seu caso.`;
       secao.hidden = false;
@@ -459,8 +465,31 @@
     if (MIDIA.foto) {
       const av = document.getElementById('avMari');
       av.innerHTML = `<img src="/${esc(MIDIA.foto)}" alt="${esc(MARI.nome)}">`;
+    } else {
+      document.getElementById('avMari').textContent = (MARI.nome[0] || 'P').toUpperCase();
     }
     document.getElementById('nomeMari').textContent = MARI.nome;
+
+    /* ---------- o texto da página fala o nome de quem apresenta ----------
+       Precisa acontecer antes da GSAP dividir o título em palavras. */
+    (function preencherTextos() {
+      const h1 = document.getElementById('chamada');
+      h1.innerHTML = MARI.chamada ? esc(MARI.chamada)
+        : `Quem vai te mostrar o PerFisio é ${esc(MARI.artigo)} <em>${esc(MARI.nome)}</em>`
+          + (MARI.fisioterapeuta ? ' — fisioterapeuta, como você.' : ' — e ela conhece o sistema por dentro.')
+            .replace('ela conhece', ELE + ' conhece');
+      document.getElementById('lead').innerHTML = MARI.lead ? esc(MARI.lead)
+        : `São ${MARI.duracao} minutos por vídeo, sem compromisso. ${maiuscula(ELE)} abre o sistema com o `
+          + `<b>seu</b> caso na frente: a sua semana de atendimentos, os seus pacotes, o seu jeito de `
+          + `registrar evolução. E responde o que você quiser — inclusive preço.`;
+      document.getElementById('tituloRotina').textContent = MARI.fisioterapeuta
+        ? `${maiuscula(ELE)} conhece a rotina` : 'A conversa começa pela sua rotina';
+      document.getElementById('papelApres').textContent = `${MARI.papel || 'apresenta o PerFisio'} · apresenta o PerFisio`
+        .replace('apresenta o PerFisio · apresenta o PerFisio', 'apresenta o PerFisio');
+      const texto = { quem: QUEM, Quem: maiuscula(QUEM), ele: ELE, Ele: maiuscula(ELE), 'de-quem': DE_QUEM, nome: MARI.nome };
+      document.querySelectorAll('[data-pf]').forEach(el => { el.textContent = texto[el.dataset.pf] || ''; });
+      document.querySelectorAll('[data-duracao]').forEach(el => { el.textContent = MARI.duracao; });
+    })();
 
     /* ================= agenda ================= */
     const DIAS_SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -478,7 +507,7 @@
 
     async function carregar() {
       try {
-        AG = await (await fetch('/api/public/mari/agenda')).json();
+        AG = await (await fetch(`/api/public/apresentadores/${encodeURIComponent(MARI.slug)}/agenda`)).json();
       } catch (e) {
         painel.innerHTML = `<div style="padding:40px 10px;text-align:center;color:var(--text-soft);font-size:.9rem;">
           Não consegui carregar a agenda agora. Recarregue a página em instantes.</div>`;
@@ -552,7 +581,7 @@
             <button type="button" id="trocar">trocar</button>
           </div>
           <div class="campos">
-            <div class="field full"><label>Seu nome *</label><input type="text" id="dNome" placeholder="Como a Mari deve te chamar"></div>
+            <div class="field full"><label>Seu nome *</label><input type="text" id="dNome" placeholder="Como quer ser chamado na conversa"></div>
             <div class="field"><label>E-mail *</label><input type="email" id="dEmail" placeholder="voce@email.com"></div>
             <div class="field"><label>WhatsApp *</label><input type="tel" id="dZap" placeholder="(53) 99999-0000"></div>
             <div class="field"><label>Cidade</label><input type="text" id="dCidade" placeholder="Pelotas/RS"></div>
@@ -571,7 +600,7 @@
               <textarea id="dObs" rows="2" placeholder="Ex.: atendo domiciliar e divido a agenda com uma colega"></textarea></div>
           </div>
           <button class="btn btn-primary" type="button" id="dEnviar" style="width:100%;justify-content:center;padding:13px;margin-top:18px;">
-            Confirmar conversa com a ${esc(MARI.nome)}</button>
+            Confirmar conversa com ${esc(QUEM)}</button>
           <div style="font-size:.76rem;color:var(--text-soft);text-align:center;margin-top:10px;line-height:1.6;">
             Seus dados servem só para marcar e lembrar da conversa.</div>
         </div>`;
@@ -591,7 +620,7 @@
       };
       enviando = true; btn.disabled = true; btn.textContent = 'Marcando...';
       try {
-        const r = await fetch('/api/public/mari/agendar', {
+        const r = await fetch(`/api/public/apresentadores/${encodeURIComponent(MARI.slug)}/agendar`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
         });
         const d = await r.json().catch(() => ({}));
@@ -599,7 +628,7 @@
         desenharConfirmacao(d, corpo.nome);
       } catch (e) {
         App.toast(e.message, 'error');
-        enviando = false; btn.disabled = false; btn.textContent = `Confirmar conversa com a ${MARI.nome}`;
+        enviando = false; btn.disabled = false; btn.textContent = `Confirmar conversa com ${QUEM}`;
       }
     }
 
@@ -629,7 +658,7 @@
         `UID:${d.codigo}@perfisio.com.br`,
         `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`,
         `DTSTART:${d.inicio_utc}`, `DTEND:${d.fim_utc}`,
-        `SUMMARY:Apresentação do PerFisio com a ${MARI.nome}`,
+        `SUMMARY:Apresentação do PerFisio com ${QUEM}`,
         `DESCRIPTION:Conversa de ${d.duracao} minutos por vídeo. O link chega por e-mail. Código ${d.codigo}.`,
         'END:VEVENT', 'END:VCALENDAR',
       ].join('\r\n');
@@ -650,6 +679,7 @@
   </script>
 
   <!-- o logo.js entra antes: é ele quem carrega a GSAP (e anima o logo) -->
+  <script src="/assets/js/indicacao.js?v=1"></script>
   <script src="/assets/js/logo.js?v=4"></script>
 
   <!-- títulos animados: a página funciona inteira sem isso -->
