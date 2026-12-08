@@ -91,7 +91,7 @@ function seguir(host, caminhoComConsulta) {
       alvo = u.pathname + u.search;
       continue;
     }
-    if (['arquivo', 'pagina', 'texto', 'sitemap'].includes(d.tipo)) return { ok: true };
+    if (['arquivo', 'pagina', 'texto', 'sitemap', 'ambiente'].includes(d.tipo)) return { ok: true };
     return { final: `${d.tipo} em ${h}${alvo}` };
   }
   return { final: 'redirecionamento demais' };

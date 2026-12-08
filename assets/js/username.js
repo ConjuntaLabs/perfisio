@@ -1,6 +1,7 @@
 /* PERFISIO — campo de username do link curto (perfis.io/username)
    Normaliza enquanto digita, checa se está livre e salva. Usado na Equipe (clínica)
-   e na agenda do próprio fisioterapeuta. Requer api.js e app.js. */
+   e na agenda do próprio fisioterapeuta. Requer api.js e app.js; o endereço curto é
+   o do ambiente (PF.linkCurto), então a página carrega ambiente.js antes do api.js. */
 (function () {
   if (!document.getElementById('estiloUsername')) {
     const s = document.createElement('style');
@@ -25,6 +26,9 @@
     };
     input.value = base;
     botao.disabled = true;
+    // o prefixo fixo ao lado do campo ("perfis.io/") segue o host curto do ambiente
+    const prefixo = input.parentElement && input.parentElement.querySelector('.pref');
+    if (prefixo) prefixo.textContent = PF.linkCurto('', true);
 
     input.oninput = () => {
       const v = input.value.toLowerCase().normalize('NFD').replace(ACENTOS, '')
@@ -36,9 +40,9 @@
       aviso('Verificando…', '');
       espera = setTimeout(async () => {
         try {
-          const r = await PF.api(`/api/fisios/slug-disponivel?slug=${encodeURIComponent(v)}&id=${fisioId}`);
+          const r = await PF.api(`/api/fisios/slug-disponivel?slug=${encodeURIComponent(v)}&id=${encodeURIComponent(fisioId)}`);
           if (input.value !== v || v === base) return; // já digitou outra coisa, ou acabou de salvar este
-          aviso(r.disponivel ? `perfis.io/${r.slug} está livre` : r.motivo, r.disponivel ? 'ok' : 'erro');
+          aviso(r.disponivel ? `${PF.linkCurto(r.slug, true)} está livre` : r.motivo, r.disponivel ? 'ok' : 'erro');
           botao.disabled = !r.disponivel;
         } catch (e) { aviso(e.message, 'erro'); }
       }, 350);
@@ -51,7 +55,7 @@
         const r = await PF.api(`/api/fisios/${fisioId}/slug`, { method: 'PUT', body: { slug: input.value } });
         base = r.slug; input.value = r.slug;
         aviso(r.mudou
-          ? `Link salvo: perfis.io/${r.slug}` + (r.anterior ? ` — perfis.io/${r.anterior} continua levando para ele` : '')
+          ? `Link salvo: ${PF.linkCurto(r.slug, true)}` + (r.anterior ? ` — ${PF.linkCurto(r.anterior, true)} continua levando para ele` : '')
           : 'Nada mudou', 'ok');
         if (aoSalvar) aoSalvar(r);
       } catch (e) { aviso(e.message, 'erro'); botao.disabled = false; }

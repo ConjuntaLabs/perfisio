@@ -81,7 +81,7 @@
         <h3 style="font-size:.98rem;margin-bottom:10px;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#globo"></use></svg> Perfil no PerFisio</h3>
         <div style="font-size:.83rem;color:var(--text-soft);line-height:1.5;" id="perfilInfo">Carregando...</div>
         <div style="display:flex;gap:8px;margin-top:14px;">
-          <button class="btn btn-soft btn-sm" onclick="location.href='configuracoes.html'">Editar perfil</button>
+          <button class="btn btn-soft btn-sm" id="btnEditarPerfil" onclick="location.href='configuracoes.html'">Editar perfil</button>
           <button class="btn btn-ghost btn-sm" onclick="window.open('../index.html','_blank')">Ver site público</button>
         </div>
       </div>
@@ -102,6 +102,12 @@
     const dow = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'][new Date().getDay()];
     document.getElementById('tituloHoje').textContent =
       `Agenda de hoje · ${dow}, ${new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}`;
+
+    const EU = PF.user() || {};
+    // recepção e impersonação não abrem o prontuário: a linha do paciente leva à busca em Pacientes
+    const SEM_PRONTUARIO = EU.perfil === 'recepcao' || EU.impersonando === true;
+    // a recepção não mexe nos dados da clínica (Configurações): some o botão de editar o perfil
+    if (EU.perfil === 'recepcao') document.getElementById('btnEditarPerfil').style.display = 'none';
 
     async function carregar() {
       const [fisios, pacientes, sessoesMes, pagamentos, leads, clinica] = await Promise.all([
@@ -134,14 +140,14 @@
       const tl = document.getElementById('todayList');
       tl.innerHTML = sessHoje.sort((a,b) => a.hora.localeCompare(b.hora)).map(s => {
         const f = fisioById(s.fisio_id); const p = pacById(s.paciente_id);
-        const nome = p ? p.nome : (s.titulo || s.tipo);
+        const nome = PF.esc(p ? p.nome : (s.titulo || s.tipo));
         const feito = s.status === 'realizada';
         return `<div class="dl-item">
           <div class="dl-time">${s.hora.slice(0,5)}</div>
-          <div class="dl-bar" style="background:${f ? f.cor : '#94A8A5'};"></div>
+          <div class="dl-bar" style="background:${PF.corSegura(f ? f.cor : '#94A8A5', '#94A8A5')};"></div>
           <div style="flex:1;">
             <div class="dl-title">${nome} ${s.status==='falta' ? '<span class="badge red">falta</span>' : feito ? '<span class="badge green"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#check"></use></svg></span>' : ''}</div>
-            <div class="dl-sub">${s.tipo}${f ? ' · ' + f.nome : ''}</div>
+            <div class="dl-sub">${PF.esc(s.tipo)}${f ? ' · ' + PF.esc(f.nome) : ''}</div>
           </div>
           ${!feito && s.status !== 'falta' ? `<button class="btn btn-ghost btn-sm" onclick="checkin('${s.id}')">Check-in</button>` : ''}
         </div>`;
@@ -153,10 +159,12 @@
       document.getElementById('patRows').innerHTML = pacientes.slice(0, 6).map((p, i) => {
         const f = fisioById(p.fisio_id);
         const pct = p.sessoes_total ? Math.round(p.sessoes_feitas / p.sessoes_total * 100) : 0;
-        return `<tr onclick="location.href='prontuarios.html?p=${p.id}'">
-          <td><div class="cell-person"><span class="avatar-sm" style="background:${CORES[i%6]};">${App.iniciais(p.nome)}</span><div><div class="p-name">${p.nome}</div><div class="p-sub">${PF.idade(p.nascimento) ? PF.idade(p.nascimento)+' anos · ' : ''}${p.convenio||'Particular'}</div></div></div></td>
-          <td>${p.queixa || '—'}</td>
-          <td>${f ? f.nome : '—'}</td>
+        const destino = SEM_PRONTUARIO ? `pacientes.html?q=${encodeURIComponent(p.nome)}` : `prontuarios.html?p=${p.id}`;
+        // o destino vai num data-: com o nome do paciente na URL, um apóstrofo quebraria o onclick
+        return `<tr data-destino="${PF.esc(destino)}" onclick="location.href=this.dataset.destino">
+          <td><div class="cell-person"><span class="avatar-sm" style="background:${CORES[i%6]};">${PF.esc(App.iniciais(p.nome))}</span><div><div class="p-name">${PF.esc(p.nome)}</div><div class="p-sub">${PF.idade(p.nascimento) ? PF.idade(p.nascimento)+' anos · ' : ''}${PF.esc(p.convenio||'Particular')}</div></div></div></td>
+          <td>${PF.esc(p.queixa || '—')}</td>
+          <td>${f ? PF.esc(f.nome) : '—'}</td>
           <td>${p.sessoes_total ? `<div class="progress" style="width:90px;"><div style="width:${pct}%;"></div></div><span style="font-size:.72rem;color:var(--text-soft);">${p.sessoes_feitas}/${p.sessoes_total}</span>` : '—'}</td>
           <td>${STATUS[p.status] || p.status}</td>
         </tr>`;
@@ -167,7 +175,7 @@
       const atraso = pagamentos.filter(p => p.status === 'atraso' || (p.status === 'aberto' && p.vencimento && p.vencimento.slice(0,10) < hoje));
       if (atraso.length) pend.push(['var(--red)', `${App.money(atraso.reduce((a,p)=>a+Number(p.valor),0))} a receber vencidos`, `${atraso.length} cobranças em atraso · <a href="financeiro.html" style="color:var(--primary);font-weight:600;">ver financeiro</a>`]);
       const terminando = pacientes.filter(p => p.status === 'tratamento' && p.sessoes_total > 0 && p.sessoes_total - p.sessoes_feitas <= 2);
-      if (terminando.length) pend.push(['var(--amber)', `${terminando.length} pacote(s) terminando`, terminando.map(p=>p.nome.split(' ')[0]).slice(0,3).join(', ') + ' — propor renovação']);
+      if (terminando.length) pend.push(['var(--amber)', `${terminando.length} pacote(s) terminando`, PF.esc(terminando.map(p=>p.nome.split(' ')[0]).slice(0,3).join(', ')) + ' — propor renovação']);
       const tresDias = Date.now() - 3 * 86400000;
       const semResp = leads.filter(l => l.col === 'novo' && new Date(l.criado_em) < tresDias);
       if (semResp.length) pend.push(['var(--blue)', `${semResp.length} lead(s) sem resposta há 3+ dias`, `<a href="crm.html" style="color:var(--primary);font-weight:600;">abrir CRM</a>`]);
@@ -186,8 +194,8 @@
         const n = semana.filter(s => s.fisio_id === f.id).length;
         const pct = Math.min(Math.round(n / 40 * 100), 100);
         return `<div class="hbar">
-          <div class="hb-top"><span class="hb-name">${f.nome}</span><span class="hb-val">${n} sessões</span></div>
-          <div class="hb-track"><div class="hb-fill" style="width:${pct}%;background:${f.cor};"></div></div>
+          <div class="hb-top"><span class="hb-name">${PF.esc(f.nome)}</span><span class="hb-val">${n} sessões</span></div>
+          <div class="hb-track"><div class="hb-fill" style="width:${pct}%;background:${PF.corSegura(f.cor)};"></div></div>
         </div>`;
       }).join('') || '<div class="empty">Cadastre sua equipe em <a href="equipe.html" style="color:var(--primary);font-weight:600;">Equipe</a></div>';
 

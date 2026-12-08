@@ -77,14 +77,19 @@
     let filtro = 'todos', editId = null;
     let busca = new URLSearchParams(location.search).get('q') || '';
     const CORES = ['#0DA189','#2D7DD2','#7C5CBF','#D9820B','#D64545','#1E9E6A'];
+    const esc = PF.esc;
+    const EU = PF.user() || {};
+    // recepção e impersonação não abrem o prontuário (evolução e anexo dão 403); só a gestão exclui paciente
+    const SEM_PRONTUARIO = EU.perfil === 'recepcao' || EU.impersonando === true;
+    const PODE_EXCLUIR = EU.perfil === 'gestor';
     const STATUS = { tratamento:'<span class="badge green">Em tratamento</span>', avaliacao:'<span class="badge blue">Avaliação</span>', alta:'<span class="badge purple">Alta</span>', inativo:'<span class="badge gray">Inativo</span>' };
 
     async function boot() {
       [FISIOS, PACOTES, PACS] = await Promise.all([PF.get('fisios'), PF.get('pacotes'), PF.get('pacientes')]);
       document.getElementById('fFisio').innerHTML = '<option value="">A definir</option>' +
-        FISIOS.filter(f=>f.ativo).map(f => `<option value="${f.id}">${f.nome}</option>`).join('');
+        FISIOS.filter(f=>f.ativo).map(f => `<option value="${f.id}">${esc(f.nome)}</option>`).join('');
       document.getElementById('fPacote').innerHTML = '<option value="">Sem pacote</option>' +
-        PACOTES.map(p => `<option value="${p.nome}|${p.sessoes}">${p.nome} (${p.sessoes} sessões · ${App.money(Number(p.valor))})</option>`).join('');
+        PACOTES.map(p => `<option value="${esc(p.nome)}|${p.sessoes}">${esc(p.nome)} (${p.sessoes} sessões · ${App.money(Number(p.valor))})</option>`).join('');
       render();
     }
 
@@ -112,14 +117,14 @@
         const pct = p.sessoes_total ? Math.min(Math.round(p.sessoes_feitas / p.sessoes_total * 100), 100) : 0;
         const idade = PF.idade(p.nascimento);
         return `<tr onclick="abrirEditar('${p.id}')">
-          <td><div class="cell-person"><span class="avatar-sm" style="background:${CORES[i % 6]};">${App.iniciais(p.nome)}</span><div><div class="p-name">${p.nome}</div><div class="p-sub">${idade ? idade + ' anos · ' : ''}${p.convenio || 'Particular'}${p.telefone ? ' · ' + p.telefone : ''}</div></div></div></td>
-          <td>${p.queixa || '—'}</td>
-          <td>${f ? f.nome : '<span style="color:var(--text-soft);">—</span>'}</td>
-          <td>${p.pacote_nome || '—'}</td>
+          <td><div class="cell-person"><span class="avatar-sm" style="background:${CORES[i % 6]};">${esc(App.iniciais(p.nome))}</span><div><div class="p-name">${esc(p.nome)}</div><div class="p-sub">${idade ? idade + ' anos · ' : ''}${esc(p.convenio || 'Particular')}${p.telefone ? ' · ' + esc(p.telefone) : ''}</div></div></div></td>
+          <td>${esc(p.queixa || '—')}</td>
+          <td>${f ? esc(f.nome) : '<span style="color:var(--text-soft);">—</span>'}</td>
+          <td>${esc(p.pacote_nome || '—')}</td>
           <td>${p.sessoes_total ? `<div class="progress" style="width:90px;"><div style="width:${pct}%;"></div></div><span style="font-size:.72rem;color:var(--text-soft);">${p.sessoes_feitas}/${p.sessoes_total}</span>` : '<span style="color:var(--text-soft);font-size:.8rem;">—</span>'}</td>
-          <td>${STATUS[p.status] || p.status} <a href="prontuarios.html?p=${p.id}" onclick="event.stopPropagation()" style="font-size:.74rem;color:var(--primary);font-weight:600;margin-left:6px;">prontuário →</a></td>
+          <td>${STATUS[p.status] || esc(p.status)}${SEM_PRONTUARIO ? '' : ` <a href="prontuarios.html?p=${p.id}" onclick="event.stopPropagation()" style="font-size:.74rem;color:var(--primary);font-weight:600;margin-left:6px;">prontuário →</a>`}</td>
         </tr>`;
-      }).join('') || `<tr><td colspan="6" class="empty">${busca ? 'Nenhum paciente encontrado para "' + busca + '".' : 'Nenhum paciente neste filtro. Clique em <b>+ Novo paciente</b> para começar.'}</td></tr>`;
+      }).join('') || `<tr><td colspan="6" class="empty">${busca ? 'Nenhum paciente encontrado para "' + esc(busca) + '".' : 'Nenhum paciente neste filtro. Clique em <b>+ Novo paciente</b> para começar.'}</td></tr>`;
     }
 
     function limparForm() {
@@ -138,6 +143,7 @@
       const p = PACS.find(x => x.id === id);
       if (!p) return;
       editId = id;
+      // o `avaliacao` do paciente vem sempre {} (a anamnese mora na ocorrência, no prontuário): a tela não o usa
       fNome.value = p.nome; fNasc.value = p.nascimento ? p.nascimento.slice(0,10) : '';
       fCpf.value = p.cpf || ''; fTel.value = p.telefone || ''; fEmail.value = p.email || '';
       fConv.value = p.convenio || 'Particular'; fQueixa.value = p.queixa || ''; fObs.value = p.obs || '';
@@ -145,7 +151,7 @@
       const opt = [...fPacote.options].find(o => o.value.startsWith((p.pacote_nome || '') + '|'));
       fPacote.value = opt ? opt.value : '';
       document.getElementById('mPacTitulo').textContent = p.nome;
-      document.getElementById('btnExcluir').style.display = '';
+      document.getElementById('btnExcluir').style.display = PODE_EXCLUIR ? '' : 'none';
       App.openModal('mPaciente');
     }
 
@@ -161,6 +167,7 @@
       };
       const btn = document.getElementById('btnSalvar'); btn.disabled = true;
       try {
+        // CPF_EM_USO, PACOTE_DESCONHECIDO e os outros 409/422 chegam com a frase da API (e.message)
         if (editId) await PF.put('pacientes', editId, body);
         else await PF.post('pacientes', body);
         App.closeModal('mPaciente');

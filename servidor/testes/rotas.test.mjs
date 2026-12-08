@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import { classificarHost, normalizarHost } from '../hosts.mjs';
 import { listarPublicados } from '../publicacao.mjs';
-import { analisarUrl, decidir, ehDoSistema, HTML_CANONICO, PAGINAS } from '../rotas.mjs';
+import { analisarUrl, CAMINHO_DO_AMBIENTE, decidir, ehDaConta, ehDoSistema, HTML_CANONICO, PAGINAS } from '../rotas.mjs';
 import { SLUGS_DOS_POSTS } from '../blog.mjs';
 import { AMBIENTES, CLINICA_ATIVA, HOSTS, RAIZ, configDe, pedir, subir, verificadorFalso } from './apoio.mjs';
 
@@ -86,12 +86,17 @@ for (const ambiente of Object.keys(AMBIENTES)) {
 
     test('site: as páginas e os caminhos do sistema (301 para o app)', () => {
       assert.equal(decidirEm(config, h.site, '/').arquivo, 'index.html');
-      for (const caminho of ['/login', '/login.html?destino=assinatura', '/cadastro', '/cadastro.html', '/verificar-email?t=abc',
-        '/verificar-email.html', '/nova-senha?t=abc', '/app/dashboard.html', '/app/agenda.html?d=1', '/admin', '/admin/']) {
+      for (const caminho of ['/login', '/login.html?destino=assinatura', '/cadastro', '/cadastro.html', '/app/dashboard.html',
+        '/app/agenda.html?d=1', '/admin', '/admin/']) {
         assert.deepEqual(decidirEm(config, h.site, caminho), { tipo: 'redireciona', status: 301, destino: app + caminho }, caminho);
       }
-      // o que não é do sistema fica no site
-      assert.equal(decidirEm(config, h.site, '/descadastro?c=1&e=2&h=3').tipo, 'nao-encontrado'); // a página ainda não existe
+      // os links de e-mail da conta de paciente vêm no SITE_URL: o site os serve (e o app também, abaixo)
+      for (const [caminho, arquivo] of [['/verificar-email?t=abc', 'verificar-email.html'], ['/nova-senha?t=abc', 'nova-senha.html'],
+        ['/descadastro?c=1&e=2&h=3', 'descadastro.html']]) {
+        const d = decidirEm(config, h.site, caminho);
+        assert.deepEqual([d.tipo, d.arquivo, d.seo, d.perfil.referrer, d.perfil.cache], ['pagina', arquivo, null, 'no-referrer', 'no-store'], caminho);
+      }
+      assert.deepEqual(decidirEm(config, h.site, '/verificar-email.html?t=abc'), { tipo: 'redireciona', status: 301, destino: '/verificar-email?t=abc' });
       assert.equal(decidirEm(config, h.site, '/assets/css/app.css').arquivo, 'assets/css/app.css');
     });
 
@@ -109,7 +114,9 @@ for (const ambiente of Object.keys(AMBIENTES)) {
       const verificar = decidirEm(config, h.app, '/verificar-email?t=abc');
       assert.equal(verificar.tipo, 'pagina');
       assert.equal(verificar.arquivo, 'verificar-email.html');
-      for (const caminho of ['/cursos', '/fisioterapeuta/x', '/index.html', '/planos.html?y=2', '/sitemap.xml', '/qualquer']) {
+      assert.equal(decidirEm(config, h.app, '/nova-senha?t=abc').arquivo, 'nova-senha.html');
+      for (const caminho of ['/cursos', '/fisioterapeuta/x', '/index.html', '/planos.html?y=2', '/sitemap.xml', '/qualquer',
+        '/descadastro?c=1&e=2&h=3', '/clinicas', '/fale-com-a-mari']) {
         assert.deepEqual(decidirEm(config, h.app, caminho), { tipo: 'redireciona', status: 301, destino: site + caminho }, caminho);
       }
       const robots = decidirEm(config, h.app, '/robots.txt');
@@ -151,7 +158,7 @@ for (const ambiente of Object.keys(AMBIENTES)) {
       assert.equal(raiz.tipo, 'pagina');
       assert.equal(raiz.arquivo, 'clinica.html');
       assert.deepEqual(raiz.seo, { endpoint: 'clinica', slug: 'clinica-movimento', dominio: true });
-      for (const caminho of ['/login.html', '/app/dashboard.html', '/cadastro', '/admin/']) {
+      for (const caminho of ['/login.html', '/app/dashboard.html', '/cadastro', '/admin/', '/verificar-email?t=x', '/nova-senha?t=x']) {
         assert.deepEqual(decidirEm(config, h.clinica, caminho, { clinica: CLINICA_ATIVA }), { tipo: 'redireciona', status: 301, destino: app + caminho });
       }
       assert.equal(decidirEm(config, h.clinica, '/fisioterapeuta/mariane', { clinica: CLINICA_ATIVA }).arquivo, 'fisio.html');
@@ -165,6 +172,15 @@ for (const ambiente of Object.keys(AMBIENTES)) {
         assert.deepEqual([seco.tipo, seco.arquivo], ['nao-encontrado', null], caminho);
       }
       assert.deepEqual(decidirEm(config, h.clinica, '/', { clinica: { estado: 'indisponivel' } }), { tipo: 'indisponivel' });
+    });
+
+    test('/assets/js/ambiente.js é gerado em todo host do front (menos o apex, que redireciona, e o host que não é de clínica)', () => {
+      for (const host of [h.site, h.app, h.curto, h.curtoWww].filter(Boolean)) {
+        assert.deepEqual(decidirEm(config, host, CAMINHO_DO_AMBIENTE), { tipo: 'ambiente' }, host);
+      }
+      assert.deepEqual(decidirEm(config, h.clinica, CAMINHO_DO_AMBIENTE, { clinica: CLINICA_ATIVA }), { tipo: 'ambiente' });
+      assert.equal(decidirEm(config, h.clinica, CAMINHO_DO_AMBIENTE, { clinica: { estado: 'nao' } }).tipo, 'nao-encontrado');
+      assert.equal(existe('assets/js/ambiente.js'), false, 'o ambiente.js é gerado: não pode haver um no disco');
     });
 
     test('método que não é GET nem HEAD fora do /api: 405', () => {
@@ -183,7 +199,7 @@ describe('páginas e redirecionamentos de formato (site de produção)', () => {
   test('cada rota de página serve o seu arquivo, com o que a P7 vai buscar em `seo`', () => {
     for (const p of PAGINAS) {
       const [caminho] = p.exemplo.split('?');
-      if (ehDoSistema(caminho)) continue; // verificar-email e nova-senha: só no app (acima)
+      if (ehDoSistema(caminho)) continue;
       const d = decidirEm(config, site, p.exemplo);
       if (!existe(p.arquivo)) {
         assert.equal(d.tipo, 'nao-encontrado', `${p.exemplo}: ${p.arquivo} não existe ainda`);
@@ -194,14 +210,34 @@ describe('páginas e redirecionamentos de formato (site de produção)', () => {
     }
     assert.deepEqual(decidirEm(config, site, '/curso/pilates-clinico').seo, { endpoint: 'curso', slug: 'pilates-clinico' });
     assert.deepEqual(decidirEm(config, site, '/fisioterapeuta-pelotas-rs/mariane').seo, { endpoint: 'perfil', slug: 'mariane', cidade: 'pelotas-rs' });
-    assert.deepEqual(decidirEm(config, site, '/inscricao/PF-ABC').seo, { pf: { codigo: 'PF-ABC' } });
+    assert.deepEqual(decidirEm(config, site, '/fisioterapeuta/mariane').seo, { endpoint: 'perfil', slug: 'mariane' });
+    assert.deepEqual(decidirEm(config, site, '/inscricao/CUR-ABC').seo, { fixo: 'inscricao', pf: { codigo: 'CUR-ABC' } });
+    // o código fora do formato não vai para o window.__PF (a página o lê do endereço)
+    assert.deepEqual(decidirEm(config, site, '/candidatura/%3Cb%3E').seo, { fixo: 'candidatura', pf: { codigo: null } });
+    assert.deepEqual(decidirEm(config, site, '/meus-resultados/abc_DEF-1').seo, { fixo: 'meus-resultados', pf: { chave: 'abc_DEF-1' } });
+    assert.deepEqual(decidirEm(config, site, '/fale-com-a-mari').seo, { endpoint: 'apresentador', padrao: true });
+    assert.deepEqual(decidirEm(config, site, '/fale-com/thiago').seo, { endpoint: 'apresentador', slug: 'thiago' });
+    assert.equal(decidirEm(config, site, '/fale-com/thiago').arquivo, 'apresentacao.html');
+    assert.deepEqual(decidirEm(config, site, '/clinicas').seo, { endpoint: 'clinicas' });
+    assert.deepEqual(decidirEm(config, site, '/clinicas/fisio-centro').seo, { endpoint: 'clinica-mapa', slug: 'fisio-centro' });
+    assert.equal(decidirEm(config, site, '/clinicas/fisio-centro').arquivo, 'clinica-mapa.html');
     assert.equal(decidirEm(config, site, '/blog/nao-existe').tipo, 'nao-encontrado');
+  });
+
+  test('as páginas com código ou chave na URL ficam fora do índice e sem Referer; a loja só com ?pedido=', () => {
+    for (const caminho of ['/inscricao/CUR-X', '/candidatura/VAG-X', '/meus-resultados/abc', '/loja?pedido=PED-X']) {
+      const { perfil } = decidirEm(config, site, caminho);
+      assert.deepEqual([perfil.robots, perfil.referrer], ['noindex', 'no-referrer'], caminho);
+    }
+    const loja = decidirEm(config, site, '/loja');
+    assert.deepEqual([loja.perfil.robots, loja.perfil.referrer], [undefined, undefined]);
   });
 
   test('HTML_CANONICO: 301 para o endereço único, mantendo a consulta', () => {
     assert.ok(HTML_CANONICO.size >= 15);
     for (const [de, para] of HTML_CANONICO) {
       if (ehDoSistema(de)) continue;
+      assert.ok(!ehDaConta(de) || ehDaConta(para), de);
       assert.deepEqual(decidirEm(config, site, `${de}?utm=x`), { tipo: 'redireciona', status: 301, destino: `${para}?utm=x` }, de);
     }
     assert.deepEqual(decidirEm(config, site, '/planos'), { tipo: 'redireciona', status: 301, destino: '/planos.html' });
@@ -219,7 +255,10 @@ describe('páginas e redirecionamentos de formato (site de produção)', () => {
     for (const [de, para] of [['/blog/', '/blog'], ['/loja/', '/loja'], ['/cursos/', '/cursos'], ['/vagas/', '/vagas'],
       ['/site-para-fisioterapeutas/', '/site-para-fisioterapeutas'], ['/fale-com-a-mari/', '/fale-com-a-mari'],
       ['/loja/faixa/', '/loja/faixa'], ['/curso/x/', '/curso/x'], ['/vaga/x/', '/vaga/x'], ['/inscricao/x/', '/inscricao/x'],
-      ['/candidatura/x/', '/candidatura/x'], [`/blog/${SLUGS_DOS_POSTS[0]}/`, `/blog/${SLUGS_DOS_POSTS[0]}`]]) {
+      ['/candidatura/x/', '/candidatura/x'], [`/blog/${SLUGS_DOS_POSTS[0]}/`, `/blog/${SLUGS_DOS_POSTS[0]}`],
+      ['/clinicas/', '/clinicas'], ['/clinicas/fisio-centro/', '/clinicas/fisio-centro'], ['/fale-com/thiago/', '/fale-com/thiago'],
+      ['/fisioterapeuta-pelotas-rs/mariane/', '/fisioterapeuta-pelotas-rs/mariane'], ['/fisioterapeuta/mariane/', '/fisioterapeuta/mariane'],
+      ['/fisioterapeutas-em-pelotas-rs/', '/fisioterapeutas-em-pelotas-rs'], ['/clinica/clinica-movimento/', '/clinica/clinica-movimento']]) {
       assert.deepEqual(decidirEm(config, site, de), { tipo: 'redireciona', status: 301, destino: para }, de);
     }
     assert.equal(decidirEm(config, site, '/qualquer/').tipo, 'nao-encontrado');

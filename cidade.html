@@ -146,6 +146,7 @@
   <script>
     const ESPS = [['esportiva','<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#corrida"></use></svg> Esportiva'],['ortopedia','<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#osso"></use></svg> Ortopedia'],['pilates','<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#pilates"></use></svg> Pilates'],['neuro','<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#neuro"></use></svg> Neuro'],['domiciliar','<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#casa"></use></svg> Domiciliar']];
     const LABEL = Object.fromEntries(ESPS);
+    const esc = PF.esc;
     const slugCidade = decodeURIComponent(location.pathname.replace(/^\/fisioterapeutas-em-/, '').replace(/\/$/, ''));
     let PROS = [], filtro = null, NOME = '';
 
@@ -177,7 +178,7 @@
       if (outras.length) {
         document.getElementById('boxOutras').style.display = '';
         document.getElementById('outras').innerHTML = outras
-          .map(c => `<a href="/fisioterapeutas-em-${c.slug}">${c.cidade} (${c.total})</a>`).join('');
+          .map(c => `<a href="/fisioterapeutas-em-${encodeURIComponent(c.slug)}">${esc(c.cidade)} (${esc(c.total)})</a>`).join('');
       }
     }
 
@@ -196,7 +197,7 @@
       if (!lista.length) {
         grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--text-soft);padding:40px 20px;border:1.5px dashed var(--line);border-radius:14px;">
           <div style="font-size:2rem;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#busca"></use></svg></div>
-          <div style="font-weight:700;color:var(--ink);margin-top:8px;">Nenhum profissional ${filtro ? 'nesse filtro' : 'cadastrado em ' + NOME} ainda</div>
+          <div style="font-weight:700;color:var(--ink);margin-top:8px;">Nenhum profissional ${filtro ? 'nesse filtro' : 'cadastrado em ' + esc(NOME)} ainda</div>
           <div style="font-size:.86rem;margin-top:5px;">Seja o primeiro — o perfil no diretório é grátis.</div>
           <a href="/cadastro" class="btn btn-primary btn-sm" style="margin-top:14px;">Criar perfil grátis</a>
         </div>`;
@@ -204,23 +205,25 @@
       }
       grid.innerHTML = lista.map((p, i) => {
         const [g1, g2] = GRADS[i % 4];
-        const ini = p.nome.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
-        const tags = (p.especialidades || []).map(e => LABEL[e] || e).slice(0, 3);
+        const ini = esc(p.nome.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase());
+        // a especialidade conhecida vira o rótulo com ícone (HTML fixo); a desconhecida entra escapada
+        const tags = (p.especialidades || []).map(e => LABEL[e] || esc(e)).slice(0, 3);
         if (p.domiciliar) tags.push('<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#casa"></use></svg> Domiciliar');
-        const url = p.url || (p.slug ? `/fisioterapeuta/${p.slug}` : `/fisio.html?id=${p.id}`);
-        return `<div class="perfil-card" onclick="location.href='${url}'">
-          <div class="pc-top" style="background:linear-gradient(135deg,${g1},${g2});"><span class="pc-avatar" style="background:${g2};">${ini}${p.tem_foto ? `<img src="/api/public/fisio-foto/${p.id}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span></div>
+        const url = PF.urlSegura(p.url || (p.slug ? `/fisioterapeuta/${encodeURIComponent(p.slug)}` : `/fisio.html?id=${encodeURIComponent(p.id)}`));
+        const urlClinica = PF.urlSegura(p.clinica_slug ? '/clinica/' + encodeURIComponent(p.clinica_slug) : '/clinica.html?id=' + encodeURIComponent(p.clinica_id));
+        return `<div class="perfil-card" data-url="${url}" onclick="location.href=this.dataset.url">
+          <div class="pc-top" style="background:linear-gradient(135deg,${g1},${g2});"><span class="pc-avatar" style="background:${g2};">${ini}${p.tem_foto ? `<img src="/api/public/fisio-foto/${encodeURIComponent(p.id)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span></div>
           <div class="pc-body">
-            <div class="pc-nome"><a href="${url}" style="color:inherit;" onclick="event.stopPropagation()">${p.nome}</a></div>
-            <div class="pc-esp">${p.esp || 'Fisioterapeuta'}${p.clinica_nome ? ` · <a href="${p.clinica_slug ? '/clinica/' + p.clinica_slug : '/clinica.html?id=' + p.clinica_id}" onclick="event.stopPropagation()" style="color:var(--primary-dark);font-weight:700;">${p.clinica_nome}</a>` : ' · autônomo(a)'}</div>
+            <div class="pc-nome"><a href="${url}" style="color:inherit;" onclick="event.stopPropagation()">${esc(p.nome)}</a></div>
+            <div class="pc-esp">${esc(p.esp || 'Fisioterapeuta')}${p.clinica_nome ? ` · <a href="${urlClinica}" onclick="event.stopPropagation()" style="color:var(--primary-dark);font-weight:700;">${esc(p.clinica_nome)}</a>` : ' · autônomo(a)'}</div>
             <div class="pc-meta">
-              ${p.bairro ? `<span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#local"></use></svg> ${p.bairro}${p.cidade ? ', ' + p.cidade : ''}</span>` : ''}
+              ${p.bairro ? `<span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#local"></use></svg> ${esc(p.bairro)}${p.cidade ? ', ' + esc(p.cidade) : ''}</span>` : ''}
               ${p.crefito ? '<span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#verificado"></use></svg> CREFITO verificado</span>' : ''}
             </div>
-            ${tags.length ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;">${tags.map(t => `<span class="badge primary" style="font-size:.68rem;">${t}</span>`).join('')}</div>` : ''}
-            ${p.bio ? `<div style="font-size:.78rem;color:var(--text-soft);margin-top:8px;line-height:1.5;">${p.bio.slice(0, 110)}${p.bio.length > 110 ? '…' : ''}</div>` : ''}
+            ${tags.length ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;">${tags.map(t => `<span class="badge primary" style="font-size:.68rem;">${t /* esc: rótulo fixo ou já escapado acima */}</span>`).join('')}</div>` : ''}
+            ${p.bio ? `<div style="font-size:.78rem;color:var(--text-soft);margin-top:8px;line-height:1.5;">${esc(p.bio.slice(0, 110))}${p.bio.length > 110 ? '…' : ''}</div>` : ''}
             <div class="pc-foot">
-              <span class="pc-preco">${p.preco || ''}</span>
+              <span class="pc-preco">${esc(p.preco || '')}</span>
               <a class="btn btn-soft btn-sm" href="${url}#agendar" onclick="event.stopPropagation()">Agendar</a>
             </div>
           </div>

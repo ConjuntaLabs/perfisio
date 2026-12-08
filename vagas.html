@@ -190,7 +190,7 @@
         <article class="vg-card">
           <span class="vg-selo">${ICO(Vagas.icone(v))}</span>
           <div class="vg-meio">
-            <h2><a href="/vaga/${esc(v.slug)}">${esc(v.titulo)}</a></h2>
+            <h2><a href="/vaga/${encodeURIComponent(v.slug)}">${esc(v.titulo)}</a></h2>
             <div class="vg-quem">
               <span>${ICO('hospital')} ${esc(v.empresa || v.clinica_nome)}</span>
               <span>${ICO(v.modalidade === 'online' ? 'celular' : 'local')} ${esc(Vagas.onde(v))}</span>
@@ -201,12 +201,12 @@
               <span class="vg-tag vinculo">${esc(Vagas.TIPOS[v.tipo] || v.tipo)}</span>
               <span class="vg-tag">${esc(Vagas.MODALIDADES[v.modalidade] || v.modalidade)}</span>
               ${v.especialidade ? `<span class="vg-tag">${esc(v.especialidade)}</span>` : ''}
-              ${v.posicoes > 1 ? `<span class="vg-tag">${v.posicoes} vagas</span>` : ''}
+              ${v.posicoes > 1 ? `<span class="vg-tag">${esc(v.posicoes)} vagas</span>` : ''}
             </div>
           </div>
           <div class="vg-dir">
             <span class="vg-salario">${esc(Vagas.salario(v).valor)}<small>${esc(Vagas.salario(v).nota)}</small></span>
-            <a class="btn btn-primary btn-sm" href="/vaga/${esc(v.slug)}">Ver vaga</a>
+            <a class="btn btn-primary btn-sm" href="/vaga/${encodeURIComponent(v.slug)}">Ver vaga</a>
             <span class="vg-quando">publicada ${esc(Vagas.desdeQuando(v.criado_em))}</span>
           </div>
         </article>`).join('');

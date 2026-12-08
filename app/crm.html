@@ -66,7 +66,7 @@
     async function boot() {
       [LEADS, FISIOS] = await Promise.all([PF.get('leads'), PF.get('fisios')]);
       document.getElementById('lFisio').innerHTML = '<option value="">A definir</option>' +
-        FISIOS.filter(f=>f.ativo).map(f => `<option value="${f.id}">${f.nome}</option>`).join('');
+        FISIOS.filter(f=>f.ativo).map(f => `<option value="${f.id}">${PF.esc(f.nome)}</option>`).join('');
       render();
     }
 
@@ -85,7 +85,7 @@
         const sum = cards.reduce((a, l) => a + Number(l.valor || 0), 0);
         return `<div class="kb-col" data-col="${col.id}">
           <div class="kb-col-head">
-            <span class="kb-dot" style="background:${col.cor};"></span>
+            <span class="kb-dot" style="background:${PF.corSegura(col.cor)};"></span>
             <span class="kb-title">${col.title}</span>
             <span class="kb-count">${cards.length}</span>
             <span class="kb-sum">${sum ? App.moneyShort(sum) : ''}</span>
@@ -95,14 +95,14 @@
               const f = FISIOS.find(x => x.id === l.fisio_id);
               const d = diasDesde(l.criado_em);
               return `<div class="kb-card" draggable="true" data-id="${l.id}">
-                <div class="kc-name">${l.nome} <button style="float:right;background:none;border:none;color:var(--text-soft);font-size:.8rem;" title="Excluir lead" onclick="excluirLead(event,'${l.id}')"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#fechar"></use></svg></button></div>
-                <div class="kc-prop">${ORIGEM_ICO[l.origem] || '•'} ${l.origem || ''}${l.interesse ? ' · ' + l.interesse : ''}</div>
-                ${l.obs ? `<div class="kc-prop"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#conversa"></use></svg> ${l.obs}</div>` : ''}
+                <div class="kc-name">${PF.esc(l.nome)} <button style="float:right;background:none;border:none;color:var(--text-soft);font-size:.8rem;" title="Excluir lead" onclick="excluirLead(event,'${l.id}')"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#fechar"></use></svg></button></div>
+                <div class="kc-prop">${ORIGEM_ICO[l.origem] || '•'} ${PF.esc(l.origem || '')}${l.interesse ? ' · ' + PF.esc(l.interesse) : ''}</div>
+                ${l.obs ? `<div class="kc-prop"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#conversa"></use></svg> ${PF.esc(l.obs)}</div>` : ''}
                 <div class="kc-foot">
                   <span class="kc-value">${Number(l.valor) ? App.money(Number(l.valor)) : ''}</span>
                   <div class="kc-meta">
                     <span class="kc-days">${d === 0 ? 'hoje' : d + 'd'}</span>
-                    ${f ? `<span class="avatar-sm" style="background:${f.cor};width:24px;height:24px;font-size:.6rem;" title="${f.nome}">${App.iniciais(f.nome)}</span>` : ''}
+                    ${f ? `<span class="avatar-sm" style="background:${PF.corSegura(f.cor)};width:24px;height:24px;font-size:.6rem;" title="${PF.esc(f.nome)}">${PF.esc(App.iniciais(f.nome))}</span>` : ''}
                   </div>
                 </div>
               </div>`;

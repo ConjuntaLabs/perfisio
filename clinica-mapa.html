@@ -89,7 +89,7 @@
     .cm-pronto h3 { font-size: 1.05rem; font-weight: 800; color: var(--ink); margin: 10px 0 6px; }
     .cm-pronto p { font-size: .87rem; color: var(--text-soft); line-height: 1.65; }
     .cm-codigo { display: inline-block; background: var(--bg); border: 1px dashed var(--line); border-radius: 10px;
-      padding: 9px 16px; font-weight: 800; letter-spacing: 1.5px; color: var(--ink); margin: 13px 0; }
+      padding: 9px 16px; font-weight: 800; letter-spacing: 1.5px; color: var(--ink); margin: 13px 0; word-break: break-all; max-width: 100%; }
     @media (max-width: 900px) { .cm-corpo { grid-template-columns: 1fr; } .cm-caixa { position: static; } }
   </style>
 </head>
@@ -118,8 +118,9 @@
   </footer>
 
   <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/api.js"></script>
   <script>
-    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const esc = PF.esc;
     const ICO = n => `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#${n}"></use></svg>`;
     const ICONE_TIPO = { clinica: 'hospital', profissional: 'estetoscopio', pilates: 'pilates',
       quiropraxia: 'postura', osteopatia: 'osso', outro: 'saude' };
@@ -177,8 +178,8 @@
               <div class="cm-linhas">
                 ${C.endereco ? `<div class="cm-linha">${ICO('local')}<span><b>Endereço</b>${esc(C.endereco)}</span></div>` : ''}
                 ${C.telefone ? `<div class="cm-linha">${ICO('telefone')}<span><b>Telefone</b>${esc(telBonito(C.telefone))}</span></div>` : ''}
-                ${C.site ? `<div class="cm-linha">${ICO('globo')}<span><b>Site</b><a href="${esc(C.site)}" target="_blank" rel="noopener nofollow">${esc(C.site)}</a></span></div>` : ''}
-                ${mapa ? `<div class="cm-linha">${ICO('marcador')}<span><b>No mapa</b><a href="${esc(mapa)}" target="_blank" rel="noopener nofollow">ver a localização</a></span></div>` : ''}
+                ${C.site ? `<div class="cm-linha">${ICO('globo')}<span><b>Site</b><a href="${PF.urlSegura(C.site)}" target="_blank" rel="noopener nofollow">${esc(C.site)}</a></span></div>` : ''}
+                ${mapa ? `<div class="cm-linha">${ICO('marcador')}<span><b>No mapa</b><a href="${PF.urlSegura(mapa)}" target="_blank" rel="noopener nofollow">ver a localização</a></span></div>` : ''}
               </div>
               <p class="cm-nota">${ICO('aviso')} Estes dados vieram de listagens públicas na internet e podem estar
                 desatualizados — inclusive o nome. Quem assume a ficha corrige tudo na hora, e nada aqui é
@@ -222,12 +223,14 @@
           <div><label for="kTel">WhatsApp *</label><input type="tel" id="kTel" autocomplete="tel" placeholder="(11) 99999-9999" required></div>
           <div><label for="kCargo">Seu papel na clínica</label><input type="text" id="kCargo" placeholder="Ex.: fisioterapeuta responsável, recepção, sócia"></div>
           <div><label for="kObs">Algo a corrigir na ficha?</label><textarea id="kObs" placeholder="Nome errado, mudou de endereço, telefone novo..."></textarea></div>
+          <div class="captcha" id="kCaptcha" style="margin:4px 0;min-height:0"></div>
           <button class="btn btn-primary" type="submit" id="btnClaim">É a minha clínica</button>
         </form>
         <p class="cm-aviso">Sem cartão e sem compromisso. A conta só existe depois que você confirmar o e-mail.</p>
         </div>
         <div id="painelConversar" style="display:none;"></div>`;
       document.getElementById('form').addEventListener('submit', enviar);
+      App.captcha.preparar('kCaptcha');
       document.getElementById('abas').addEventListener('click', e => {
         const b = e.target.closest('button[data-aba]');
         if (!b) return;
@@ -268,7 +271,7 @@
         <div class="cm-pessoas" id="pessoas">
           ${PESSOAS.map(p => `
             <button type="button" class="cm-pessoa${p.slug === pessoaSel.slug ? ' on' : ''}" data-quem="${esc(p.slug)}">
-              <span class="av">${p.foto ? `<img src="${esc(p.foto)}" alt="">` : esc((p.nome[0] || 'P').toUpperCase())}</span>
+              <span class="av">${p.foto ? `<img src="${PF.urlSegura(p.foto)}" alt="">` : esc((p.nome[0] || 'P').toUpperCase())}</span>
               <span><b>${esc(p.nome)}</b><span>${esc(p.papel || (p.fisioterapeuta ? 'fisioterapeuta' : 'time do PerFisio'))}</span></span>
             </button>`).join('')}
         </div>
@@ -285,8 +288,10 @@
     }
 
     async function carregarAgenda() {
-      try { agenda = await (await fetch(`/api/public/apresentadores/${encodeURIComponent(pessoaSel.slug)}/agenda`)).json(); }
-      catch (e) { agenda = null; }
+      try {
+        const r = await fetch(`/api/public/apresentadores/${encodeURIComponent(pessoaSel.slug)}/agenda`);
+        agenda = r.ok ? await r.json() : null;
+      } catch (e) { agenda = null; }
       desenharHorarios();
     }
 
@@ -312,7 +317,7 @@
       const dias = diasLivres();
       if (!dias.length) {
         box.innerHTML = `<p class="ajuda">A agenda ${esc(pessoaSel.artigo === 'o' ? 'dele' : 'dela')} está cheia nos próximos dias.
-          <a href="/fale-com/${esc(pessoaSel.slug)}" style="color:var(--primary-dark);font-weight:700;">Ver a agenda completa</a>.</p>`;
+          <a href="/fale-com/${encodeURIComponent(pessoaSel.slug)}" style="color:var(--primary-dark);font-weight:700;">Ver a agenda completa</a>.</p>`;
         return;
       }
       box.innerHTML = `
@@ -321,7 +326,7 @@
             <div class="cm-dia">
               <b>${new Date(d.iso + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</b>
               <div class="cm-horas">
-                ${d.horas.map(h => `<button type="button" data-quando="${d.iso} ${h}"${horarioSel === `${d.iso} ${h}` ? ' class="on"' : ''}>${h}</button>`).join('')}
+                ${d.horas.map(h => `<button type="button" data-quando="${d.iso} ${esc(h)}"${horarioSel === `${d.iso} ${h}` ? ' class="on"' : ''}>${esc(h)}</button>`).join('')}
               </div>
             </div>`).join('')}
         </div>
@@ -329,6 +334,7 @@
           <div><label for="dNome">Seu nome *</label><input type="text" id="dNome" autocomplete="name" required></div>
           <div><label for="dEmail">E-mail *</label><input type="email" id="dEmail" autocomplete="email" required></div>
           <div><label for="dTel">WhatsApp *</label><input type="tel" id="dTel" autocomplete="tel" required></div>
+          <div class="captcha" id="dCaptcha" style="margin:4px 0;min-height:0"></div>
           <button class="btn btn-primary" type="submit" id="btnDemo">Marcar a apresentação</button>
         </form>
         <p class="cm-aviso">Horário de Brasília. O link da chamada chega por e-mail.</p>`;
@@ -339,6 +345,7 @@
         box.querySelectorAll('[data-quando]').forEach(x => x.classList.toggle('on', x === b));
       });
       document.getElementById('formDemo').addEventListener('submit', marcarDemo);
+      App.captcha.preparar('dCaptcha');
     }
 
     async function marcarDemo(e) {
@@ -349,10 +356,12 @@
       const [data, hora] = horarioSel.split(' ');
       btn.disabled = true; btn.textContent = 'Marcando...';
       try {
+        const captcha = await App.captcha('dCaptcha');
         const r = await fetch(`/api/public/apresentadores/${encodeURIComponent(pessoaSel.slug)}/agendar`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ nome: val('dNome'), email: val('dEmail'), whatsapp: val('dTel'),
-            data, hora, cidade: C.cidade, clinica_mapa: C.slug, interesse: `Ficha ${C.nome}` }),
+            data, hora, cidade: C.cidade, clinica_mapa: C.slug, interesse: `Ficha ${C.nome}`.slice(0, 200),
+            origem: location.pathname, captcha }),
         });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.erro || 'Não consegui marcar');
@@ -380,10 +389,11 @@
       const val = id => document.getElementById(id).value.trim();
       btn.disabled = true; btn.textContent = 'Enviando...';
       try {
+        const captcha = await App.captcha('kCaptcha');
         const r = await fetch(`/api/public/clinicas-mapa/${encodeURIComponent(SLUG)}/claim`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ nome: val('kNome'), email: val('kEmail'), telefone: val('kTel'),
-            cargo: val('kCargo'), obs: val('kObs') }),
+            cargo: val('kCargo'), obs: val('kObs'), captcha }),
         });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.erro || 'Não consegui registrar o pedido');
@@ -402,9 +412,9 @@
           <p>Agora é só criar a conta: o nome, o telefone e o endereço da clínica já vão preenchidos.
              Leva menos de dois minutos.</p>
           <div class="cm-codigo">${esc(d.codigo)}</div>
-          <a class="btn btn-primary" href="${esc(d.cadastro)}" style="width:100%;justify-content:center;padding:13px;">Criar minha conta agora</a>
+          <a class="btn btn-primary" href="${PF.urlSegura(d.cadastro || '/cadastro?claim=' + encodeURIComponent(d.codigo || ''))}" style="width:100%;justify-content:center;padding:13px;">Criar minha conta agora</a>
           <p class="cm-aviso">Guardou o código? Dá para voltar depois por
-            <a href="${esc(d.cadastro)}" style="color:var(--primary-dark);font-weight:700;">este link</a>.
+            <a href="${PF.urlSegura(d.cadastro || '/cadastro?claim=' + encodeURIComponent(d.codigo || ''))}" style="color:var(--primary-dark);font-weight:700;">este link</a>.
             A equipe do PerFisio também recebeu seu pedido.</p>
         </div>`;
     }

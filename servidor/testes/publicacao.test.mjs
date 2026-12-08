@@ -10,6 +10,7 @@ import path from 'node:path';
 
 import { listarPublicados, publicado, PAGINAS_A_CRIAR, PAGINAS_DA_RAIZ } from '../publicacao.mjs';
 import { ehDoSistema } from '../rotas.mjs';
+import { comBaseNaRaiz } from '../seo.mjs';
 import { CLINICA_ATIVA, HOSTS, RAIZ, configDe, emParalelo, pedir, subir, verificadorFalso } from './apoio.mjs';
 
 const PUBLICADOS = listarPublicados(RAIZ);
@@ -148,8 +149,9 @@ describe('pela rede: o repositório inteiro contra a lista', () => {
 
   before(async () => {
     front = await subir({ config, verificador: verificadorFalso({ [h.clinica]: CLINICA_ATIVA }) });
-    corpoDo404 = fs.readFileSync(path.join(RAIZ, 'index.html'));
-    corpoDo404DaClinica = fs.readFileSync(path.join(RAIZ, 'clinica.html'));
+    // a casca do 404 é a página da raiz com <base href="/"> (o CSS relativo não quebra em /x/y)
+    corpoDo404 = Buffer.from(comBaseNaRaiz(fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8')));
+    corpoDo404DaClinica = Buffer.from(comBaseNaRaiz(fs.readFileSync(path.join(RAIZ, 'clinica.html'), 'utf8')));
   });
   after(async () => { agente.destroy(); await front.fechar(); });
 
@@ -188,7 +190,16 @@ describe('pela rede: o repositório inteiro contra a lista', () => {
   });
 
   test('todo arquivo da lista sai com 200 e com os bytes do disco, no host dele', async () => {
-    const atalhos = new Map([['index.html', '/'], ['cadastro.html', '/cadastro']]);
+    // o arquivo cru que leva a outro endereço (HTML_CANONICO) e o que esse endereço serve
+    const atalhos = new Map([['index.html', '/'], ['cadastro.html', '/cadastro'], ['clinica-mapa.html', '/clinicas/fisio-centro']]);
+    /** A página de SEO ganha o <head>; do </head> em diante, os bytes são os do disco */
+    const mesmoArquivo = (corpo, rel) => {
+      const disco = fs.readFileSync(path.join(RAIZ, rel));
+      if (corpo.equals(disco)) return true;
+      if (!rel.endsWith('.html')) return false;
+      const corte = b => b.toString('utf8').slice(b.toString('utf8').search(/<\/head\s*>/i));
+      return corte(corpo) === corte(disco);
+    };
     for (const rel of PUBLICADOS) {
       const caminho = atalhos.get(rel) ?? `/${rel}`;
       const host = ehDoSistema(caminho) ? h.app : h.site;
@@ -196,13 +207,13 @@ describe('pela rede: o repositório inteiro contra a lista', () => {
       if (r.status === 301) {
         // HTML_CANONICO e /{post}.html: o endereço único da página
         const destino = new URL(r.headers.location, `https://${host}`);
-        const r2 = await pedir(front.porta, { host: destino.host, caminho: destino.pathname });
+        const r2 = await pedir(front.porta, { host: destino.host, caminho: destino.pathname + destino.search });
         assert.equal(r2.status, 200, `${rel} → ${r.headers.location}`);
-        assert.ok(r2.corpo.equals(fs.readFileSync(path.join(RAIZ, rel))), rel);
+        assert.ok(mesmoArquivo(r2.corpo, rel), rel);
         continue;
       }
       assert.equal(r.status, 200, `${host}${caminho}`);
-      assert.ok(r.corpo.equals(fs.readFileSync(path.join(RAIZ, rel))), rel);
+      assert.ok(mesmoArquivo(r.corpo, rel), rel);
     }
   });
 });

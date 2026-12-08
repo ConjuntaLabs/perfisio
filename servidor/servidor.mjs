@@ -8,6 +8,10 @@
 //   → domínio de clínica: a API confirma o host (clinicas.mjs, com cache)
 //   → decidir (rotas.mjs) → arquivo da lista | página (seo.mjs) | texto | 3xx | 404
 //
+// A página de SEO busca os dados em /api/public/seo/* (seo.mjs, com cache);
+// o 404 é a casca da raiz (index.html, ou clinica.html no domínio de
+// clínica) com <base href="/">, e o /assets/js/ambiente.js é gerado.
+//
 // Sem dependência: só o `node:`. Quem sobe o processo é o iniciar.mjs.
 // ============================================================
 
@@ -23,7 +27,7 @@ import { classificarHost, normalizarHost } from './hosts.mjs';
 import { criarProxy, forwardedFor, idDoPedido } from './proxy.mjs';
 import { listarPublicados, tipoDe } from './publicacao.mjs';
 import { analisarUrl, decidir, ehDaApi } from './rotas.mjs';
-import { montarPagina, montarSitemap } from './seo.mjs';
+import { comBaseNaRaiz, criarSeo, scriptDoAmbiente } from './seo.mjs';
 
 export const RAIZ_DO_REPOSITORIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -58,6 +62,7 @@ function naoMudou(req, etag, modificado = null) {
  * @param {string} [p.raiz]                  a raiz do repositório (as páginas)
  * @param {object} [p.verificador]           { consultar(host, extras) } (clinicas.mjs)
  * @param {Function} [p.proxy]               (req, res, pedido) => void (proxy.mjs)
+ * @param {object} [p.seo]                   { montarPagina, sitemap } (seo.mjs)
  * @param {{ error: Function }} [p.log]
  */
 export function criarServidor({
@@ -65,6 +70,7 @@ export function criarServidor({
   raiz = RAIZ_DO_REPOSITORIO,
   verificador = criarVerificadorDeClinicas({ apiUrl: config.apiUrlInterna }),
   proxy = criarProxy({ config }),
+  seo = criarSeo({ config }),
   log = console,
 } = {}) {
   const csp = montarCsp(config);
@@ -143,10 +149,11 @@ export function criarServidor({
     leitura.pipe(res);
   }
 
-  async function naoEncontrado(req, res, rel, perfil) {
+  async function naoEncontrado(req, res, rel, perfil = PERFIS.erro) {
     if (!rel || !existe(rel)) return textoSimples(req, res, 404, 'Não encontrado', perfil);
-    return enviarHtml(req, res, 404, perfil, await ler(rel));
+    return enviarHtml(req, res, 404, perfil, Buffer.from(comBaseNaRaiz((await ler(rel)).toString('utf8'))));
   }
+  const casca404 = classe => (classe === 'clinica' ? 'clinica.html' : 'index.html');
 
   async function atender(req, res) {
     const requestId = idDoPedido(req);
@@ -184,13 +191,15 @@ export function criarServidor({
         return servirArquivo(req, res, d.arquivo, d.perfil);
 
       case 'pagina': {
-        const r = await montarPagina({ decisao: d, host, classe, url, config, ler });
+        const r = await seo.montarPagina({
+          decisao: d, host, classe, url, ler, existe, extras: { xff: forwardedFor(req), requestId },
+        });
         if (r.tipo === 'redireciona') {
           res.writeHead(r.status, { ...seguranca(d.perfil), Location: r.destino, 'Content-Length': 0 });
           return res.end();
         }
-        if (r.status === 404) return enviarHtml(req, res, 404, PERFIS.erro, r.corpo);
-        return enviarHtml(req, res, r.status, d.perfil, r.corpo);
+        if (r.tipo === 'nao-encontrado') return naoEncontrado(req, res, casca404(classe));
+        return enviarHtml(req, res, r.status, r.robots ? { ...d.perfil, robots: r.robots } : d.perfil, r.corpo);
       }
 
       case 'texto':
@@ -199,7 +208,12 @@ export function criarServidor({
       case 'sitemap':
         return enviar(req, res, 200, {
           ...seguranca(PERFIS.texto), 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-cache',
-        }, montarSitemap({ config }));
+        }, await seo.sitemap({ xff: forwardedFor(req), requestId, host }));
+
+      case 'ambiente':
+        return enviar(req, res, 200, {
+          ...seguranca(PERFIS.texto), 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache',
+        }, scriptDoAmbiente(config));
 
       case 'indisponivel':
         return textoSimples(req, res, 503, 'Serviço indisponível. Tente de novo em instantes.',

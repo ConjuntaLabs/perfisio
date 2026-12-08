@@ -66,6 +66,31 @@ describe('o proxy de /api/*', () => {
     assert.equal(api.estado.ultimo.url, '/api/stripe/webhook');
   });
 
+  test('o webhook chunked (sem Content-Length), em qualquer host, chega com os mesmos bytes e o Stripe-Signature idêntico', async () => {
+    const assinatura = 't=1733664000,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd,v1=0000,v0=6ffbb59b2300aae63f272406069a9788598b792a944a07aba816edb039989a39';
+    const corpo = Buffer.concat([Buffer.from('{"id":"evt_2","data":{"object":{"amount_total":4990,"nome":"Conceição ☃"}}}\n'), Buffer.from([0xc3, 0x28, 0x0d, 0x0a])]);
+    for (const host of [h.app, h.site]) {
+      api.estado.ultimo = null;
+      const resposta = await new Promise((resolve, reject) => {
+        const req = http.request({
+          host: '127.0.0.1', port: front.porta, method: 'POST', path: '/api/stripe/webhook', agent: false,
+          headers: { Host: host, 'Content-Type': 'application/json; charset=utf-8', 'Stripe-Signature': assinatura, 'Transfer-Encoding': 'chunked' },
+        }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+        req.on('error', reject);
+        // em pedaços pequenos, com pausa: o proxy não pode juntar nem reordenar
+        req.write(corpo.subarray(0, 7));
+        setTimeout(() => { req.write(corpo.subarray(7, 40)); req.end(corpo.subarray(40)); }, 20);
+      });
+      assert.equal(resposta, 200, host);
+      assert.ok(api.estado.ultimo.corpo.equals(corpo), host);
+      assert.equal(api.estado.ultimo.hash, sha(corpo), host);
+      const bruto = api.estado.ultimo.rawHeaders;
+      assert.equal(bruto[bruto.findIndex(x => x.toLowerCase() === 'stripe-signature') + 1], assinatura, host);
+      assert.equal(api.estado.ultimo.headers['content-type'], 'application/json; charset=utf-8', host);
+      assert.equal(api.estado.ultimo.url, '/api/stripe/webhook', host);
+    }
+  });
+
   test('um corpo grande (5 MB, binário) e um corpo chunked chegam inteiros', async () => {
     const grande = randomBytes(5 * 1024 * 1024);
     const r = await pedir(front.porta, { host: h.app, caminho: '/api/anexos', metodo: 'POST', corpo: grande, headers: { 'Content-Length': grande.length } });

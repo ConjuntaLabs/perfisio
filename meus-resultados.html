@@ -65,7 +65,7 @@
 
     function desenhar(d) {
       const a = d.apresentador;
-      const link = `${location.origin}/fale-com/${a.slug}`;
+      const link = `${location.origin}/fale-com/${encodeURIComponent(a.slug)}`;
       document.getElementById('quem').innerHTML = `<b>${esc(a.nome)}</b> · ${esc(a.papel || 'apresenta o PerFisio')}`;
       document.title = `${a.nome} — seus resultados | PerFisio`;
 
@@ -77,12 +77,12 @@
         <div class="link-box">
           <h2>Seu link</h2>
           <p>Toda pessoa que entrar por aqui e criar conta no PerFisio fica ligada a você —
-             e cada mês que ela pagar gera ${a.comissao}% de comissão${a.comissao_meses
-               ? `, durante ${a.comissao_meses} meses a partir do cadastro` : ', enquanto ela for cliente'}.</p>
+             e cada mês que ela pagar gera ${esc(a.comissao)}% de comissão${a.comissao_meses
+               ? `, durante ${esc(a.comissao_meses)} meses a partir do cadastro` : ', enquanto ela for cliente'}.</p>
           <div class="link-linha">
             <code id="meuLink">${esc(link)}</code>
             <button class="btn btn-primary btn-sm" onclick="copiar()">${ICO('copiar')} Copiar</button>
-            <a class="btn btn-ghost btn-sm" href="/fale-com/${esc(a.slug)}" target="_blank">${ICO('externo')} Ver a página</a>
+            <a class="btn btn-ghost btn-sm" href="/fale-com/${encodeURIComponent(a.slug)}" target="_blank">${ICO('externo')} Ver a página</a>
           </div>
         </div>
 
@@ -107,7 +107,7 @@
                 <td>${dataBR(k.competencia || k.criado_em)}</td>
                 <td>${esc(k.clinica_nome || k.descricao || '—')}</td>
                 <td style="text-align:right;">${moeda(k.base)}</td>
-                <td style="text-align:right;font-weight:700;">${moeda(k.valor)} <span style="color:var(--text-soft);font-weight:500;">(${k.percentual}%)</span></td>
+                <td style="text-align:right;font-weight:700;">${moeda(k.valor)} <span style="color:var(--text-soft);font-weight:500;">(${esc(k.percentual)}%)</span></td>
                 <td><span class="badge ${ST_COM[k.status] ? ST_COM[k.status][0] : 'gray'}">${ST_COM[k.status] ? ST_COM[k.status][1] : esc(k.status)}</span></td>
               </tr>`).join('')}</tbody></table></div>`
             : '<div class="vazio">Nenhuma comissão ainda. Ela aparece aqui no primeiro mês que uma clínica sua pagar a assinatura.</div>'}
@@ -121,9 +121,9 @@
               <tr>
                 <td style="font-weight:600;color:var(--ink);">${esc(c.nome)}</td>
                 <td>${dataBR(c.indicada_em)}</td>
-                <td>${c.profissionais}</td>
+                <td>${esc(c.profissionais)}</td>
                 <td>${c.assinatura_status === 'active'
-                  ? `<span class="badge green">assinando${c.licencas ? ` · ${c.licencas} licença(s)` : ''}</span>`
+                  ? `<span class="badge green">assinando${c.licencas ? ` · ${esc(c.licencas)} licença(s)` : ''}</span>`
                   : '<span class="badge gray">ainda não assinou</span>'}</td>
               </tr>`).join('')}</tbody></table></div>`
             : '<div class="vazio">Nenhuma clínica ainda. Divulgue seu link: quem criar conta por ele entra nesta lista.</div>'}

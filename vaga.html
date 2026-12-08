@@ -65,7 +65,7 @@
     .vg-pronto .i { width: 42px; height: 42px; color: var(--green); }
     .vg-pronto h3 { font-size: 1.1rem; font-weight: 800; color: var(--ink); margin: 12px 0 6px; }
     .vg-pronto p { font-size: .88rem; color: var(--text-soft); line-height: 1.65; }
-    .vg-codigo { display: inline-block; background: var(--bg); border: 1px dashed var(--line); border-radius: 10px;
+    .vg-codigo { word-break: break-all; max-width: 100%; display: inline-block; background: var(--bg); border: 1px dashed var(--line); border-radius: 10px;
       padding: 9px 16px; font-weight: 800; letter-spacing: 1.5px; color: var(--ink); margin: 14px 0; }
 
     @media (max-width: 900px) {
@@ -99,9 +99,10 @@
   </footer>
 
   <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/api.js"></script>
   <script src="/assets/js/vagas-comum.js?v=1"></script>
   <script>
-    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const esc = PF.esc;
     const ICO = n => `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#${n}"></use></svg>`;
     const SLUG = (window.__PF && window.__PF.vaga && window.__PF.vaga.slug) || location.pathname.split('/').filter(Boolean).pop();
     const dataBR = iso => new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR');
@@ -143,7 +144,7 @@
                   <span class="vg-tag">${esc(Vagas.MODALIDADES[v.modalidade] || v.modalidade)}</span>
                   ${v.especialidade ? `<span class="vg-tag">${esc(v.especialidade)}</span>` : ''}
                   ${v.jornada ? `<span class="vg-tag">${esc(v.jornada)}</span>` : ''}
-                  ${v.posicoes > 1 ? `<span class="vg-tag">${v.posicoes} vagas</span>` : ''}
+                  ${v.posicoes > 1 ? `<span class="vg-tag">${esc(v.posicoes)} vagas</span>` : ''}
                   ${v.aberta ? '' : '<span class="vg-tag fechada">candidaturas encerradas</span>'}
                 </div>
               </div>
@@ -155,12 +156,12 @@
           <div>
             ${v.resumo ? `<div class="vg-bloco"><p style="font-size:1.02rem;color:var(--text);">${esc(v.resumo)}</p></div>` : ''}
             ${v.descricao ? `<div class="vg-bloco"><h2>Sobre a vaga</h2><p>${esc(v.descricao)}</p></div>` : ''}
-            ${v.requisitos ? `<div class="vg-bloco"><h2>O que a vaga pede</h2>${lista(v.requisitos)}</div>` : ''}
-            ${v.beneficios ? `<div class="vg-bloco"><h2>O que a vaga oferece</h2>${lista(v.beneficios)}</div>` : ''}
+            ${v.requisitos ? `<div class="vg-bloco"><h2>O que a vaga pede</h2>${lista(v.requisitos) /* esc: lista() escapa cada linha */}</div>` : ''}
+            ${v.beneficios ? `<div class="vg-bloco"><h2>O que a vaga oferece</h2>${lista(v.beneficios) /* esc: lista() escapa cada linha */}</div>` : ''}
             <div class="vg-bloco">
               <h2>Quem está contratando</h2>
               <p>${esc(quem)}${v.empresa && v.empresa !== v.clinica_nome ? ` — vaga divulgada por ${esc(v.clinica_nome)}` : ''}${
-                v.clinica_slug ? ` · <a href="/clinica/${esc(v.clinica_slug)}" style="color:var(--primary-dark);font-weight:600;">ver o perfil</a>` : ''}</p>
+                v.clinica_slug ? ` · <a href="/clinica/${encodeURIComponent(v.clinica_slug)}" style="color:var(--primary-dark);font-weight:600;">ver o perfil</a>` : ''}</p>
             </div>
           </div>
 
@@ -171,7 +172,7 @@
               <div class="vg-linha">${ICO(v.modalidade === 'online' ? 'celular' : 'local')}<span><b>${esc(Vagas.MODALIDADES[v.modalidade] || v.modalidade)}</b>${esc(Vagas.onde(v))}</span></div>
               ${v.jornada ? `<div class="vg-linha">${ICO('relogio')}<span><b>${esc(v.jornada)}</b>jornada</span></div>` : ''}
               ${v.local ? `<div class="vg-linha">${ICO('casa')}<span><b>${esc(v.local)}</b>local de trabalho</span></div>` : ''}
-              ${v.expira_em ? `<div class="vg-linha">${ICO('ampulheta')}<span><b>${dataBR(v.expira_em)}</b>último dia para se candidatar</span></div>` : ''}
+              ${v.expira_em ? `<div class="vg-linha">${ICO('ampulheta')}<span><b>${esc(dataBR(v.expira_em))}</b>último dia para se candidatar</span></div>` : ''}
             </div>
             <div id="acao"></div>
           </aside>
@@ -190,7 +191,7 @@
       }
       if (v.link_externo) {
         box.innerHTML = `
-          <a class="btn btn-primary" href="${esc(v.link_externo)}" target="_blank" rel="noopener">Candidatar-se ${ICO('externo')}</a>
+          <a class="btn btn-primary" href="${PF.urlSegura(v.link_externo)}" target="_blank" rel="noopener">Candidatar-se ${ICO('externo')}</a>
           <p class="vg-aviso">A candidatura desta vaga acontece no site de quem contrata.</p>`;
         return;
       }
@@ -206,12 +207,15 @@
           <div class="field"><label for="cPerfil">Seu perfil ou currículo (link)</label>
             <input type="url" id="cPerfil" placeholder="perfisio.com.br/fisioterapeuta/voce"></div>
           <div class="field"><label for="cMsg">Por que você?</label>
-            <textarea id="cMsg" placeholder="Conte em poucas linhas sua experiência com o que a vaga pede."></textarea></div>
+            <textarea id="cMsg" maxlength="2000" placeholder="Conte em poucas linhas sua experiência com o que a vaga pede."></textarea></div>
+          <div class="captcha" id="cCaptcha" style="margin:10px 0;min-height:0"></div>
           <button class="btn btn-primary" type="submit" id="btnEnviar">Candidatar-se</button>
+          <div id="cErro" style="display:none;background:var(--red-soft);color:var(--red);border-radius:9px;padding:9px 12px;font-size:.83rem;font-weight:600;margin-top:10px;line-height:1.5;"></div>
         </form>
         <p class="vg-aviso">Seus dados vão só para quem publicou a vaga. Você recebe um código para acompanhar a resposta.</p>`;
 
       document.getElementById('form').addEventListener('submit', enviar);
+      App.captcha.preparar('cCaptcha');
       const eu = lembrado();
       ['cNome', 'cEmail', 'cTel', 'cCrefito', 'cCidade', 'cPerfil'].forEach(id => {
         if (eu[id]) document.getElementById(id).value = eu[id];
@@ -222,26 +226,29 @@
       e.preventDefault();
       const btn = document.getElementById('btnEnviar');
       const val = id => document.getElementById(id).value.trim();
+      // a API aceita só link http(s): quem digita "perfisio.com.br/..." ganha o https://
+      const perfil = val('cPerfil');
       const corpo = {
         nome: val('cNome'), email: val('cEmail'), telefone: val('cTel'), crefito: val('cCrefito'),
-        cidade: val('cCidade'), perfil_url: val('cPerfil'), mensagem: val('cMsg'),
+        cidade: val('cCidade'), perfil_url: perfil && !/^https?:\/\//i.test(perfil) ? 'https://' + perfil : perfil,
+        mensagem: val('cMsg'),
       };
+      const caixaErro = document.getElementById('cErro');
+      caixaErro.style.display = 'none';
       btn.disabled = true; btn.textContent = 'Enviando...';
       try {
+        const captcha = await App.captcha('cCaptcha');
         const r = await fetch(`/api/public/vagas/${encodeURIComponent(SLUG)}/candidatar`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...corpo, captcha }),
         });
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) {
-          // já candidatada: em vez de erro seco, leva para o acompanhamento
-          if (d.candidatura) { location.href = `/candidatura/${d.candidatura}`; return; }
-          throw new Error(d.erro || 'Não consegui enviar sua candidatura');
-        }
+        // 409 JA_CANDIDATO: a API não devolve o código, manda por e-mail; a frase dela diz isso
+        if (!r.ok) throw new Error(d.erro || 'Não consegui enviar sua candidatura');
         lembrar({ cNome: corpo.nome, cEmail: corpo.email, cTel: corpo.telefone,
                   cCrefito: corpo.crefito, cCidade: corpo.cidade, cPerfil: corpo.perfil_url });
         pronto(d.codigo);
       } catch (erro) {
-        App.toast(erro.message, 'error');
+        caixaErro.textContent = erro.message; caixaErro.style.display = 'block';
         btn.disabled = false; btn.textContent = 'Candidatar-se';
       }
     }
@@ -254,7 +261,7 @@
           <p>${esc(VAGA.empresa || VAGA.clinica_nome)} já recebeu seus dados. Guarde o código abaixo
              para acompanhar a resposta.</p>
           <div class="vg-codigo">${esc(codigo)}</div>
-          <a class="btn btn-primary" href="/candidatura/${esc(codigo)}">Acompanhar candidatura</a>
+          <a class="btn btn-primary" href="/candidatura/${encodeURIComponent(codigo)}">Acompanhar candidatura</a>
           <p class="vg-aviso"><a href="/vagas" style="color:var(--primary-dark);font-weight:700;">Ver outras vagas abertas</a></p>
         </div>`;
       window.scrollTo({ top: document.getElementById('caixa').offsetTop - 110, behavior: 'smooth' });
