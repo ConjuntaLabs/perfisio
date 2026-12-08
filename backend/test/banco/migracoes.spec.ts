@@ -63,7 +63,7 @@ describe('migrations do projeto', () => {
       select t.tablename as tabela
         from pg_tables t
        where t.schemaname = 'public'
-         and t.tablename not in ('auditoria', 'registros_acesso')
+         and t.tablename not in ('auditoria', 'registros_acesso', 'prontuario_historico')
          and not exists (
            select 1 from pg_trigger g
             where g.tgrelid = ('public.' || t.tablename)::regclass

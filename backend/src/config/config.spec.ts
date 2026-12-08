@@ -134,6 +134,13 @@ describe('configuração de produção', () => {
     expect(() => lerConfig({ ...BASE, IMPERSONACAO_MINUTOS: '241' })).toThrow(/IMPERSONACAO_MINUTOS/);
   });
 
+  it('a cota de anexos por clínica: 5.120 MB por padrão, inteira e positiva', () => {
+    expect(lerConfig({ ...BASE }).COTA_ANEXOS_MB).toBe(5120);
+    expect(lerConfig({ ...BASE, COTA_ANEXOS_MB: '10' }).COTA_ANEXOS_MB).toBe(10);
+    expect(() => lerConfig({ ...BASE, COTA_ANEXOS_MB: '0' })).toThrow(/COTA_ANEXOS_MB/);
+    expect(() => lerConfig({ ...BASE, COTA_ANEXOS_MB: '1.5' })).toThrow(/COTA_ANEXOS_MB/);
+  });
+
   it('APP_URL, SITE_URL, CURTO_URL e ARQUIVOS_ENDPOINT em http ou localhost (os padrões): produção recusa', () => {
     for (const chave of ['APP_URL', 'SITE_URL', 'CURTO_URL', 'ARQUIVOS_ENDPOINT'] as const) {
       const { [chave]: _x, ...sem } = PRODUCAO;

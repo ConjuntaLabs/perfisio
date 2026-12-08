@@ -130,6 +130,15 @@ describe('armazenamento S3 (SeaweedFS)', () => {
     expect((await fetch(url)).status).toBe(403);
   });
 
+  it('a URL assinada vence: dentro do prazo entrega; depois, o balde recusa (R10)', async () => {
+    await s3.guardar('anexos/clinica-1/exame-3.pdf', new TextEncoder().encode('%PDF-1.7 vence'), 'application/pdf');
+    const url = await s3.urlAssinada('anexos/clinica-1/exame-3.pdf', 1);
+    expect((await fetch(url)).status).toBe(200);
+    // O prazo conta do segundo da assinatura (X-Amz-Date): 3 s cobrem o arredondamento
+    await new Promise((r) => setTimeout(r, 3_000));
+    expect((await fetch(url)).status).toBe(403);
+  });
+
   it('credencial errada não grava', async () => {
     const intruso = new ArmazenamentoS3(
       configDeTeste('postgres://nao-usado', {

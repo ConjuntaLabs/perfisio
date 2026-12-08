@@ -28,11 +28,13 @@ import { RegistroDeAcessoMiddleware } from './infra/registro-de-acesso/registro-
 import { RotinasModule } from './infra/rotinas/rotinas.module.js';
 import { SaudeController } from './infra/saude/saude.controller.js';
 import { ClinicaModule } from './modulos/clinica/clinica.module.js';
+import { ClinicoModule } from './modulos/clinico/clinico.module.js';
 import { EquipeModule } from './modulos/equipe/equipe.module.js';
 import { IdentidadeModule } from './modulos/identidade/identidade.module.js';
 
 // A infraestrutura e os módulos de negócio, um por parte (README.md,
-// "Próximas partes"): a P1, identidade e acesso; a P2, clínica e equipe.
+// "Próximas partes"): a P1, identidade e acesso; a P2, clínica e equipe;
+// a P3, clínico.
 @Module({
   imports: [
     ConfigModule,
@@ -73,6 +75,7 @@ import { IdentidadeModule } from './modulos/identidade/identidade.module.js';
     IdentidadeModule,
     ClinicaModule,
     EquipeModule,
+    ClinicoModule,
   ],
   controllers: [SaudeController],
   providers: [

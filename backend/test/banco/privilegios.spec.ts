@@ -9,7 +9,7 @@ import { comoPlataforma } from '../apoio/contexto.js';
 
 // Toda tabela nova entra numa destas listas (ou fica com o DML completo):
 // o último teste pega a tabela sem decisão.
-const TRILHAS_SO_INSERCAO_E_LEITURA = ['auditoria'];
+const TRILHAS_SO_INSERCAO_E_LEITURA = ['auditoria', 'prontuario_historico'];
 // Os modelos de e-mail nascem por migration: a aplicação lê e muda só o texto
 const SO_O_TEXTO: Record<string, { pode: string; naoPode: string }> = {
   modelos_email: { pode: 'corpo', naoPode: 'ativo' },
@@ -38,6 +38,15 @@ const PRIVILEGIOS_DE_TABELA: Record<string, string[]> = {
   convites_clinica: ['INSERT', 'SELECT'],
   // P2: a referência do IBGE, só leitura
   municipios: ['SELECT'],
+  // P3: nada do clínico se apaga de verdade (R9): excluir é excluido_em
+  pacientes: ['INSERT', 'SELECT', 'UPDATE'],
+  agendamentos: ['INSERT', 'SELECT', 'UPDATE'],
+  tratamentos: ['INSERT', 'SELECT', 'UPDATE'],
+  evolucoes: ['INSERT', 'SELECT', 'UPDATE'],
+  // P3: o arquivo do anexo nunca muda; o UPDATE é por coluna
+  anexos: ['INSERT', 'SELECT'],
+  // P3: a versão anterior do prontuário, só inserção (pelo gatilho) e leitura
+  prontuario_historico: ['INSERT', 'SELECT'],
 };
 
 let banco: BancoDeTeste;
@@ -124,7 +133,7 @@ describe('papel da aplicação (pf_app)', () => {
       select table_name as tabela, column_name as coluna, privilege_type as privilegio
         from information_schema.column_privileges
        where grantee = 'pf_app' and table_schema = 'public'
-         and table_name in ('usuarios', 'clinicas', 'sessoes', 'tokens_uso_unico', 'membros_clinica', 'convites_clinica')
+         and table_name in ('usuarios', 'clinicas', 'sessoes', 'tokens_uso_unico', 'membros_clinica', 'convites_clinica', 'anexos')
          and privilege_type in ('INSERT', 'UPDATE')`.execute(banco.dono);
     const de = (tabela: string, privilegio: string) =>
       colunas.rows
@@ -158,6 +167,8 @@ describe('papel da aplicação (pf_app)', () => {
     expect(de('sessoes', 'UPDATE')).toEqual(['expira_em', 'motivo_revogacao', 'revogada_em', 'ultimo_uso_em']);
     expect(de('tokens_uso_unico', 'UPDATE')).toEqual(['usado_em']);
     expect(de('membros_clinica', 'UPDATE')).toEqual(['fisio_id', 'papel']);
+    // P3: o anexo muda de nome, de ocorrência e é excluído (logicamente); a chave, o tipo e o paciente nunca
+    expect(de('anexos', 'UPDATE')).toEqual(['excluido_em', 'excluido_por', 'nome', 'tratamento_id']);
   });
 
   it('os modelos de e-mail: a aplicação muda só o texto; não cria nem apaga modelo, nem liga o desativado', async () => {

@@ -50,6 +50,7 @@ export function configDeTeste(urlApp: string, ajustes: Partial<Config> = {}): Co
     GOOGLE_CLIENT_ID: CLIENTE_GOOGLE_DE_TESTE,
     SESSAO_DIAS: 30,
     IMPERSONACAO_MINUTOS: 60,
+    COTA_ANEXOS_MB: 5120,
     // os testes chamam a rotina na hora (RotinasService.executarAgora)
     ROTINAS_LIGADAS: false,
     // Os testes de HTTP usam o armazenamento em memória; o adaptador S3 tem

@@ -4,7 +4,7 @@
 -- Não edite à mão; o teste de sincronia falha se ficar diferente do que
 -- as migrations dão a um banco recém-migrado.
 --
--- ultima-migracao: 0022_convites
+-- ultima-migracao: 0031_prontuario
 -- ============================================================
 \set ON_ERROR_STOP on
 begin;
@@ -15,6 +15,8 @@ REVOKE ALL ON FUNCTION app.aceitar_convite(p_convite uuid, p_agora timestamp wit
 GRANT ALL ON FUNCTION app.aceitar_convite(p_convite uuid, p_agora timestamp with time zone) TO pf_app;
 REVOKE ALL ON FUNCTION app.acesso_a_clinica(p_usuario uuid, p_clinica uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION app.acesso_a_clinica(p_usuario uuid, p_clinica uuid) TO pf_app;
+REVOKE ALL ON FUNCTION app.avaliacao_valida(p_avaliacao jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION app.avaliacao_valida(p_avaliacao jsonb) TO pf_app;
 REVOKE ALL ON FUNCTION app.convite_para_mim(p_convite uuid, p_agora timestamp with time zone) FROM PUBLIC;
 GRANT ALL ON FUNCTION app.convite_para_mim(p_convite uuid, p_agora timestamp with time zone) TO pf_app;
 REVOKE ALL ON FUNCTION app.convites_para_mim(p_agora timestamp with time zone) FROM PUBLIC;
@@ -23,6 +25,7 @@ REVOKE ALL ON FUNCTION app.credenciais_conta(p_email public.citext, p_google_sub
 GRANT ALL ON FUNCTION app.credenciais_conta(p_email public.citext, p_google_sub text) TO pf_app;
 REVOKE ALL ON FUNCTION app.credenciais_staff(p_email public.citext, p_google_sub text) FROM PUBLIC;
 GRANT ALL ON FUNCTION app.credenciais_staff(p_email public.citext, p_google_sub text) TO pf_app;
+REVOKE ALL ON FUNCTION app.guardar_versao_do_prontuario() FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.instalar_triggers(tabela regclass) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.limite_da_galeria() FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.manter_um_gestor() FROM PUBLIC;
@@ -30,6 +33,11 @@ REVOKE ALL ON FUNCTION app.meus_vinculos() FROM PUBLIC;
 GRANT ALL ON FUNCTION app.meus_vinculos() TO pf_app;
 REVOKE ALL ON FUNCTION app.migracoes_aplicadas() FROM PUBLIC;
 GRANT ALL ON FUNCTION app.migracoes_aplicadas() TO pf_app;
+REVOKE ALL ON FUNCTION app.ocupacao_da_pessoa(p_usuario uuid, p_ficha uuid, p_de date, p_ate date) FROM PUBLIC;
+GRANT ALL ON FUNCTION app.ocupacao_da_pessoa(p_usuario uuid, p_ficha uuid, p_de date, p_ate date) TO pf_app;
+REVOKE ALL ON FUNCTION app.paciente_do_fisio_atual(p_clinica uuid, p_paciente uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION app.paciente_do_fisio_atual(p_clinica uuid, p_paciente uuid) TO pf_app;
+REVOKE ALL ON FUNCTION app.paciente_imutavel() FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.recusar_convite(p_convite uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION app.recusar_convite(p_convite uuid) TO pf_app;
 REVOKE ALL ON FUNCTION app.revogar_sessoes_de(p_usuario uuid, p_motivo text) FROM PUBLIC;
@@ -44,6 +52,12 @@ REVOKE ALL ON FUNCTION app.transferir_perfil(p_de uuid, p_para uuid) FROM PUBLIC
 GRANT ALL ON FUNCTION app.transferir_perfil(p_de uuid, p_para uuid) TO pf_app;
 REVOKE ALL ON FUNCTION app.vinculos_das_fichas() FROM PUBLIC;
 GRANT ALL ON FUNCTION app.vinculos_das_fichas() TO pf_app;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.agendamentos TO pf_app;
+GRANT SELECT,INSERT ON TABLE public.anexos TO pf_app;
+GRANT UPDATE(tratamento_id) ON TABLE public.anexos TO pf_app;
+GRANT UPDATE(nome) ON TABLE public.anexos TO pf_app;
+GRANT UPDATE(excluido_em) ON TABLE public.anexos TO pf_app;
+GRANT UPDATE(excluido_por) ON TABLE public.anexos TO pf_app;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.arquivos_a_remover TO pf_app;
 GRANT SELECT,INSERT ON TABLE public.auditoria TO pf_app;
 GRANT SELECT,INSERT ON TABLE public.clinicas TO pf_app;
@@ -66,6 +80,7 @@ GRANT SELECT,INSERT ON TABLE public.convites_clinica TO pf_app;
 GRANT UPDATE(usuario_id) ON TABLE public.convites_clinica TO pf_app;
 GRANT UPDATE(status) ON TABLE public.convites_clinica TO pf_app;
 GRANT UPDATE(respondido_em) ON TABLE public.convites_clinica TO pf_app;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.evolucoes TO pf_app;
 GRANT SELECT,INSERT,DELETE ON TABLE public.fisio_fotos TO pf_app;
 GRANT UPDATE(clinica_id) ON TABLE public.fisio_fotos TO pf_app;
 GRANT UPDATE(fisio_id) ON TABLE public.fisio_fotos TO pf_app;
@@ -82,6 +97,8 @@ GRANT UPDATE(assunto) ON TABLE public.modelos_email TO pf_app;
 GRANT UPDATE(corpo) ON TABLE public.modelos_email TO pf_app;
 GRANT UPDATE(atualizado_em) ON TABLE public.modelos_email TO pf_app;
 GRANT SELECT ON TABLE public.municipios TO pf_app;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.pacientes TO pf_app;
+GRANT SELECT,INSERT ON TABLE public.prontuario_historico TO pf_app;
 GRANT INSERT,DELETE ON TABLE public.registros_acesso TO pf_app;
 GRANT SELECT(quando) ON TABLE public.registros_acesso TO pf_app;
 GRANT SELECT,INSERT,DELETE ON TABLE public.sessoes TO pf_app;
@@ -91,6 +108,7 @@ GRANT UPDATE(revogada_em) ON TABLE public.sessoes TO pf_app;
 GRANT UPDATE(motivo_revogacao) ON TABLE public.sessoes TO pf_app;
 GRANT SELECT,INSERT,DELETE ON TABLE public.tokens_uso_unico TO pf_app;
 GRANT UPDATE(usado_em) ON TABLE public.tokens_uso_unico TO pf_app;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.tratamentos TO pf_app;
 GRANT SELECT ON TABLE public.usuarios TO pf_app;
 GRANT INSERT(id) ON TABLE public.usuarios TO pf_app;
 GRANT INSERT(nome),UPDATE(nome) ON TABLE public.usuarios TO pf_app;

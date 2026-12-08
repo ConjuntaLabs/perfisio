@@ -152,6 +152,11 @@ const esquema = z
     // A sessão de impersonação do superadmin vence neste prazo fixo, sem esticar
     IMPERSONACAO_MINUTOS: z.coerce.number().int().min(5).max(240).default(60),
 
+    // ---- Clínico ----
+    // O total de anexos de paciente por clínica, em MB, contando os excluídos
+    // (o arquivo fica no balde: é guarda do prontuário). Acima, 409 COTA_DE_ANEXOS.
+    COTA_ANEXOS_MB: z.coerce.number().int().min(1).max(1_048_576).default(5120),
+
     // Rotinas agendadas (expurgos). Com várias instâncias, cada rodada roda
     // numa só (trava do Postgres). Desligar só para depurar.
     ROTINAS_LIGADAS: booleano(true),

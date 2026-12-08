@@ -8,6 +8,7 @@ import type { Config } from './config/config.js';
 import { LIMITE_DO_CORPO_COM_FOTO } from './infra/arquivos/imagem-em-base64.js';
 import { OrigensConfiaveis } from './infra/cors/origens-confiaveis.js';
 import { idDaRequisicao } from './infra/logs/logs.js';
+import { LIMITE_DO_CORPO_DO_ANEXO } from './modulos/clinico/anexos.service.js';
 
 /** O prefixo de todas as rotas: o front chama `/api/...` com caminho relativo. */
 export const PREFIXO_DA_API = 'api';
@@ -35,6 +36,11 @@ export const CORPOS_COM_ARQUIVO: ReadonlyArray<{ caminhos: string[]; limite: str
     // a foto e a galeria do perfil, o logo da clínica (P2)
     caminhos: ['clinica/logo', 'fisios/:id/foto', 'fisios/:id/galeria'].map((c) => `/${PREFIXO_DA_API}/${c}`),
     limite: LIMITE_DO_CORPO_COM_FOTO,
+  },
+  {
+    // o anexo do paciente (P3): até 8 MB de arquivo, que em base64 passam de 10 MB
+    caminhos: [`/${PREFIXO_DA_API}/anexos`],
+    limite: LIMITE_DO_CORPO_DO_ANEXO,
   },
 ];
 

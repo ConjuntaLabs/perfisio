@@ -48,6 +48,37 @@ export const MENSAGENS_DE_CHECK: Record<string, string> = {
   fisios_esp_check: 'A especialidade pode ter até 120 caracteres, sem < e >.',
   fisio_fotos_nome_check: 'O nome da foto pode ter até 120 caracteres, sem < e >.',
   convites_clinica_email_check: 'E-mail inválido.',
+  // P3 — clínico (0030, 0031)
+  pacientes_nome_check: 'O nome do paciente precisa ter de 2 a 120 caracteres, sem < e >.',
+  pacientes_cpf_check: 'CPF inválido: use os 11 dígitos.',
+  pacientes_telefone_check: 'Telefone inválido: use DDD e número (10 a 13 dígitos).',
+  pacientes_email_check: 'E-mail inválido.',
+  pacientes_endereco_check: 'O endereço pode ter até 300 caracteres.',
+  pacientes_sexo_check: 'Sexo inválido: use Feminino, Masculino ou Outro.',
+  pacientes_convenio_check: 'O convênio precisa ter de 1 a 120 caracteres, sem < e >.',
+  pacientes_queixa_check: 'A queixa pode ter até 2.000 caracteres.',
+  pacientes_obs_check: 'A observação pode ter até 2.000 caracteres.',
+  pacientes_status_check: 'Status inválido: use avaliacao, tratamento, alta ou inativo.',
+  pacientes_sessoes_total_check: 'O total de sessões precisa ser um número de 0 a 100.000.',
+  pacientes_sessoes_feitas_check: 'As sessões feitas precisam ser um número de 0 a 100.000.',
+  agendamentos_tratamento_com_paciente: 'A ocorrência só vale numa sessão com paciente.',
+  agendamentos_titulo_check: 'O título pode ter até 120 caracteres.',
+  agendamentos_tipo_check: 'Tipo de sessão inválido.',
+  agendamentos_duracao_check: 'A duração precisa ficar entre 5 minutos e 8 horas.',
+  agendamentos_obs_check: 'A observação pode ter até 500 caracteres.',
+  agendamentos_status_check: 'Status inválido: use agendada, realizada, falta ou cancelada.',
+  tratamentos_titulo_check: 'O título da ocorrência precisa ter de 2 a 120 caracteres.',
+  tratamentos_regiao_check: 'Região inválida.',
+  tratamentos_descricao_check: 'A descrição pode ter até 2.000 caracteres.',
+  tratamentos_status_check: 'Status inválido: use ativo ou concluido.',
+  tratamentos_alta_check: 'A alta não pode ser antes do início da ocorrência.',
+  tratamentos_avaliacao_check: 'A avaliação tem um campo desconhecido ou longo demais.',
+  evolucoes_soap_check: 'Cada campo da evolução pode ter até 10.000 caracteres.',
+  evolucoes_eva_check: 'A EVA vai de 0 a 10.',
+  evolucoes_motivo_exclusao_check: 'O motivo pode ter até 300 caracteres.',
+  anexos_nome_check: 'O nome do arquivo precisa ter de 1 a 200 caracteres.',
+  anexos_tipo_check: 'Formato não suportado: envie uma foto (JPG, PNG, WebP ou HEIC) ou um PDF.',
+  anexos_tamanho_check: 'O arquivo passa de 8 MB.',
 };
 
 /** UNIQUE (23505) e EXCLUDE (23P01) */
@@ -67,6 +98,8 @@ export const MENSAGENS_DE_UNICIDADE: Record<string, string> = {
   fisios_slug_key: 'Este endereço já está em uso.',
   fisio_slugs_antigos_pkey: 'Este endereço já está em uso.',
   convites_um_pendente: 'Já existe um convite esperando a resposta deste e-mail.',
+  // P3 — clínico (0030)
+  pacientes_cpf_por_clinica: 'Já existe um paciente com este CPF nesta clínica.',
 };
 
 /** UNIQUE com código próprio, que o front ou o serviço usam para decidir (sem ele, DUPLICADO) */
@@ -78,6 +111,7 @@ export const CODIGOS_DE_UNICIDADE: Record<string, string> = {
   fisios_slug_key: 'SLUG_EM_USO',
   fisio_slugs_antigos_pkey: 'SLUG_EM_USO',
   convites_um_pendente: 'CONVITE_PENDENTE',
+  pacientes_cpf_por_clinica: 'CPF_EM_USO',
 };
 
 /**
@@ -90,4 +124,6 @@ export const REGRAS_DO_BANCO: Record<string, { status: number; codigo: string }>
   // P2: a 13ª foto da galeria (R15) e o convite fora do prazo
   galeria_cheia: { status: 409, codigo: 'GALERIA_CHEIA' },
   convite_vencido: { status: 409, codigo: 'CONVITE_VENCIDO' },
+  // P3: o paciente de uma linha do prontuário não muda (R13)
+  paciente_imutavel: { status: 422, codigo: 'PACIENTE_IMUTAVEL' },
 };

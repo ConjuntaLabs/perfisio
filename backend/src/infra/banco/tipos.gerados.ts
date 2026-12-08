@@ -25,6 +25,44 @@ export type Numeric = ColumnType<string, number | string, number | string>;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface Agendamentos {
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  criado_em: Generated<Timestamp>;
+  criado_por: Generated<string | null>;
+  data: string;
+  duracao_min: Generated<number>;
+  excluido_em: Timestamp | null;
+  excluido_por: string | null;
+  fisio_id: string;
+  hora: string;
+  id: Generated<string>;
+  obs: string | null;
+  origem: Generated<string>;
+  paciente_id: string | null;
+  reserva_id: string | null;
+  status: Generated<string>;
+  tipo: Generated<string>;
+  titulo: string | null;
+  tratamento_id: string | null;
+}
+
+export interface Anexos {
+  atualizado_em: Generated<Timestamp>;
+  chave: string;
+  clinica_id: string;
+  criado_em: Generated<Timestamp>;
+  criado_por: Generated<string>;
+  excluido_em: Timestamp | null;
+  excluido_por: string | null;
+  id: Generated<string>;
+  nome: string;
+  paciente_id: string;
+  tamanho: number;
+  tipo: string;
+  tratamento_id: string | null;
+}
+
 export interface ArquivosARemover {
   atualizado_em: Generated<Timestamp>;
   balde: string;
@@ -105,6 +143,27 @@ export interface ConvitesClinica {
   respondido_em: Timestamp | null;
   status: Generated<string>;
   usuario_id: string | null;
+}
+
+export interface Evolucoes {
+  a: string | null;
+  agendamento_id: string | null;
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  criado_em: Generated<Timestamp>;
+  criado_por: Generated<string>;
+  data: string;
+  eva: number | null;
+  excluido_em: Timestamp | null;
+  excluido_por: string | null;
+  fisio_id: string | null;
+  id: Generated<string>;
+  motivo_exclusao: string | null;
+  o: string | null;
+  p: string | null;
+  paciente_id: string;
+  s: string | null;
+  tratamento_id: string | null;
 }
 
 export interface FisioFotos {
@@ -208,6 +267,48 @@ export interface Municipios {
   uf: string;
 }
 
+export interface Pacientes {
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  conta_id: string | null;
+  convenio: Generated<string>;
+  cpf: string | null;
+  criado_em: Generated<Timestamp>;
+  criado_por: Generated<string | null>;
+  email: string | null;
+  endereco: string | null;
+  excluido_em: Timestamp | null;
+  excluido_por: string | null;
+  fisio_id: string | null;
+  id: Generated<string>;
+  nascimento: string | null;
+  nome: string;
+  obs: string | null;
+  pacote_id: string | null;
+  queixa: string | null;
+  /**
+   * O contador do pacote: o servidor soma 1 quando uma sessão entra em realizada e tira 1 quando sai (nunca abaixo de 0).
+   */
+  sessoes_feitas: Generated<number>;
+  sessoes_total: Generated<number>;
+  sexo: string | null;
+  status: Generated<string>;
+  telefone: string | null;
+  telefone_digitos: Generated<string | null>;
+}
+
+export interface ProntuarioHistorico {
+  acao: string;
+  alterado_em: Generated<Timestamp>;
+  alterado_por: Generated<string | null>;
+  clinica_id: string;
+  id: Generated<string>;
+  paciente_id: string;
+  recurso: string;
+  recurso_id: string;
+  versao: Json;
+}
+
 export interface RegistrosAcesso {
   id: Generated<string>;
   ip: string;
@@ -249,6 +350,25 @@ export interface TokensUsoUnico {
   usuario_id: string | null;
 }
 
+export interface Tratamentos {
+  alta: string | null;
+  atualizado_em: Generated<Timestamp>;
+  avaliacao: Generated<Json>;
+  clinica_id: string;
+  criado_em: Generated<Timestamp>;
+  criado_por: Generated<string | null>;
+  descricao: string | null;
+  excluido_em: Timestamp | null;
+  excluido_por: string | null;
+  fisio_id: string | null;
+  id: Generated<string>;
+  inicio: string;
+  paciente_id: string;
+  regiao: string | null;
+  status: Generated<string>;
+  titulo: string;
+}
+
 export interface Usuarios {
   atualizado_em: Generated<Timestamp>;
   bloqueado_em: Timestamp | null;
@@ -268,11 +388,14 @@ export interface Usuarios {
 }
 
 export interface DB {
+  agendamentos: Agendamentos;
+  anexos: Anexos;
   arquivos_a_remover: ArquivosARemover;
   auditoria: Auditoria;
   clinicas: Clinicas;
   contas: Contas;
   convites_clinica: ConvitesClinica;
+  evolucoes: Evolucoes;
   fisio_fotos: FisioFotos;
   fisio_slugs_antigos: FisioSlugsAntigos;
   fisios: Fisios;
@@ -280,8 +403,11 @@ export interface DB {
   membros_clinica: MembrosClinica;
   modelos_email: ModelosEmail;
   municipios: Municipios;
+  pacientes: Pacientes;
+  prontuario_historico: ProntuarioHistorico;
   registros_acesso: RegistrosAcesso;
   sessoes: Sessoes;
   tokens_uso_unico: TokensUsoUnico;
+  tratamentos: Tratamentos;
   usuarios: Usuarios;
 }

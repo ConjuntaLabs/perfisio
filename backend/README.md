@@ -2,7 +2,7 @@
 
 NestJS 12 + PostgreSQL 17 + Kysely. É a API nova do PerFisio, que substitui, parte por parte, o Express de `../server/server.js`. O front (as páginas HTML da raiz, `app/`, `admin/`, `assets/`) chama a API com caminho relativo, `/api/...`, e o token no `Authorization: Bearer`: o prefixo de todas as rotas é `api`.
 
-A **fundação** é a infraestrutura que todas as partes usam (banco com RLS, contexto da requisição, erros, validação, logs, e-mail, arquivos, rotinas, saúde) e o acesso fechado por padrão. A **P1, identidade e acesso**, está feita (contas, sessões, a clínica ativa, os papéis, o superadmin, a conta de paciente: veja [Identidade e acesso](#identidade-e-acesso-p1)), e a **P2, clínica e equipe**, também (a clínica, as fichas com o perfil público, os acessos, os convites, o domínio próprio: veja [Clínica e equipe](#clínica-e-equipe-p2)); as outras chegam nas [próximas partes](#próximas-partes). O contrato de todas é o `docs/desenho.md`.
+A **fundação** é a infraestrutura que todas as partes usam (banco com RLS, contexto da requisição, erros, validação, logs, e-mail, arquivos, rotinas, saúde) e o acesso fechado por padrão. A **P1, identidade e acesso**, está feita (contas, sessões, a clínica ativa, os papéis, o superadmin, a conta de paciente: veja [Identidade e acesso](#identidade-e-acesso-p1)), a **P2, clínica e equipe**, também (a clínica, as fichas com o perfil público, os acessos, os convites, o domínio próprio: veja [Clínica e equipe](#clínica-e-equipe-p2)), e a **P3, clínico**, também (os pacientes, a agenda, o prontuário e os anexos: veja [Clínico](#clínico-p3)); as outras chegam nas [próximas partes](#próximas-partes). O contrato de todas é o `docs/desenho.md`.
 
 ## Rodar no desenvolvimento
 
@@ -40,7 +40,7 @@ src/
   config/                a configuração (zod), validada na subida
   infra/
     acesso/              AcessoGuard (fechado por padrão), os decoradores de quem pode o quê, as sessões e o inventário das rotas
-    campos/              as regras de campo do contrato (nome, email, telefone, senha, token) para os DTOs
+    campos/              as regras de campo do contrato para os DTOs (nome, email, telefone, senha, token; texto, número, cor, booleano, data, hora, duração, id e lista)
     ganchos/             eventos entre módulos, na transação de quem os provoca (clinica-criada, conta-staff-verificada)
     arquivos/            S3 por aws4fetch: balde privado (URL assinada) e público (CDN); tipo pelo conteúdo
     auditoria/           quem fez o quê, na mesma transação da ação
@@ -55,6 +55,7 @@ src/
     idempotencia/        Idempotency-Key
     ids/                 uuid da rota em minúsculas
     limites/             limite de tentativas por chave
+    listas/              o teto das listas que saem inteiras (5.000, X-Lista-Cortada)
     logs/                pino, sem IP, sem query e sem credencial
     paginacao/           cursor (keyset)
     registro-de-acesso/  Marco Civil, art. 15
@@ -65,6 +66,7 @@ src/
     identidade/          P1: cadastro, login (senha e Google), /api/me, a conta de paciente, e-mail e senha, impersonação
     clinica/             P2: a clínica (cadastro, perfil público, logo) e o domínio próprio
     equipe/              P2: as fichas e o perfil público, os acessos, o username, a foto e a galeria, os convites
+    clinico/             P3: os pacientes, a agenda (/api/sessoes), as ocorrências, as evoluções e os anexos
   comandos/              comandos de operação (bootstrap:superadmin)
 test/
   apoio/                 Postgres de teste, banco por arquivo, app de teste, contexto
@@ -129,13 +131,14 @@ test/
 - **Idempotency-Key:** a escrita com o header e com usuário no contexto grava a resposta (24 h, por conta, com RLS). A repetição com a mesma chave devolve a resposta da primeira vez (`Idempotency-Replayed: true`), sem gravar de novo. Rota cuja resposta não pode ficar guardada (dado clínico) usa `@SemIdempotencia()`.
 - **Controle de versão:** toda tabela tem `atualizado_em`, mantido pelo gatilho (`select app.instalar_triggers('<tabela>')` na migration). O GET devolve a versão (`versao(sql.ref('t.atualizado_em'))`), o PATCH a manda em `If-Match` (`@VersaoLida()`) e grava só `where naVersao(versao)`: quem gravou no meio ganha 409 `VERSAO_DESATUALIZADA`, em vez de a última escrita apagar a anterior.
 - **Listas que crescem sem parar:** cursor por (momento, id) (`src/infra/paginacao/cursor.ts`), nunca `offset`.
+- **Listas que saem inteiras** (as do CRUD antigo, que o front lê de uma vez): a consulta pede `LINHAS_PARA_O_TETO` e `cortarNoTeto()` corta em 5.000 com `X-Lista-Cortada: 1` (`src/infra/listas/teto.ts`).
 - **Auditoria:** `AuditoriaService.registrar({ acao, recurso, recursoId, detalhes })`, na mesma transação da ação. Quem, papel, clínica, IP e id da requisição vêm do contexto, pelos defaults da tabela. Nunca conteúdo clínico, senha ou token nos detalhes.
 
 ### O resto da infraestrutura
 
 - **Logs:** pino, uma linha por requisição com id, método, rota (sem query string) e status. Sem IP, sem corpo, sem cabeçalho de credencial. O IP fica só no **registro de acesso** (Marco Civil, art. 15), gravado depois da resposta numa tabela em que a API só insere.
 - **E-mail:** `EmailService.enviarModelo(chave, para, variaveis)` lê o modelo de `modelos_email` (sintaxe `{{ .Variavel }}`, valor escapado no HTML, assunto numa linha só) e agenda o envio para depois do commit. Os modelos nascem por migration; a parte que manda e-mail cria o seu e acrescenta a chave ao tipo `ModeloDeEmail`. Com `{ semEsperar: true }`, o envio sai em segundo plano depois do commit, sem segurar a resposta (o "esqueci a senha", cujo tempo não pode dizer se a conta existe). Na homologação com SMTP de verdade, `EMAIL_SO_PARA` restringe os destinos.
-- **Arquivos:** qualquer S3 (SeaweedFS no desenvolvimento), pela credencial da configuração e nunca pela cadeia da AWS. A imagem que chega em base64 no corpo JSON (`{dados, mime}`, a foto, o logo, a galeria) passa por `conferirImagemEmBase64()` (o tipo pelo conteúdo, até 4 MB, sem metadados); essas rotas têm o limite de corpo próprio (`CORPOS_COM_ARQUIVO` em `src/configurar-app.ts`, 6 MB), lido antes do geral de 1 MB. A chave que sai de uso vai para a fila `arquivos_a_remover` (`FilaDeRemocao.enfileirar`, na transação), e o objeto sai do balde depois do commit.
+- **Arquivos:** qualquer S3 (SeaweedFS no desenvolvimento), pela credencial da configuração e nunca pela cadeia da AWS. A imagem que chega em base64 no corpo JSON (`{dados, mime}`, a foto, o logo, a galeria) passa por `conferirImagemEmBase64()` (o tipo pelo conteúdo, até 4 MB, sem metadados); essas rotas têm o limite de corpo próprio (`CORPOS_COM_ARQUIVO` em `src/configurar-app.ts`: 6 MB; o anexo do paciente, 12 MB), lido antes do geral de 1 MB. A chave que sai de uso vai para a fila `arquivos_a_remover` (`FilaDeRemocao.enfileirar`, na transação), e o objeto sai do balde depois do commit.
   - O **privado** (anexos de paciente, documentos): só por URL assinada e curta; `conferirArquivo()` confere presença, tamanho e o tipo **pelo conteúdo** (nunca pelo nome nem pelo que o navegador declarou), recusando macro, Office antigo e DTD; `guardarComLinha()` apaga o objeto se a gravação da linha falhar.
   - O **público** (fotos de perfil, logo da clínica, posts, loja, cursos): só imagem conferida pelo conteúdo (`tipoDeImagemPublica()`), sem os metadados (`tirarMetadados()`), com chave do servidor (`chavePublica(prefixo, dono, id, tipo)`), atrás do CDN com cache de um ano. Os dois armazenamentos recusam a chave um do outro.
 - **Rotinas agendadas:** `RotinasService.registrar({ nome, intervaloMs, executar })` no `onModuleInit`. Rodam no escopo da plataforma, numa transação, e só numa instância por vez (`pg_try_advisory_xact_lock`); a primeira volta sai entre 30 s e 5 min depois de subir; o estado de cada uma aparece no `/api/saude`. Nos testes ficam desligadas, e os testes chamam `executarAgora(nome)`. Hoje: `expurgo-de-repeticoes` (diária, as respostas guardadas há mais de 24 h), `expurgo-do-registro-de-acesso` (diária, o que passou de 6 meses), `limpeza-da-identidade` (diária, as sessões vencidas ou revogadas há mais de 30 dias e os links usados ou vencidos há mais de 7), `impersonacoes-vencidas` (a cada 15 min, fecha na auditoria a impersonação que venceu), `convites-vencidos` (diária, o convite pendente fora do prazo vira `vencido`) e `arquivos-a-remover` (de hora em hora, tira do balde até 500 chaves da fila; 10 tentativas, depois só o log).
@@ -206,11 +209,24 @@ As rotas são as de `docs/desenho.md` (4, P2), em `src/modulos/clinica` e `src/m
 - **O domínio próprio:** normalizado e recusado quando é host do sistema, subdomínio nosso ou IP; único (409 `DOMINIO_EM_USO`); ativo quando o DNS aponta (CNAME para `DOMINIO_ALVO` ou o mesmo A), conferido fora de transação, 10 vezes por hora. Fora da produção, os sufixos de `DOMINIOS_DE_TESTE` passam. O certificado continua manual no Dokploy.
 - **Os planos** (`plano_social`, `plano_cursos`) nascem aqui e já saem em `app.acesso_a_clinica`; o `pf_app` não tem `UPDATE` neles (a P5 dá, só para a plataforma).
 
+## Clínico (P3)
+
+As rotas são as de `docs/desenho.md` (4, P3), em `src/modulos/clinico`: `GET`/`POST /api/pacientes`, `PUT`/`DELETE /api/pacientes/:id`, `GET`/`POST /api/sessoes`, `PUT`/`DELETE /api/sessoes/:id`, `PATCH /api/sessoes/:id/status`, `GET /api/sessoes/ocupadas`, `GET`/`POST /api/tratamentos`, `PUT`/`DELETE /api/tratamentos/:id`, `GET`/`POST /api/evolucoes`, `PUT`/`DELETE /api/evolucoes/:id`, `GET`/`POST /api/anexos`, `GET /api/anexos/:id/arquivo` e `DELETE /api/anexos/:id`. As migrations são a `0030` (`pacientes`, `agendamentos`, `app.paciente_do_fisio_atual` e `app.ocupacao_da_pessoa`) e a `0031` (`tratamentos`, `evolucoes`, `anexos`, `prontuario_historico` e os gatilhos do prontuário).
+
+- **Quem pode o quê:** a matriz 3.2. Todos leem e cadastram pacientes e sessões; só o gestor exclui paciente; o gestor e a recepção mexem na agenda (o fisio só marca, no nome dele). O prontuário (ocorrências, evoluções, anexos) é do gestor e do fisio; a recepção e a impersonação leem as ocorrências sem a `avaliacao` e não chegam às evoluções, aos anexos nem ao histórico (`@SemImpersonacao`; as políticas restritivas `sem_recepcao` e `sem_impersonacao` também recusam). A evolução só muda pelo autor ou pelo gestor.
+- **O alcance do fisio:** os pacientes da ficha dele e os que já tiveram sessão com ele (`app.paciente_do_fisio_atual`), pelo filtro do serviço e pela política restritiva `alcance_do_fisio`: nem uma consulta sem filtro abre o paciente alheio (R0). Paciente fora do alcance dá 404, como o inexistente.
+- **Nada do clínico se apaga de verdade** (R9): nenhuma tabela da P3 tem `DELETE` no GRANT nem FK em cascata; excluir grava `excluido_em` e `excluido_por`, e a linha some das listas. Excluir o paciente tira da agenda as sessões dele ainda por vir. Cada alteração e cada exclusão de ocorrência, evolução ou anexo guarda a versão anterior em `prontuario_historico` (gatilho `app.guardar_versao_do_prontuario`), e a leitura das listas do prontuário fica na auditoria (`prontuario.ler`).
+- **As referências** são FKs compostas com `clinica_id` (R6) e triplas com `paciente_id` (R13): a ocorrência, a sessão e o anexo citados são do mesmo paciente, que não muda depois (gatilho `app.paciente_imutavel`, 422 `PACIENTE_IMUTAVEL`). Trocar o paciente de uma sessão que já tem evolução dá 409 `SESSAO_COM_EVOLUCAO`.
+- **A agenda:** o choque é só com as outras clínicas da pessoa da ficha (409 `CHOQUE_DE_AGENDA`, com a frase do antigo), conferido com a pessoa travada (`pg_advisory_xact_lock`); dentro da mesma clínica, o encaixe duplo continua. A recorrência continua no navegador, um POST por data. `GET /api/sessoes/ocupadas` lê só data, hora e duração das outras clínicas (o nome da clínica, só para a própria pessoa).
+- **Os créditos do pacote** (R15, R16): `sessoes_feitas` muda no servidor, na transação, com a sessão travada (`for update`), sempre que a sessão entra em `realizada` ou sai dela, pelos quatro caminhos (o `PATCH` de status, o `PUT`, o `DELETE` e a troca de paciente); nunca abaixo de 0. O pacote é guardado por id: a P3 não tem pacotes (`SemPacotes`), e a P4 liga o catálogo dela em `PacotesDoPaciente` (`clinico.module.ts`).
+- **Os anexos** ficam no balde privado (`anexos/<clínica>/<paciente>/<id>.<ext>`), com o tipo pelo conteúdo (JPEG, PNG, WebP, HEIC ou PDF), até 8 MB; a lista traz a `url` assinada de 5 minutos, e `GET /api/anexos/:id/arquivo` responde 302 para a de 2 minutos (o `?t=` não vale mais, R10). A cota da clínica é `COTA_ANEXOS_MB` (409 `COTA_DE_ANEXOS`), contando os excluídos, que seguem no balde como guarda do prontuário.
+- **Concorrência:** o `PUT` de paciente, sessão, ocorrência e evolução aceita `If-Match` com a `versao` da saída (409 `VERSAO_DESATUALIZADA`). As escritas do clínico não guardam resposta de idempotência (`@SemIdempotencia`).
+
 ## Próximas partes
 
 1. **Identidade e acesso (feita):** contas, login (o Bearer do front), sessões revogáveis, links de e-mail, papéis (`@DaClinica`), a clínica ativa, o superadmin (escopo `plataforma`), a impersonação, a conta de paciente.
 2. **Clínica e equipe (feita):** a clínica, os fisioterapeutas e o perfil público, os acessos, os convites, o domínio próprio.
-3. **Clínico:** pacientes, agenda (recorrência e check-in), prontuário (evolução SOAP), anexos (o balde privado), exercícios e prescrições.
+3. **Clínico (feita):** pacientes, agenda (o choque entre clínicas e o check-in com os créditos do pacote), prontuário (ocorrências, evolução SOAP, o histórico de versões), anexos (o balde privado).
 4. **Comercial e financeiro:** leads e CRM, pacotes, pagamentos, convênios, despesas, relatórios.
 5. **Stripe e admin:** assinaturas, o webhook, o painel do superadmin.
 6. **Loja, cursos, vagas e Mari:** o catálogo e os pedidos, os cursos e as inscrições, as vagas e as candidaturas, a Mari.
