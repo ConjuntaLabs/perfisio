@@ -1,8 +1,6 @@
-import { Injectable } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { sql } from 'kysely';
 import request from 'supertest';
-import { PacotesDoPaciente } from '../../src/modulos/clinico/pacotes-do-paciente.js';
 import { configDeTeste, criarAppDeTeste, relogio, zerarLimites } from '../apoio/app.js';
 import { criarBancoDeTeste, type BancoDeTeste } from '../apoio/banco.js';
 import { de, membro, montarEquipe, novaSessao, novoPaciente, type Equipe } from '../apoio/clinico.js';
@@ -12,21 +10,11 @@ import { de, membro, montarEquipe, novaSessao, novoPaciente, type Equipe } from 
 // app/dashboard.html leem: o paciente inteiro, com `pacote_nome`,
 // `sessoes_total`, `sessoes_feitas` e `avaliacao: {}` como o antigo.
 
-/** O catálogo de pacotes da P4, de mentira: dois pacotes da clínica */
-@Injectable()
-class CatalogoDeTeste extends PacotesDoPaciente {
-  static readonly PACOTE_10 = '0b6a7f6e-0000-4000-8000-000000000010';
-  async idPeloNome(nome: string): Promise<string | null> {
-    return nome.toLowerCase() === 'pacote 10 sessões' ? CatalogoDeTeste.PACOTE_10 : null;
-  }
-  async nomes(ids: readonly string[]): Promise<Map<string, string>> {
-    return new Map(ids.filter((id) => id === CatalogoDeTeste.PACOTE_10).map((id) => [id, 'Pacote 10 sessões']));
-  }
-}
-
 let banco: BancoDeTeste;
 let app: NestExpressApplication;
 let eq: Equipe;
+/** O "Pacote 10 sessões" do catálogo de exemplo da clínica A (o cadastro o cria; P4) */
+let pacote10: string;
 
 const http = () => request(app.getHttpServer());
 
@@ -57,8 +45,15 @@ const CAMPOS_DO_PACIENTE = [
 
 beforeAll(async () => {
   banco = await criarBancoDeTeste();
-  app = await criarAppDeTeste(configDeTeste(banco.urlApp), [], [[PacotesDoPaciente, new CatalogoDeTeste()]]);
+  app = await criarAppDeTeste(configDeTeste(banco.urlApp));
   eq = await montarEquipe(app, banco.dono);
+  const pacote = await banco.dono
+    .selectFrom('pacotes')
+    .select('id')
+    .where('clinica_id', '=', eq.clinicaA)
+    .where('nome', '=', 'Pacote 10 sessões')
+    .executeTakeFirstOrThrow();
+  pacote10 = pacote.id;
 });
 
 afterAll(async () => {
@@ -113,7 +108,7 @@ describe('POST /api/pacientes', () => {
       fisio_id: eq.fisio.fichaId,
       status: 'tratamento',
       pacote_nome: 'Pacote 10 sessões',
-      pacote_id: CatalogoDeTeste.PACOTE_10,
+      pacote_id: pacote10,
       sessoes_total: 10,
       sessoes_feitas: 2,
       avaliacao: {},

@@ -5,7 +5,7 @@ import { AnexosService } from './anexos.service.js';
 import { EvolucoesService } from './evolucoes.service.js';
 import { PacientesController } from './pacientes.controller.js';
 import { PacientesService } from './pacientes.service.js';
-import { PacotesDoPaciente, SemPacotes } from './pacotes-do-paciente.js';
+import { PacotesDaClinica, PacotesDoPaciente } from './pacotes-do-paciente.js';
 import { AnexosController, EvolucoesController, TratamentosController } from './prontuario.controller.js';
 import { LeituraDoProntuario } from './prontuario.js';
 import { TratamentosService } from './tratamentos.service.js';
@@ -15,13 +15,13 @@ import { TratamentosService } from './tratamentos.service.js';
  * com o choque entre clínicas, as ocupadas e o saldo do pacote) e o
  * prontuário (tratamentos, evoluções e anexos no balde privado).
  *
- * `PacotesDoPaciente`: sem a P4, a clínica não tem pacote nenhum (SemPacotes);
- * a P4 liga aqui o catálogo dela.
+ * `PacotesDoPaciente`: o catálogo de pacotes da clínica (a tabela da P4), por
+ * onde o paciente e o saldo da agenda leem e gravam o pacote pelo nome.
  */
 @Module({
   controllers: [PacientesController, AgendaController, TratamentosController, EvolucoesController, AnexosController],
   providers: [
-    { provide: PacotesDoPaciente, useClass: SemPacotes },
+    { provide: PacotesDoPaciente, useClass: PacotesDaClinica },
     PacientesService,
     AgendaService,
     TratamentosService,

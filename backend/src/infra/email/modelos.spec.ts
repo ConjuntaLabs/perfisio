@@ -20,6 +20,20 @@ describe('modelos de e-mail', () => {
     expect(renderizarHtml('Oi {{ .Nome }}!', {})).toBe('Oi !');
   });
 
+  it('a variável que o servidor já montou em HTML entra como veio; as outras continuam escapadas', () => {
+    expect(
+      renderizarHtml(
+        '<div>{{ .Corpo }}</div><p>{{ .Clinica }}</p>',
+        { Clinica: '<b>X</b>', Corpo: '<i>ignorado</i>' },
+        {
+          Corpo: 'Oi&lt;script&gt;<br>tchau',
+        },
+      ),
+    ).toBe('<div>Oi&lt;script&gt;<br>tchau</div><p>&lt;b&gt;X&lt;/b&gt;</p>');
+    // Uma chave do protótipo não vira variável crua
+    expect(renderizarHtml('{{ .toString }}', { toString: '<x>' })).toBe('&lt;x&gt;');
+  });
+
   it('assunto é uma linha só: quebra de linha em header de e-mail seria injeção', () => {
     expect(renderizarAssunto('Convite da {{ .Clinica }}', { Clinica: 'X\r\nBcc: alguem@exemplo.invalid' })).toBe(
       'Convite da X Bcc: alguem@exemplo.invalid',

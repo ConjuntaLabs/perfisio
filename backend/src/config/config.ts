@@ -157,6 +157,12 @@ const esquema = z
     // (o arquivo fica no balde: é guarda do prontuário). Acima, 409 COTA_DE_ANEXOS.
     COTA_ANEXOS_MB: z.coerce.number().int().min(1).max(1_048_576).default(5120),
 
+    // ---- Comercial e financeiro ----
+    // Quantas campanhas de e-mail cada clínica põe na fila por dia (janela de
+    // 24 h). Acima, 429 LIMITE_DE_TENTATIVAS. O padrão 5 é proposta e espera
+    // a confirmação do produto (docs/desenho.md, 10, item 20).
+    CAMPANHAS_POR_DIA: z.coerce.number().int().min(1).max(1000).default(5),
+
     // Rotinas agendadas (expurgos). Com várias instâncias, cada rodada roda
     // numa só (trava do Postgres). Desligar só para depurar.
     ROTINAS_LIGADAS: booleano(true),

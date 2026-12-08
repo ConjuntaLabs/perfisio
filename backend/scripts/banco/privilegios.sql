@@ -4,7 +4,7 @@
 -- Não edite à mão; o teste de sincronia falha se ficar diferente do que
 -- as migrations dão a um banco recém-migrado.
 --
--- ultima-migracao: 0031_prontuario
+-- ultima-migracao: 0043_notificacoes
 -- ============================================================
 \set ON_ERROR_STOP on
 begin;
@@ -60,6 +60,16 @@ GRANT UPDATE(excluido_em) ON TABLE public.anexos TO pf_app;
 GRANT UPDATE(excluido_por) ON TABLE public.anexos TO pf_app;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.arquivos_a_remover TO pf_app;
 GRANT SELECT,INSERT ON TABLE public.auditoria TO pf_app;
+GRANT SELECT,INSERT ON TABLE public.campanha_envios TO pf_app;
+GRANT UPDATE(status) ON TABLE public.campanha_envios TO pf_app;
+GRANT UPDATE(tentativas) ON TABLE public.campanha_envios TO pf_app;
+GRANT UPDATE(tentado_em) ON TABLE public.campanha_envios TO pf_app;
+GRANT UPDATE(enviado_em) ON TABLE public.campanha_envios TO pf_app;
+GRANT UPDATE(erro) ON TABLE public.campanha_envios TO pf_app;
+GRANT SELECT,INSERT ON TABLE public.campanhas TO pf_app;
+GRANT UPDATE(enviados) ON TABLE public.campanhas TO pf_app;
+GRANT UPDATE(falhas) ON TABLE public.campanhas TO pf_app;
+GRANT UPDATE(status) ON TABLE public.campanhas TO pf_app;
 GRANT SELECT,INSERT ON TABLE public.clinicas TO pf_app;
 GRANT UPDATE(nome) ON TABLE public.clinicas TO pf_app;
 GRANT UPDATE(email) ON TABLE public.clinicas TO pf_app;
@@ -76,19 +86,24 @@ GRANT UPDATE(dominio) ON TABLE public.clinicas TO pf_app;
 GRANT UPDATE(dominio_status) ON TABLE public.clinicas TO pf_app;
 GRANT UPDATE(dominio_verificado_em) ON TABLE public.clinicas TO pf_app;
 GRANT SELECT,INSERT,UPDATE ON TABLE public.contas TO pf_app;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.convenios TO pf_app;
 GRANT SELECT,INSERT ON TABLE public.convites_clinica TO pf_app;
 GRANT UPDATE(usuario_id) ON TABLE public.convites_clinica TO pf_app;
 GRANT UPDATE(status) ON TABLE public.convites_clinica TO pf_app;
 GRANT UPDATE(respondido_em) ON TABLE public.convites_clinica TO pf_app;
+GRANT SELECT,INSERT ON TABLE public.descadastros TO pf_app;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.despesas TO pf_app;
 GRANT SELECT,INSERT,UPDATE ON TABLE public.evolucoes TO pf_app;
 GRANT SELECT,INSERT,DELETE ON TABLE public.fisio_fotos TO pf_app;
 GRANT UPDATE(clinica_id) ON TABLE public.fisio_fotos TO pf_app;
 GRANT UPDATE(fisio_id) ON TABLE public.fisio_fotos TO pf_app;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.fisio_pacotes TO pf_app;
 GRANT SELECT,INSERT,DELETE ON TABLE public.fisio_slugs_antigos TO pf_app;
 GRANT UPDATE(clinica_id) ON TABLE public.fisio_slugs_antigos TO pf_app;
 GRANT UPDATE(fisio_id) ON TABLE public.fisio_slugs_antigos TO pf_app;
 GRANT SELECT,INSERT,UPDATE ON TABLE public.fisios TO pf_app;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.idempotencia TO pf_app;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.leads TO pf_app;
 GRANT SELECT,INSERT,DELETE ON TABLE public.membros_clinica TO pf_app;
 GRANT UPDATE(papel) ON TABLE public.membros_clinica TO pf_app;
 GRANT UPDATE(fisio_id) ON TABLE public.membros_clinica TO pf_app;
@@ -97,7 +112,12 @@ GRANT UPDATE(assunto) ON TABLE public.modelos_email TO pf_app;
 GRANT UPDATE(corpo) ON TABLE public.modelos_email TO pf_app;
 GRANT UPDATE(atualizado_em) ON TABLE public.modelos_email TO pf_app;
 GRANT SELECT ON TABLE public.municipios TO pf_app;
+GRANT SELECT,INSERT,DELETE ON TABLE public.notificacoes TO pf_app;
+GRANT UPDATE(lida) ON TABLE public.notificacoes TO pf_app;
 GRANT SELECT,INSERT,UPDATE ON TABLE public.pacientes TO pf_app;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.pacotes TO pf_app;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.pagamentos TO pf_app;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.posts_sociais TO pf_app;
 GRANT SELECT,INSERT ON TABLE public.prontuario_historico TO pf_app;
 GRANT INSERT,DELETE ON TABLE public.registros_acesso TO pf_app;
 GRANT SELECT(quando) ON TABLE public.registros_acesso TO pf_app;

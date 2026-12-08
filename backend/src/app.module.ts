@@ -29,12 +29,15 @@ import { RotinasModule } from './infra/rotinas/rotinas.module.js';
 import { SaudeController } from './infra/saude/saude.controller.js';
 import { ClinicaModule } from './modulos/clinica/clinica.module.js';
 import { ClinicoModule } from './modulos/clinico/clinico.module.js';
+import { ComercialModule } from './modulos/comercial/comercial.module.js';
 import { EquipeModule } from './modulos/equipe/equipe.module.js';
 import { IdentidadeModule } from './modulos/identidade/identidade.module.js';
+import { MarketingModule } from './modulos/marketing/marketing.module.js';
+import { NotificacoesModule } from './modulos/notificacoes/notificacoes.module.js';
 
 // A infraestrutura e os módulos de negócio, um por parte (README.md,
 // "Próximas partes"): a P1, identidade e acesso; a P2, clínica e equipe;
-// a P3, clínico.
+// a P3, clínico; a P4, comercial e financeiro (comercial, marketing e o sino).
 @Module({
   imports: [
     ConfigModule,
@@ -76,6 +79,10 @@ import { IdentidadeModule } from './modulos/identidade/identidade.module.js';
     ClinicaModule,
     EquipeModule,
     ClinicoModule,
+    // P4
+    ComercialModule,
+    MarketingModule,
+    NotificacoesModule,
   ],
   controllers: [SaudeController],
   providers: [

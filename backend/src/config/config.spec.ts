@@ -141,6 +141,13 @@ describe('configuração de produção', () => {
     expect(() => lerConfig({ ...BASE, COTA_ANEXOS_MB: '1.5' })).toThrow(/COTA_ANEXOS_MB/);
   });
 
+  it('as campanhas por clínica por dia: 5 por padrão (a proposta do desenho), de 1 a 1000', () => {
+    expect(lerConfig({ ...BASE }).CAMPANHAS_POR_DIA).toBe(5);
+    expect(lerConfig({ ...BASE, CAMPANHAS_POR_DIA: '20' }).CAMPANHAS_POR_DIA).toBe(20);
+    expect(() => lerConfig({ ...BASE, CAMPANHAS_POR_DIA: '0' })).toThrow(/CAMPANHAS_POR_DIA/);
+    expect(() => lerConfig({ ...BASE, CAMPANHAS_POR_DIA: '2.5' })).toThrow(/CAMPANHAS_POR_DIA/);
+  });
+
   it('APP_URL, SITE_URL, CURTO_URL e ARQUIVOS_ENDPOINT em http ou localhost (os padrões): produção recusa', () => {
     for (const chave of ['APP_URL', 'SITE_URL', 'CURTO_URL', 'ARQUIVOS_ENDPOINT'] as const) {
       const { [chave]: _x, ...sem } = PRODUCAO;

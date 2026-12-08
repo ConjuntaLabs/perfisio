@@ -38,6 +38,11 @@ export const CORPOS_COM_ARQUIVO: ReadonlyArray<{ caminhos: string[]; limite: str
     limite: LIMITE_DO_CORPO_COM_FOTO,
   },
   {
+    // a imagem do post das redes sociais, que o superadmin cria (P4): até 4 MB, como a foto
+    caminhos: [`/${PREFIXO_DA_API}/admin/social`],
+    limite: LIMITE_DO_CORPO_COM_FOTO,
+  },
+  {
     // o anexo do paciente (P3): até 8 MB de arquivo, que em base64 passam de 10 MB
     caminhos: [`/${PREFIXO_DA_API}/anexos`],
     limite: LIMITE_DO_CORPO_DO_ANEXO,

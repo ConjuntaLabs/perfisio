@@ -79,6 +79,40 @@ export const MENSAGENS_DE_CHECK: Record<string, string> = {
   anexos_nome_check: 'O nome do arquivo precisa ter de 1 a 200 caracteres.',
   anexos_tipo_check: 'Formato não suportado: envie uma foto (JPG, PNG, WebP ou HEIC) ou um PDF.',
   anexos_tamanho_check: 'O arquivo passa de 8 MB.',
+  // P4 — comercial e financeiro (0040–0043)
+  pacotes_nome_check: 'O nome do pacote precisa ter de 2 a 120 caracteres, sem < e >.',
+  pacotes_descricao_check: 'A descrição do pacote pode ter até 300 caracteres, sem < e >.',
+  pacotes_valor_check: 'O valor precisa ficar entre 0 e 9.999.999,99.',
+  pacotes_sessoes_check: 'O pacote precisa ter de 1 a 1.000 sessões.',
+  pacotes_tipo_check: 'Tipo de pacote inválido: use pacote, avulsa ou mensal.',
+  leads_nome_check: 'O nome precisa ter de 2 a 120 caracteres, sem < e >.',
+  leads_telefone_check: 'Telefone inválido: use DDD e número (10 a 13 dígitos).',
+  leads_origem_check: 'A origem pode ter até 60 caracteres, sem < e >.',
+  leads_interesse_check: 'O interesse pode ter até 200 caracteres, sem < e >.',
+  leads_obs_check: 'A observação pode ter até 1.000 caracteres.',
+  leads_valor_check: 'O valor precisa ficar entre 0 e 9.999.999,99.',
+  leads_col_check: 'Etapa inválida: use novo, contato, avaliacao, proposta ou convertido.',
+  pagamentos_descricao_check: 'A descrição pode ter até 200 caracteres.',
+  pagamentos_forma_check: 'Forma de pagamento inválida.',
+  pagamentos_valor_check: 'O valor precisa ficar entre 0 e 9.999.999,99.',
+  pagamentos_status_check: 'Status inválido: use aberto, pago ou agendado.',
+  convenios_nome_check: 'O nome do convênio precisa ter de 2 a 120 caracteres, sem < e >.',
+  convenios_valor_sessao_check: 'O valor da sessão precisa ficar entre 0 e 9.999.999,99.',
+  despesas_descricao_check: 'A descrição precisa ter de 2 a 200 caracteres.',
+  despesas_categoria_check: 'Categoria inválida.',
+  despesas_competencia_check: 'Competência inválida: use AAAA-MM.',
+  despesas_valor_check: 'O valor precisa ficar entre 0 e 9.999.999,99.',
+  despesas_status_check: 'Status inválido: use aberto ou pago.',
+  despesas_obs_check: 'A observação pode ter até 1.000 caracteres.',
+  campanhas_assunto_check: 'O assunto precisa ter de 2 a 200 caracteres, numa linha só.',
+  campanhas_corpo_check: 'A mensagem pode ter até 20.000 caracteres.',
+  campanhas_filtro_check: 'Filtro inválido: use todos, avaliacao, tratamento, alta ou inativo.',
+  posts_sociais_titulo_check: 'O título pode ter até 120 caracteres.',
+  posts_sociais_legenda_check: 'A legenda precisa ter de 1 a 2.200 caracteres.',
+  posts_sociais_plataforma_check: 'Plataforma inválida: use instagram, facebook, linkedin ou tiktok.',
+  posts_sociais_cor_check: 'Cor inválida: use o formato #RRGGBB.',
+  posts_sociais_status_check: 'Status inválido: use pendente, aprovado ou ajustes.',
+  posts_sociais_comentario_check: 'O comentário pode ter até 1.000 caracteres.',
 };
 
 /** UNIQUE (23505) e EXCLUDE (23P01) */
@@ -100,6 +134,11 @@ export const MENSAGENS_DE_UNICIDADE: Record<string, string> = {
   convites_um_pendente: 'Já existe um convite esperando a resposta deste e-mail.',
   // P3 — clínico (0030)
   pacientes_cpf_por_clinica: 'Já existe um paciente com este CPF nesta clínica.',
+  // P4 — comercial e financeiro (0040–0042)
+  pacotes_nome_por_clinica: 'Já existe um pacote com este nome nesta clínica.',
+  convenios_nome_por_clinica: 'Já existe um convênio com este nome nesta clínica.',
+  leads_um_por_paciente: 'Este paciente já veio de outro lead.',
+  despesas_uma_comissao_gerada: 'A comissão deste profissional nesse mês já foi lançada.',
 };
 
 /** UNIQUE com código próprio, que o front ou o serviço usam para decidir (sem ele, DUPLICADO) */
@@ -112,6 +151,9 @@ export const CODIGOS_DE_UNICIDADE: Record<string, string> = {
   fisio_slugs_antigos_pkey: 'SLUG_EM_USO',
   convites_um_pendente: 'CONVITE_PENDENTE',
   pacientes_cpf_por_clinica: 'CPF_EM_USO',
+  // P4: o nome do pacote identifica o pacote do paciente (R16); o do convênio, o convênio
+  pacotes_nome_por_clinica: 'PACOTE_EM_USO',
+  convenios_nome_por_clinica: 'CONVENIO_EM_USO',
 };
 
 /**

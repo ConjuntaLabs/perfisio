@@ -2,6 +2,7 @@ import { applyDecorators } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsDefined,
   IsIn,
   IsNumber,
   IsOptional,
@@ -121,6 +122,8 @@ export interface OpcoesDoNumero {
   casas: number;
   /** A coluna é NOT NULL: ausente passa, null e "" não */
   obrigatorioSePresente?: boolean;
+  /** Tem de vir (o POST): ausente, null e "" não passam */
+  obrigatorio?: boolean;
 }
 
 /**
@@ -137,7 +140,9 @@ export function CampoNumero(rotulo: string, opcoes: OpcoesDoNumero): PropertyDec
       if (aparado === '') return null;
       return /^-?\d+(\.\d+)?$/.test(aparado) ? Number(aparado) : value;
     }),
-    obrigatorio ? ValidateIf((_objeto, valor) => valor !== undefined) : IsOptional(),
+    ...(opcoes.obrigatorio
+      ? [IsDefined({ message: `Informe ${rotulo}.` })]
+      : [obrigatorio ? ValidateIf((_objeto, valor) => valor !== undefined) : IsOptional()]),
     IsNumber(
       { allowNaN: false, allowInfinity: false, maxDecimalPlaces: opcoes.casas },
       {
@@ -256,5 +261,24 @@ export function CampoLista(rotulo: string, valores: readonly string[], opcoes: P
   return applyDecorators(
     ...presenca(opcoes),
     IsIn([...valores], { message: `${maiuscula(rotulo)} inválido: use ${valores.join(', ')}.` }),
+  );
+}
+
+/** 'AAAA-MM' com o mês de 01 a 12 (a competência de uma despesa, o mês das comissões). */
+export function mesValido(valor: unknown): valor is string {
+  return typeof valor === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(valor);
+}
+
+/** Regra `mes`: `AAAA-MM`. */
+export function CampoMes(rotulo: string, opcoes: Presenca = {}): PropertyDecorator {
+  return applyDecorators(
+    ...presenca(opcoes),
+    ValidateBy({
+      name: 'mes',
+      validator: {
+        validate: mesValido,
+        defaultMessage: () => `${maiuscula(rotulo)} precisa ser um mês válido (AAAA-MM).`,
+      },
+    }),
   );
 }

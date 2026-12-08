@@ -20,7 +20,9 @@ export type ModeloDeEmail =
   | 'senha_alterada'
   // P2: o convite de outra clínica (0022)
   | 'convite_clinica'
-  | 'convite_clinica_sem_conta';
+  | 'convite_clinica_sem_conta'
+  // P4: a moldura da campanha da clínica (0042)
+  | 'campanha';
 
 export interface OpcoesDeEnvio {
   /**
@@ -92,6 +94,8 @@ export class EmailService {
     chave: ModeloDeEmail,
     para: string,
     variaveis: Record<string, string> = {},
+    /** As variáveis já em HTML seguro, montadas pelo servidor (renderizarHtml) */
+    html: Record<string, string> = {},
   ): Promise<{ mensagem: MensagemDeEmail } | { retido: string }> {
     // Na transação de quem chama, se houver: outra conexão do pool de dentro dela travava a API com o pool cheio
     const modelo = await this.banco
@@ -118,8 +122,18 @@ export class EmailService {
       mensagem: {
         para,
         assunto: renderizarAssunto(modelo.assunto, valores),
-        html: renderizarHtml(modelo.corpo, valores),
+        html: renderizarHtml(modelo.corpo, valores, html),
       },
     };
+  }
+
+  /**
+   * Manda já, sem esperar commit nenhum, e deixa a falha subir: para quem
+   * grava o resultado de cada envio (a rotina das campanhas, que manda
+   * depois do commit da rodada e anota enviado ou falhou).
+   */
+  async enviarJa(mensagem: MensagemDeEmail, rotulo: string): Promise<void> {
+    await this.envio.enviar(mensagem);
+    this.logger.info({ modelo: rotulo }, 'E-mail enviado');
   }
 }

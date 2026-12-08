@@ -47,6 +47,14 @@ const PRIVILEGIOS_DE_TABELA: Record<string, string[]> = {
   anexos: ['INSERT', 'SELECT'],
   // P3: a versão anterior do prontuário, só inserção (pelo gatilho) e leitura
   prontuario_historico: ['INSERT', 'SELECT'],
+  // P4: a campanha não se apaga (o histórico do que saiu); só os contadores, o
+  // estado e o resultado de cada envio mudam (o UPDATE é por coluna)
+  campanhas: ['INSERT', 'SELECT'],
+  campanha_envios: ['INSERT', 'SELECT'],
+  // P4: o descadastro não se desfaz pela API
+  descadastros: ['INSERT', 'SELECT'],
+  // P4: a notificação só vira lida (por coluna); a rotina apaga as antigas
+  notificacoes: ['DELETE', 'INSERT', 'SELECT'],
 };
 
 let banco: BancoDeTeste;
@@ -133,7 +141,8 @@ describe('papel da aplicação (pf_app)', () => {
       select table_name as tabela, column_name as coluna, privilege_type as privilegio
         from information_schema.column_privileges
        where grantee = 'pf_app' and table_schema = 'public'
-         and table_name in ('usuarios', 'clinicas', 'sessoes', 'tokens_uso_unico', 'membros_clinica', 'convites_clinica', 'anexos')
+         and table_name in ('usuarios', 'clinicas', 'sessoes', 'tokens_uso_unico', 'membros_clinica', 'convites_clinica', 'anexos',
+                            'campanhas', 'campanha_envios', 'notificacoes')
          and privilege_type in ('INSERT', 'UPDATE')`.execute(banco.dono);
     const de = (tabela: string, privilegio: string) =>
       colunas.rows
@@ -169,6 +178,11 @@ describe('papel da aplicação (pf_app)', () => {
     expect(de('membros_clinica', 'UPDATE')).toEqual(['fisio_id', 'papel']);
     // P3: o anexo muda de nome, de ocorrência e é excluído (logicamente); a chave, o tipo e o paciente nunca
     expect(de('anexos', 'UPDATE')).toEqual(['excluido_em', 'excluido_por', 'nome', 'tratamento_id']);
+    // P4: a campanha muda só os contadores e o estado (o assunto, o corpo e o total ficam); o
+    // envio, só o resultado (o e-mail e o paciente ficam); a notificação, só o lida
+    expect(de('campanhas', 'UPDATE')).toEqual(['enviados', 'falhas', 'status']);
+    expect(de('campanha_envios', 'UPDATE')).toEqual(['enviado_em', 'erro', 'status', 'tentado_em', 'tentativas']);
+    expect(de('notificacoes', 'UPDATE')).toEqual(['lida']);
   });
 
   it('os modelos de e-mail: a aplicação muda só o texto; não cria nem apaga modelo, nem liga o desativado', async () => {

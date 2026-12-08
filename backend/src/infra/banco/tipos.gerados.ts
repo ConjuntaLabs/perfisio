@@ -91,6 +91,36 @@ export interface Auditoria {
   usuario_id: Generated<string | null>;
 }
 
+export interface CampanhaEnvios {
+  atualizado_em: Generated<Timestamp>;
+  campanha_id: string;
+  clinica_id: string;
+  criado_em: Generated<Timestamp>;
+  email: string;
+  enviado_em: Timestamp | null;
+  erro: string | null;
+  id: Generated<string>;
+  paciente_id: string;
+  status: Generated<string>;
+  tentado_em: Timestamp | null;
+  tentativas: Generated<number>;
+}
+
+export interface Campanhas {
+  assunto: string;
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  corpo: string;
+  criado_em: Generated<Timestamp>;
+  criado_por: Generated<string | null>;
+  enviados: Generated<number>;
+  falhas: Generated<number>;
+  filtro: Generated<string>;
+  id: Generated<string>;
+  status: Generated<string>;
+  total: Generated<number>;
+}
+
 export interface Clinicas {
   ativa: Generated<boolean>;
   atualizado_em: Generated<Timestamp>;
@@ -132,6 +162,16 @@ export interface Contas {
   ultimo_acesso_em: Timestamp | null;
 }
 
+export interface Convenios {
+  ativo: Generated<boolean>;
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  criado_em: Generated<Timestamp>;
+  id: Generated<string>;
+  nome: string;
+  valor_sessao: Generated<Numeric>;
+}
+
 export interface ConvitesClinica {
   atualizado_em: Generated<Timestamp>;
   clinica_id: string;
@@ -143,6 +183,29 @@ export interface ConvitesClinica {
   respondido_em: Timestamp | null;
   status: Generated<string>;
   usuario_id: string | null;
+}
+
+export interface Descadastros {
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  criado_em: Generated<Timestamp>;
+  email: string;
+}
+
+export interface Despesas {
+  atualizado_em: Generated<Timestamp>;
+  categoria: Generated<string>;
+  clinica_id: string;
+  competencia: string | null;
+  criado_em: Generated<Timestamp>;
+  descricao: string;
+  fisio_id: string | null;
+  id: Generated<string>;
+  obs: string | null;
+  origem: Generated<string>;
+  status: Generated<string>;
+  valor: Generated<Numeric>;
+  vencimento: string | null;
 }
 
 export interface Evolucoes {
@@ -178,6 +241,15 @@ export interface FisioFotos {
   nome: string | null;
   tamanho: number;
   tipo: string;
+}
+
+export interface FisioPacotes {
+  ativo: boolean;
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  criado_em: Generated<Timestamp>;
+  fisio_id: string;
+  pacote_id: string;
 }
 
 export interface Fisios {
@@ -231,6 +303,23 @@ export interface Idempotencia {
   usuario_id: string;
 }
 
+export interface Leads {
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  col: Generated<string>;
+  convertido_em: Timestamp | null;
+  criado_em: Generated<Timestamp>;
+  fisio_id: string | null;
+  id: Generated<string>;
+  interesse: string | null;
+  nome: string;
+  obs: string | null;
+  origem: string | null;
+  paciente_id: string | null;
+  telefone: string | null;
+  valor: Generated<Numeric>;
+}
+
 export interface MembrosClinica {
   atualizado_em: Generated<Timestamp>;
   clinica_id: string;
@@ -267,6 +356,19 @@ export interface Municipios {
   uf: string;
 }
 
+export interface Notificacoes {
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  criado_em: Generated<Timestamp>;
+  fisio_id: string | null;
+  id: Generated<string>;
+  lida: Generated<boolean>;
+  link: string | null;
+  texto: string | null;
+  tipo: Generated<string>;
+  titulo: string;
+}
+
 export interface Pacientes {
   atualizado_em: Generated<Timestamp>;
   clinica_id: string;
@@ -295,6 +397,49 @@ export interface Pacientes {
   status: Generated<string>;
   telefone: string | null;
   telefone_digitos: Generated<string | null>;
+}
+
+export interface Pacotes {
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  criado_em: Generated<Timestamp>;
+  descricao: string | null;
+  id: Generated<string>;
+  nome: string;
+  sessoes: Generated<number>;
+  tipo: Generated<string>;
+  valor: Generated<Numeric>;
+}
+
+export interface Pagamentos {
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  criado_em: Generated<Timestamp>;
+  criado_por: Generated<string | null>;
+  descricao: string | null;
+  forma: string | null;
+  id: Generated<string>;
+  paciente_id: string | null;
+  pacote_id: string | null;
+  status: Generated<string>;
+  valor: Generated<Numeric>;
+  vencimento: string | null;
+}
+
+export interface PostsSociais {
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  comentario: string | null;
+  cor: Generated<string>;
+  criado_em: Generated<Timestamp>;
+  data_prevista: string | null;
+  id: Generated<string>;
+  imagem_chave: string | null;
+  imagem_tipo: string | null;
+  legenda: string;
+  plataforma: Generated<string>;
+  status: Generated<string>;
+  titulo: string | null;
 }
 
 export interface ProntuarioHistorico {
@@ -392,18 +537,29 @@ export interface DB {
   anexos: Anexos;
   arquivos_a_remover: ArquivosARemover;
   auditoria: Auditoria;
+  campanha_envios: CampanhaEnvios;
+  campanhas: Campanhas;
   clinicas: Clinicas;
   contas: Contas;
+  convenios: Convenios;
   convites_clinica: ConvitesClinica;
+  descadastros: Descadastros;
+  despesas: Despesas;
   evolucoes: Evolucoes;
   fisio_fotos: FisioFotos;
+  fisio_pacotes: FisioPacotes;
   fisio_slugs_antigos: FisioSlugsAntigos;
   fisios: Fisios;
   idempotencia: Idempotencia;
+  leads: Leads;
   membros_clinica: MembrosClinica;
   modelos_email: ModelosEmail;
   municipios: Municipios;
+  notificacoes: Notificacoes;
   pacientes: Pacientes;
+  pacotes: Pacotes;
+  pagamentos: Pagamentos;
+  posts_sociais: PostsSociais;
   prontuario_historico: ProntuarioHistorico;
   registros_acesso: RegistrosAcesso;
   sessoes: Sessoes;
