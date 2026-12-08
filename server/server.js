@@ -3648,6 +3648,7 @@ async function seedClinicasMapa() {
   if (!require('node:fs').existsSync(ARQUIVO_MAPA)) return;
   const forcar = process.env.REIMPORTAR_CLINICAS_MAPA === '1';
   const tem = await pool.query('SELECT count(*)::int AS n FROM clinicas_mapa');
+  await esconderFichasSemNome();
   if (tem.rows[0].n && !forcar) return;
 
   const bruto = require('node:zlib').gunzipSync(require('node:fs').readFileSync(ARQUIVO_MAPA)).toString('utf8');
@@ -3691,6 +3692,17 @@ async function seedClinicasMapa() {
     gravadas += r.rowCount;
   }
   console.log(`✅ Diretório: ${gravadas} clínicas do mapa importadas`);
+}
+
+/* A listagem traz um punhado de fichas com nome "-", "." ou "0". Elas ficam
+   em primeiro na ordem alfabética, então seriam a primeira coisa que alguém vê
+   em /clinicas. Somem do diretório (e podem voltar pelo superadmin). */
+async function esconderFichasSemNome() {
+  await pool.query(`
+    UPDATE clinicas_mapa SET status = 'oculta'
+    WHERE status = 'nova'
+      AND length(regexp_replace(nome, '[^[:alnum:]]', '', 'g')) < 3
+      AND length(btrim(nome)) < 4`);
 }
 
 // CSV simples (o arquivo é nosso, gerado na importação): aspas duplas e vírgula
