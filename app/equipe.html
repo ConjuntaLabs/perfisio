@@ -831,9 +831,8 @@
 
     /* Depois de criar ou mudar o acesso. A API nunca devolve a senha (decisão 7): com a
        senha que o gestor digitou, o quadro mostra os dados para ele repassar; sem senha, a
-       API manda para o e-mail o link de criar a senha (`convite_enviado` em POST
-       /api/fisios). O e-mail que já tinha conta não ganha acesso: vem a `orientacao`.
-       `linkEnviado`: true (certo), 'talvez' (POST /api/fisios/:id/acesso, que não diz). */
+       API manda para o e-mail o link de criar a senha (`convite_enviado` no POST de
+       /api/fisios e no de /acesso). O e-mail que já tinha conta não ganha acesso: vem a `orientacao`. */
     function mostrarCredenciais(nome, acesso, senhaDigitada, linkEnviado) {
       if (!acesso) return;
       const aviso = document.getElementById('credAviso');
@@ -858,11 +857,8 @@
       aviso.innerHTML = senhaDigitada
         ? `Envie estes dados para <b style="color:var(--ink);">${esc(nome)}</b>. A senha provisória
            <b>não será mostrada de novo</b> — se perder, é só definir outra aqui na Equipe.`
-        : linkEnviado === true
-          ? `Link de criar senha enviado para <b style="color:var(--ink);">${esc(acesso.email)}</b>.
-             ${esc(nome)} entra no endereço abaixo depois de criar a senha.`
-          : `Se a conta de <b style="color:var(--ink);">${esc(nome)}</b> ainda não tem senha, o link de criar senha
-             foi enviado para <b style="color:var(--ink);">${esc(acesso.email)}</b>.`;
+        : `Link de criar senha enviado para <b style="color:var(--ink);">${esc(acesso.email)}</b>.
+           ${esc(nome)} entra no endereço abaixo depois de criar a senha.`;
       App.openModal('mCred');
     }
 
@@ -947,8 +943,7 @@
           const atual = acessoDe(editId);
           if (email && (!atual || atual.email !== email.toLowerCase() || senha)) {
             acesso = await PF.api(`/api/fisios/${editId}/acesso`, { method: 'POST', body: { email, senha: senha || undefined } });
-            // sem senha: e-mail trocado sempre leva o link; acesso novo leva se a conta ainda não tem senha
-            if (!senha) linkEnviado = atual ? true : 'talvez';
+            linkEnviado = !!acesso.convite_enviado;
           } else if (!email && atual)
             App.toast('O acesso continua ativo — use "Remover acesso ao sistema" para tirá-lo', 'info');
         } else {

@@ -74,6 +74,8 @@ export interface AcessoNaResposta {
   /** Nunca a senha (R22): a tela já ignora o campo nulo */
   senha: null;
   perfil: string;
+  /** Saiu o e-mail de criar a senha: a conta nova sem senha, ou o e-mail trocado sem senha */
+  convite_enviado: boolean;
 }
 
 // As cores da ficha criada junto com o acesso de fisioterapeuta (CORES_FISIO, S:1425)
@@ -270,14 +272,21 @@ export class AcessosService {
 
     if (!ficha.usuario_id) {
       if (await this.contaPorEmail(dto.email)) throw emailJaTemConta();
-      const { usuarioId } = await this.criarConta({
+      const { usuarioId, conviteEnviado } = await this.criarConta({
         nome: ficha.nome,
         email: dto.email,
         senha,
         papel: 'fisio',
         fichaId: ficha.id,
       });
-      return { criado: true, usuario_id: usuarioId, email: dto.email, senha: null, perfil: 'fisio' };
+      return {
+        criado: true,
+        usuario_id: usuarioId,
+        email: dto.email,
+        senha: null,
+        perfil: 'fisio',
+        convite_enviado: conviteEnviado,
+      };
     }
 
     const conta = await this.contaDaFicha(ficha.usuario_id);
@@ -347,6 +356,8 @@ export class AcessosService {
       email: dto.email,
       senha: null,
       perfil: vinculo?.papel ?? 'fisio',
+      // O link só sai quando o e-mail muda sem senha (o bloco acima)
+      convite_enviado: mudaEmail && !senha,
     };
   }
 

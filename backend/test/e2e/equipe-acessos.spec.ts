@@ -251,7 +251,14 @@ describe('POST /api/fisios/:id/acesso', () => {
       .set(comToken(gestora.token))
       .send({ email, senha: SENHA })
       .expect(200);
-    expect(r.body).toEqual({ criado: true, usuario_id: expect.any(String), email, senha: null, perfil: 'fisio' });
+    expect(r.body).toEqual({
+      criado: true,
+      usuario_id: expect.any(String),
+      email,
+      senha: null,
+      perfil: 'fisio',
+      convite_enviado: false,
+    });
     const token = await entrar(app, email);
     const me = await http().get('/api/me').set(comToken(token)).expect(200);
     expect(me.body).toMatchObject({ perfil: 'fisio', fisio_id: ficha.id });
@@ -277,11 +284,12 @@ describe('POST /api/fisios/:id/acesso', () => {
     const gestora = await cadastrar(app);
     const ficha = await criarFicha(app, gestora.token, { nome: 'Nina Nunca' });
     const primeiro = emailNovo('nina');
-    await http()
+    const novo = await http()
       .post(`/api/fisios/${ficha.id}/acesso`)
       .set(comToken(gestora.token))
       .send({ email: primeiro })
       .expect(200);
+    expect(novo.body).toMatchObject({ criado: true, convite_enviado: true });
     const tokenAntigo = tokenDoUltimoEmail(caixaDeSaida(app), primeiro);
     const segundo = emailNovo('nina-certo');
     const r = await http()
@@ -289,7 +297,13 @@ describe('POST /api/fisios/:id/acesso', () => {
       .set(comToken(gestora.token))
       .send({ email: segundo })
       .expect(200);
-    expect(r.body).toMatchObject({ criado: false, email: segundo, senha: null, perfil: 'fisio' });
+    expect(r.body).toMatchObject({
+      criado: false,
+      email: segundo,
+      senha: null,
+      perfil: 'fisio',
+      convite_enviado: true,
+    });
     await http().post('/api/auth/redefinir-senha').send({ token: tokenAntigo, senha: 'senha-nova-123' }).expect(410);
     const tokenNovo = tokenDoUltimoEmail(caixaDeSaida(app), segundo);
     await http().post('/api/auth/redefinir-senha').send({ token: tokenNovo, senha: 'senha-nova-123' }).expect(200);
@@ -305,7 +319,14 @@ describe('POST /api/fisios/:id/acesso', () => {
       .post(`/api/fisios/${ficha.id}/acesso`)
       .set(comToken(gestora.token))
       .send({ email: segundo })
-      .expect(200, { criado: false, usuario_id: r.body.usuario_id, email: segundo, senha: null, perfil: 'fisio' });
+      .expect(200, {
+        criado: false,
+        usuario_id: r.body.usuario_id,
+        email: segundo,
+        senha: null,
+        perfil: 'fisio',
+        convite_enviado: false,
+      });
     await entrar(app, segundo, 'senha-nova-123');
   });
 
@@ -362,7 +383,7 @@ describe('DELETE /api/fisios/:id/acesso', () => {
       .set(comToken(gestora.token))
       .send({ email: fisio.email })
       .expect(200);
-    expect(volta.body).toMatchObject({ criado: true, usuario_id: fisio.usuarioId });
+    expect(volta.body).toMatchObject({ criado: true, usuario_id: fisio.usuarioId, convite_enviado: false });
     await http()
       .get('/api/me')
       .set(comToken(await entrar(app, fisio.email)))
