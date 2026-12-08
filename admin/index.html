@@ -33,6 +33,22 @@
     .as-nota { margin-top: 10px; font-size: .78rem; }
     @media (max-width: 1100px) { .as-grade { grid-template-columns: 1fr; } }
 
+    .cr-board { display: grid; grid-template-columns: repeat(5, minmax(210px, 1fr)); gap: 12px; padding: 4px 16px 18px; overflow-x: auto; }
+    .cr-col { background: var(--bg); border-radius: 12px; padding: 10px; min-width: 210px; }
+    .cr-col > h4 { font-size: .76rem; font-weight: 800; text-transform: uppercase; letter-spacing: .6px;
+      color: var(--text-soft); display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+    .cr-col > h4 span { background: #fff; border-radius: 99px; padding: 1px 7px; font-size: .72rem; color: var(--ink); }
+    .cr-card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; margin-bottom: 8px; }
+    .cr-card b { font-size: .84rem; color: var(--ink); display: block; line-height: 1.35; }
+    .cr-card .onde { font-size: .72rem; color: var(--text-soft); margin-top: 2px; }
+    .cr-card .quem { font-size: .76rem; color: var(--text); margin-top: 7px; line-height: 1.5; }
+    .cr-card .reuniao { font-size: .74rem; font-weight: 700; color: var(--primary-dark); margin-top: 7px;
+      display: flex; align-items: center; gap: 5px; }
+    .cr-card .acoes { display: flex; gap: 6px; margin-top: 9px; align-items: center; }
+    .cr-card select { flex: 1; font-size: .74rem; padding: 5px 6px; border: 1px solid var(--line);
+      border-radius: 7px; font-family: inherit; background: #fff; }
+    .cr-card .nota { font-size: .73rem; color: var(--text-soft); font-style: italic; margin-top: 7px; }
+    .cr-vazio { font-size: .76rem; color: var(--text-soft); text-align: center; padding: 14px 6px; }
   </style>
 </head>
 <body>
@@ -69,6 +85,7 @@
         <a class="nav-item" data-sec="social" onclick="irSecao('social')"><span class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#celular"></use></svg></span>Posts · Aprovações</a>
         <a class="nav-item" data-sec="assinatura" onclick="irSecao('assinatura')"><span class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#email"></use></svg></span>Assinatura de e-mail</a>
         <a class="nav-item" data-sec="demos" onclick="irSecao('demos')"><span class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#camera"></use></svg></span>Conversas marcadas</a>
+        <a class="nav-item" data-sec="crm" onclick="irSecao('crm')"><span class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#alvo"></use></svg></span>CRM comercial</a>
         <a class="nav-item" data-sec="mapa" onclick="irSecao('mapa')"><span class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#marcador"></use></svg></span>Clínicas do mapa</a>
         <a class="nav-item" data-sec="apresentadores" onclick="irSecao('apresentadores')"><span class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#aperto"></use></svg></span>Quem apresenta</a>
         <a class="nav-item" data-sec="comissoes" onclick="irSecao('comissoes')"><span class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#porcento"></use></svg></span>Comissões</a>
@@ -279,6 +296,53 @@
                 <tbody id="demoRows"><tr><td colspan="6" class="empty">Carregando...</td></tr></tbody>
               </table>
             </div>
+          </div>
+        </div>
+
+        <!-- CRM COMERCIAL -->
+        <div data-sec-panel="crm" style="display:none;">
+          <div class="stats-grid" style="grid-template-columns:repeat(4,1fr);">
+            <div class="stat-card">
+              <div class="s-top"><span class="s-label">Reuniões marcadas</span><div class="s-ico" style="background:var(--blue-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg></div></div>
+              <div class="s-value" id="crReunioes">—</div><div class="s-delta"><span class="muted" id="crProxima"></span></div>
+            </div>
+            <div class="stat-card">
+              <div class="s-top"><span class="s-label">Apresentações feitas</span><div class="s-ico" style="background:var(--primary-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#camera"></use></svg></div></div>
+              <div class="s-value" id="crFeitas">—</div><div class="s-delta"><span class="muted">conversas já realizadas</span></div>
+            </div>
+            <div class="stat-card">
+              <div class="s-top"><span class="s-label">Clientes fechados</span><div class="s-ico" style="background:var(--green-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#aperto"></use></svg></div></div>
+              <div class="s-value" id="crClientes">—</div><div class="s-delta"><span class="muted" id="crConversao"></span></div>
+            </div>
+            <div class="stat-card">
+              <div class="s-top"><span class="s-label">No funil</span><div class="s-ico" style="background:var(--amber-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#alvo"></use></svg></div></div>
+              <div class="s-value" id="crFunil">—</div><div class="s-delta"><span class="muted">fichas em movimento</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Próximas reuniões</h3>
+              <span style="font-size:.78rem;color:var(--text-soft);" id="crAgendaSub"></span>
+            </div>
+            <div class="table-wrap" style="padding-top:8px;">
+              <table class="data">
+                <thead><tr><th>Quando</th><th>Com quem</th><th>Clínica</th><th>Contato</th><th>Situação</th></tr></thead>
+                <tbody id="crAgenda"><tr><td colspan="5" class="empty">Carregando...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:18px;">
+            <div class="card-header">
+              <h3>Funil</h3>
+              <input type="search" id="crBusca" placeholder="Clínica, cidade ou pessoa" style="font-size:.82rem;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-family:inherit;width:220px;">
+            </div>
+            <div style="padding:0 16px 10px;font-size:.82rem;color:var(--text-soft);line-height:1.6;">
+              A ficha anda sozinha quando a clínica pede o claim, marca conversa ou termina o cadastro.
+              O resto é você que move — e cada card guarda uma anotação.
+            </div>
+            <div id="crBoard" class="cr-board"><div class="empty">Carregando...</div></div>
           </div>
         </div>
 
@@ -662,6 +726,7 @@
       social: ['Posts · Aprovações', 'Conteúdo para as redes das clínicas'],
       assinatura: ['Assinatura de e-mail', 'A mesma cara em toda mensagem que sai da equipe'],
       demos: ['Conversas marcadas', 'Apresentações ao vivo, de todas as páginas'],
+      crm: ['CRM comercial', 'Do primeiro contato ao contrato fechado'],
       mapa: ['Clínicas do mapa', 'Diretório importado e quem pediu para assumir a ficha'],
       apresentadores: ['Quem apresenta', 'Cada pessoa tem página, agenda e link próprios'],
       comissoes: ['Comissões', 'O que cada indicação gerou, mês a mês'],
@@ -752,6 +817,7 @@
       carregarDemos().catch(e => console.error('conversas marcadas:', e.message));
       carregarApresentadores().catch(e => console.error('quem apresenta:', e.message));
       carregarMapa().catch(e => console.error('clínicas do mapa:', e.message));
+      carregarCrm().catch(e => console.error('CRM:', e.message));
       carregarComissoes().catch(e => console.error('comissões:', e.message));
       carregarProdutos().catch(e => console.error('loja (produtos):', e.message));
       carregarPedidos().catch(e => console.error('loja (pedidos):', e.message));
@@ -1521,6 +1587,102 @@
     const ST_DEMO = ['marcada', 'confirmada', 'feita', 'faltou', 'cancelada'];
 
 
+
+
+    /* ================= CRM COMERCIAL ================= */
+    const ETAPAS_CRM = [
+      ['contato', 'Pediu o claim'],
+      ['apresentacao', 'Apresentação'],
+      ['proposta', 'Proposta'],
+      ['cliente', 'Cliente'],
+      ['perdida', 'Não foi'],
+    ];
+    let CRM = null;
+
+    async function carregarCrm() {
+      const q = document.getElementById('crBusca').value.trim();
+      CRM = await PF.api('/api/admin/crm' + (q ? '?q=' + encodeURIComponent(q) : ''));
+      const n = e => (CRM.por_etapa.find(x => x.funil === e) || { n: 0 }).n;
+
+      document.getElementById('crReunioes').textContent = CRM.agenda.length;
+      const prox = CRM.agenda[0];
+      document.getElementById('crProxima').textContent = prox
+        ? `próxima ${PF.fmtData(prox.data)}, ${prox.hora}` : 'nenhuma à frente';
+      document.getElementById('crFeitas').textContent = CRM.feitas;
+      document.getElementById('crClientes').textContent = n('cliente');
+      const emJogo = n('contato') + n('apresentacao') + n('proposta') + n('cliente');
+      document.getElementById('crConversao').textContent = emJogo
+        ? `${Math.round(n('cliente') / emJogo * 100)}% de quem entrou no funil` : '';
+      document.getElementById('crFunil').textContent = n('contato') + n('apresentacao') + n('proposta');
+
+      document.getElementById('crAgendaSub').textContent = CRM.agenda.length
+        ? `${CRM.agenda.length} na agenda` : '';
+      document.getElementById('crAgenda').innerHTML = CRM.agenda.map(d => {
+        const zap = String(d.whatsapp || '').replace(/\D/g, '');
+        return `<tr>
+          <td><b>${PF.fmtData(d.data)}</b> · ${esc(d.hora)}</td>
+          <td style="font-weight:600;">${esc(d.apresentador || '—')}</td>
+          <td>${d.clinica_nome
+            ? `<a href="/clinicas/${esc(d.slug)}" target="_blank" style="color:var(--primary-dark);font-weight:600;">${esc(d.clinica_nome)}</a>
+               <div class="p-sub" style="font-size:.72rem;color:var(--text-soft);">${esc(String(d.cidade || '').replace('/', ' - '))}</div>`
+            : '<span style="color:var(--text-soft);">veio da página de apresentação</span>'}</td>
+          <td style="font-size:.8rem;line-height:1.6;"><b>${esc(d.nome)}</b><br>
+            <a href="mailto:${esc(d.email)}" style="color:var(--primary-dark);">${esc(d.email)}</a>
+            ${zap ? `· <a href="https://wa.me/55${zap}" target="_blank" style="color:var(--primary-dark);">${esc(d.whatsapp)}</a>` : ''}</td>
+          <td><span class="badge ${d.status === 'confirmada' ? 'green' : 'blue'}">${esc(d.status)}</span></td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="5" class="empty">Nenhuma reunião marcada.</td></tr>';
+
+      document.getElementById('crBoard').innerHTML = ETAPAS_CRM.map(([etapa, titulo]) => {
+        const cards = CRM.cards.filter(c => c.funil === etapa);
+        return `<div class="cr-col">
+          <h4>${esc(titulo)} <span>${cards.length}</span></h4>
+          ${cards.map(cardCrm).join('') || '<div class="cr-vazio">vazio</div>'}
+        </div>`;
+      }).join('');
+    }
+
+    function cardCrm(c) {
+      const zap = String(c.claim_telefone || '').replace(/\D/g, '');
+      return `<div class="cr-card">
+        <b>${esc(c.nome)}</b>
+        <div class="onde">${esc(String(c.cidade || '').replace('/', ' - '))}</div>
+        ${c.claim_nome ? `<div class="quem">${esc(c.claim_nome)}${c.claim_cargo ? ` · ${esc(c.claim_cargo)}` : ''}<br>
+          <a href="mailto:${esc(c.claim_email)}" style="color:var(--primary-dark);">${esc(c.claim_email || '')}</a>
+          ${zap ? `<br><a href="https://wa.me/55${zap}" target="_blank" style="color:var(--primary-dark);">${esc(c.claim_telefone)}</a>` : ''}</div>` : ''}
+        ${c.demo_data ? `<div class="reuniao">${ICO('agenda')} ${PF.fmtData(c.demo_data)} ${esc(c.demo_hora || '')}
+          ${c.demo_apresentador ? '· ' + esc(c.demo_apresentador) : ''}</div>` : ''}
+        ${c.clinica_nome ? `<div class="reuniao" style="color:var(--green);">${ICO('confirmado')} conta criada</div>` : ''}
+        ${c.obs ? `<div class="nota">${esc(c.obs)}</div>` : ''}
+        <div class="acoes">
+          <select onchange="moverCrm('${c.id}', this.value)">
+            ${ETAPAS_CRM.map(([e, rotulo]) => `<option value="${e}"${e === c.funil ? ' selected' : ''}>${rotulo}</option>`).join('')}
+          </select>
+          <button class="btn btn-ghost btn-sm" onclick="anotarCrm('${c.id}')" title="Anotação">${ICO('editar')}</button>
+          <a class="btn btn-ghost btn-sm" href="/clinicas/${esc(c.slug)}" target="_blank" title="Ver a ficha">${ICO('externo')}</a>
+        </div>
+      </div>`;
+    }
+
+    async function moverCrm(id, funil) {
+      try { await PF.api('/api/admin/crm/' + id, { method: 'PUT', body: { funil } });
+        App.toast('Card movido'); await carregarCrm(); }
+      catch (e) { App.toast(e.message, 'error'); await carregarCrm(); }
+    }
+
+    async function anotarCrm(id) {
+      const card = CRM.cards.find(c => c.id === id);
+      const obs = prompt(`Anotação sobre ${card.nome}:`, card.obs || '');
+      if (obs === null) return;
+      try { await PF.api('/api/admin/crm/' + id, { method: 'PUT', body: { obs } });
+        App.toast('Anotado'); await carregarCrm(); }
+      catch (e) { App.toast(e.message, 'error'); }
+    }
+
+    let timerCrm = null;
+    document.getElementById('crBusca').addEventListener('input', () => {
+      clearTimeout(timerCrm); timerCrm = setTimeout(() => carregarCrm(), 350);
+    });
 
     /* ================= CLÍNICAS DO MAPA ================= */
     const ST_MAPA = { nova: ['gray', 'sem dono'], claim_pendente: ['amber', 'claim pedido'],

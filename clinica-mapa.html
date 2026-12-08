@@ -59,6 +59,31 @@
     .form-claim .btn { width: 100%; justify-content: center; padding: 13px; }
     .cm-aviso { font-size: .76rem; color: var(--text-soft); line-height: 1.6; margin-top: 10px; text-align: center; }
 
+    .cm-abas { display: flex; gap: 6px; background: var(--bg); border-radius: 12px; padding: 4px; margin-bottom: 16px; }
+    .cm-abas button { flex: 1; border: none; background: none; border-radius: 9px; padding: 9px 8px; cursor: pointer;
+      font-family: inherit; font-size: .84rem; font-weight: 700; color: var(--text-soft); }
+    .cm-abas button.on { background: #fff; color: var(--ink); box-shadow: var(--shadow); }
+
+    .cm-pessoas { display: grid; gap: 8px; margin: 14px 0; }
+    .cm-pessoa { display: flex; gap: 11px; align-items: center; border: 1px solid var(--line); border-radius: 12px;
+      padding: 10px 12px; cursor: pointer; background: #fff; text-align: left; font-family: inherit; width: 100%; }
+    .cm-pessoa:hover { border-color: var(--primary); }
+    .cm-pessoa.on { border-color: var(--primary); background: var(--primary-soft); }
+    .cm-pessoa .av { width: 38px; height: 38px; border-radius: 50%; flex: none; display: grid; place-items: center;
+      background: var(--primary); color: #fff; font-weight: 800; overflow: hidden; }
+    .cm-pessoa .av img { width: 100%; height: 100%; object-fit: cover; }
+    .cm-pessoa b { display: block; font-size: .9rem; color: var(--ink); }
+    .cm-pessoa span { font-size: .76rem; color: var(--text-soft); }
+
+    .cm-dias { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 4px; max-height: 260px; overflow-y: auto; }
+    .cm-dia b { font-size: .78rem; font-weight: 800; color: var(--ink); }
+    .cm-dia b::first-letter { text-transform: uppercase; }
+    .cm-horas { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .cm-horas button { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 7px 11px;
+      font-family: inherit; font-size: .82rem; font-weight: 600; color: var(--text); cursor: pointer; }
+    .cm-horas button:hover { border-color: var(--primary); color: var(--primary-dark); }
+    .cm-horas button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+
     .cm-pronto { text-align: center; }
     .cm-pronto .i { width: 40px; height: 40px; color: var(--green); }
     .cm-pronto h3 { font-size: 1.05rem; font-weight: 800; color: var(--ink); margin: 10px 0 6px; }
@@ -179,8 +204,13 @@
       }
       caixa.innerHTML = `
         <h2>É a sua clínica?</h2>
-        <p class="ajuda">Assuma a ficha e ela vira a sua conta no PerFisio — com os dados que já temos
-          preenchidos, sem começar do zero.</p>
+        <p class="ajuda">Assuma a ficha e ela vira a sua conta no PerFisio — ou converse antes com alguém
+          do time, que mostra o sistema com o seu caso na frente.</p>
+        <div class="cm-abas" id="abas">
+          <button type="button" class="on" data-aba="assumir">Assumir agora</button>
+          <button type="button" data-aba="conversar">Ver funcionando antes</button>
+        </div>
+        <div id="painelAssumir">
         <ul class="cm-lista">
           <li>${ICO('check')} Agenda, prontuário eletrônico e financeiro</li>
           <li>${ICO('check')} Perfil público para quem procura fisioterapeuta na sua região</li>
@@ -194,8 +224,154 @@
           <div><label for="kObs">Algo a corrigir na ficha?</label><textarea id="kObs" placeholder="Nome errado, mudou de endereço, telefone novo..."></textarea></div>
           <button class="btn btn-primary" type="submit" id="btnClaim">É a minha clínica</button>
         </form>
-        <p class="cm-aviso">Sem cartão e sem compromisso. A conta só existe depois que você confirmar o e-mail.</p>`;
+        <p class="cm-aviso">Sem cartão e sem compromisso. A conta só existe depois que você confirmar o e-mail.</p>
+        </div>
+        <div id="painelConversar" style="display:none;"></div>`;
       document.getElementById('form').addEventListener('submit', enviar);
+      document.getElementById('abas').addEventListener('click', e => {
+        const b = e.target.closest('button[data-aba]');
+        if (!b) return;
+        document.querySelectorAll('#abas button').forEach(x => x.classList.toggle('on', x === b));
+        const conversar = b.dataset.aba === 'conversar';
+        document.getElementById('painelAssumir').style.display = conversar ? 'none' : '';
+        document.getElementById('painelConversar').style.display = conversar ? '' : 'none';
+        if (conversar) montarConversa();
+      });
+    }
+
+    /* ---------- ver funcionando antes: a clínica escolhe com quem falar ----------
+       As pessoas vêm do cadastro do PerFisio (as mesmas das páginas /fale-com).
+       Escolhida a pessoa, a agenda dela abre aqui mesmo, em horários clicáveis. */
+    let PESSOAS = null, pessoaSel = null, agenda = null, horarioSel = null;
+
+    async function montarConversa() {
+      const box = document.getElementById('painelConversar');
+      if (PESSOAS) return desenharConversa();
+      box.innerHTML = '<p class="ajuda">Carregando quem pode te mostrar...</p>';
+      try { PESSOAS = await (await fetch('/api/public/apresentadores')).json(); }
+      catch (e) { PESSOAS = []; }
+      if (!PESSOAS.length) {
+        box.innerHTML = `<p class="ajuda">Ninguém com agenda aberta agora.
+          <a href="/fale-com-a-mari" style="color:var(--primary-dark);font-weight:700;">Fale com a gente</a>.</p>`;
+        return;
+      }
+      pessoaSel = PESSOAS[0];
+      desenharConversa();
+      carregarAgenda();
+    }
+
+    function desenharConversa() {
+      const box = document.getElementById('painelConversar');
+      box.innerHTML = `
+        <p class="ajuda">Escolha com quem você quer falar. São ${esc(String(pessoaSel.duracao))} minutos por vídeo,
+          com o sistema aberto no caso da sua clínica.</p>
+        <div class="cm-pessoas" id="pessoas">
+          ${PESSOAS.map(p => `
+            <button type="button" class="cm-pessoa${p.slug === pessoaSel.slug ? ' on' : ''}" data-quem="${esc(p.slug)}">
+              <span class="av">${p.foto ? `<img src="${esc(p.foto)}" alt="">` : esc((p.nome[0] || 'P').toUpperCase())}</span>
+              <span><b>${esc(p.nome)}</b><span>${esc(p.papel || (p.fisioterapeuta ? 'fisioterapeuta' : 'time do PerFisio'))}</span></span>
+            </button>`).join('')}
+        </div>
+        <div id="horarios"><p class="ajuda">Carregando a agenda...</p></div>`;
+      document.getElementById('pessoas').addEventListener('click', e => {
+        const b = e.target.closest('[data-quem]');
+        if (!b) return;
+        pessoaSel = PESSOAS.find(p => p.slug === b.dataset.quem);
+        horarioSel = null; agenda = null;
+        desenharConversa();
+        carregarAgenda();
+      });
+      if (agenda) desenharHorarios();
+    }
+
+    async function carregarAgenda() {
+      try { agenda = await (await fetch(`/api/public/apresentadores/${encodeURIComponent(pessoaSel.slug)}/agenda`)).json(); }
+      catch (e) { agenda = null; }
+      desenharHorarios();
+    }
+
+    /* os próximos dias com vaga, já sem o que passou e sem o que foi reservado */
+    function diasLivres() {
+      if (!agenda) return [];
+      const ocupado = new Set((agenda.ocupados || []).map(o => `${o.data} ${o.hora}`));
+      const dias = [];
+      const hoje = new Date();
+      for (let i = 0; i < 30 && dias.length < 6; i++) {
+        const d = new Date(hoje.getTime() + i * 86400e3);
+        if (!agenda.dias.includes(d.getDay())) continue;
+        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const horas = agenda.horas.filter(h => !ocupado.has(`${iso} ${h}`) && `${iso} ${h}` >= agenda.agora);
+        if (horas.length) dias.push({ iso, horas: horas.slice(0, 8) });
+      }
+      return dias;
+    }
+
+    function desenharHorarios() {
+      const box = document.getElementById('horarios');
+      if (!box) return;
+      const dias = diasLivres();
+      if (!dias.length) {
+        box.innerHTML = `<p class="ajuda">A agenda ${esc(pessoaSel.artigo === 'o' ? 'dele' : 'dela')} está cheia nos próximos dias.
+          <a href="/fale-com/${esc(pessoaSel.slug)}" style="color:var(--primary-dark);font-weight:700;">Ver a agenda completa</a>.</p>`;
+        return;
+      }
+      box.innerHTML = `
+        <div class="cm-dias">
+          ${dias.map(d => `
+            <div class="cm-dia">
+              <b>${new Date(d.iso + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</b>
+              <div class="cm-horas">
+                ${d.horas.map(h => `<button type="button" data-quando="${d.iso} ${h}"${horarioSel === `${d.iso} ${h}` ? ' class="on"' : ''}>${h}</button>`).join('')}
+              </div>
+            </div>`).join('')}
+        </div>
+        <form class="form-claim" id="formDemo" style="margin-top:14px;">
+          <div><label for="dNome">Seu nome *</label><input type="text" id="dNome" autocomplete="name" required></div>
+          <div><label for="dEmail">E-mail *</label><input type="email" id="dEmail" autocomplete="email" required></div>
+          <div><label for="dTel">WhatsApp *</label><input type="tel" id="dTel" autocomplete="tel" required></div>
+          <button class="btn btn-primary" type="submit" id="btnDemo">Marcar a apresentação</button>
+        </form>
+        <p class="cm-aviso">Horário de Brasília. O link da chamada chega por e-mail.</p>`;
+      box.querySelector('.cm-dias').addEventListener('click', e => {
+        const b = e.target.closest('[data-quando]');
+        if (!b) return;
+        horarioSel = b.dataset.quando;
+        box.querySelectorAll('[data-quando]').forEach(x => x.classList.toggle('on', x === b));
+      });
+      document.getElementById('formDemo').addEventListener('submit', marcarDemo);
+    }
+
+    async function marcarDemo(e) {
+      e.preventDefault();
+      if (!horarioSel) { App.toast('Escolha um horário', 'error'); return; }
+      const btn = document.getElementById('btnDemo');
+      const val = id => document.getElementById(id).value.trim();
+      const [data, hora] = horarioSel.split(' ');
+      btn.disabled = true; btn.textContent = 'Marcando...';
+      try {
+        const r = await fetch(`/api/public/apresentadores/${encodeURIComponent(pessoaSel.slug)}/agendar`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nome: val('dNome'), email: val('dEmail'), whatsapp: val('dTel'),
+            data, hora, cidade: C.cidade, clinica_mapa: C.slug, interesse: `Ficha ${C.nome}` }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.erro || 'Não consegui marcar');
+        document.getElementById('caixa').innerHTML = `
+          <div class="cm-pronto">
+            ${ICO('confirmado')}
+            <h3>Conversa marcada</h3>
+            <p>${esc(pessoaSel.artigo === 'o' ? 'O' : 'A')} ${esc(pessoaSel.nome)} te encontra em
+               <b>${esc(d.quando)}, às ${esc(d.hora)}</b> (horário de Brasília).
+               A confirmação e o link da chamada foram para o seu e-mail.</p>
+            <div class="cm-codigo">${esc(d.codigo)}</div>
+            <p class="cm-aviso">Se quiser adiantar, dá para
+              <a href="#" onclick="location.reload();return false;" style="color:var(--primary-dark);font-weight:700;">assumir a ficha</a>
+              antes da conversa — a conta é grátis.</p>
+          </div>`;
+      } catch (erro) {
+        App.toast(erro.message, 'error');
+        btn.disabled = false; btn.textContent = 'Marcar a apresentação';
+      }
     }
 
     async function enviar(e) {

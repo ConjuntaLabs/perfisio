@@ -477,6 +477,17 @@ CREATE INDEX IF NOT EXISTS clinicas_mapa_cidade_idx ON clinicas_mapa (cidade, no
 CREATE INDEX IF NOT EXISTS clinicas_mapa_uf_idx ON clinicas_mapa (uf, cidade);
 CREATE INDEX IF NOT EXISTS clinicas_mapa_status_idx ON clinicas_mapa (status, criado_em DESC);
 CREATE INDEX IF NOT EXISTS clinicas_mapa_nome_idx ON clinicas_mapa (lower(nome));
+-- o funil do comercial: a mesma ficha anda de "sem dono" até "cliente", e cada
+-- passo é marcado sozinho pelo que a clínica faz (pediu claim, marcou conversa,
+-- terminou o cadastro). O superadmin move à mão o que a vida não marcar.
+ALTER TABLE clinicas_mapa ADD COLUMN IF NOT EXISTS funil text NOT NULL DEFAULT 'nova';
+ALTER TABLE clinicas_mapa ADD COLUMN IF NOT EXISTS responsavel_id uuid REFERENCES apresentadores(id) ON DELETE SET NULL;
+ALTER TABLE clinicas_mapa ADD COLUMN IF NOT EXISTS obs text;
+ALTER TABLE clinicas_mapa ADD COLUMN IF NOT EXISTS atualizado_em timestamptz NOT NULL DEFAULT now();
+CREATE INDEX IF NOT EXISTS clinicas_mapa_funil_idx ON clinicas_mapa (funil, atualizado_em DESC);
+-- a conversa marcada pela ficha fica amarrada a ela (é o que o CRM mostra)
+ALTER TABLE demos ADD COLUMN IF NOT EXISTS clinica_mapa_id uuid REFERENCES clinicas_mapa(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS demos_clinica_mapa_idx ON demos (clinica_mapa_id);
 -- apresentações do PerFisio na agenda da Mari (página /fale-com-a-mari)
 CREATE TABLE IF NOT EXISTS demos (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -3833,6 +3844,10 @@ app.post('/api/public/clinicas-mapa/:slug/claim', async (req, res) => {
     [ficha.id, codigo, nome, email, telefone, String(b.cargo || '').trim() || null,
       String(b.obs || '').trim() || null]);
 
+  await pool.query(`
+    UPDATE clinicas_mapa SET funil = CASE WHEN funil IN ('apresentacao', 'cliente') THEN funil ELSE 'contato' END,
+      atualizado_em = now() WHERE id = $1`, [ficha.id]).catch(() => {});
+
   const paraEquipe = (process.env.SUPERADMIN_EMAIL || '').toLowerCase();
   if (paraEquipe) {
     await enviarEmail({
@@ -3862,7 +3877,7 @@ async function fecharClaim(clinicaId, codigo) {
   if (!codigo) return null;
   try {
     const r = await pool.query(`
-      UPDATE clinicas_mapa SET status = 'claimada', clinica_id = $2
+      UPDATE clinicas_mapa SET status = 'claimada', clinica_id = $2, funil = 'cliente', atualizado_em = now()
       WHERE upper(claim_codigo) = upper($1) AND status <> 'claimada'
       RETURNING id, nome, telefone, endereco, cidade`, [String(codigo), clinicaId]);
     if (!r.rowCount) return null;
@@ -3898,6 +3913,72 @@ app.get('/api/admin/clinicas-mapa', superauth, async (req, res) => {
   const porUf = await pool.query(`
     SELECT uf, count(*)::int AS n FROM clinicas_mapa WHERE coalesce(uf,'') <> '' GROUP BY uf ORDER BY n DESC LIMIT 10`);
   res.json({ clinicas: lista.rows, numeros: numeros.rows, por_uf: porUf.rows });
+});
+
+/* ---- CRM do comercial ----
+   O mesmo diretório visto como funil: cada ficha é um card, e o que a clínica
+   faz sozinha (pedir o claim, marcar conversa, terminar o cadastro) move o
+   card. O resto é a equipe que move. */
+const ETAPAS = ['nova', 'contato', 'apresentacao', 'proposta', 'cliente', 'perdida'];
+
+app.get('/api/admin/crm', superauth, async (req, res) => {
+  const where = [`m.funil <> 'nova'`]; const vals = [];
+  if (req.query.tudo === '1') where.length = 0;
+  if (req.query.responsavel) { vals.push(req.query.responsavel); where.push(`m.responsavel_id = $${vals.length}`); }
+  if (req.query.q) {
+    vals.push('%' + String(req.query.q).trim() + '%');
+    where.push(`(m.nome ILIKE $${vals.length} OR m.cidade ILIKE $${vals.length} OR m.claim_nome ILIKE $${vals.length})`);
+  }
+  const filtro = where.length ? 'WHERE ' + where.join(' AND ') : '';
+
+  /* cada card leva junto a conversa mais próxima: é o que a equipe precisa
+     ver sem abrir nada ("quem fala com quem, quando") */
+  const cards = await pool.query(`
+    SELECT ${MAPA_COLS}, m.funil, m.obs, m.atualizado_em, m.responsavel_id,
+           m.claim_nome, m.claim_email, m.claim_telefone, m.claim_cargo, m.claim_em,
+           a.nome AS responsavel_nome, c.nome AS clinica_nome,
+           d.codigo AS demo_codigo, to_char(d.data, 'YYYY-MM-DD') AS demo_data, d.hora AS demo_hora,
+           d.status AS demo_status, da.nome AS demo_apresentador
+    FROM clinicas_mapa m
+    LEFT JOIN apresentadores a ON a.id = m.responsavel_id
+    LEFT JOIN clinicas c ON c.id = m.clinica_id
+    LEFT JOIN LATERAL (
+      SELECT d.* FROM demos d WHERE d.clinica_mapa_id = m.id
+      ORDER BY (d.status = 'cancelada'), d.data DESC, d.hora DESC LIMIT 1
+    ) d ON true
+    LEFT JOIN apresentadores da ON da.id = d.apresentador_id
+    ${filtro}
+    ORDER BY m.atualizado_em DESC LIMIT 400`, vals);
+
+  const porEtapa = await pool.query(`SELECT funil, count(*)::int AS n FROM clinicas_mapa GROUP BY funil`);
+  const hoje = momentoSP().data;
+  const agenda = await pool.query(`
+    SELECT d.codigo, to_char(d.data, 'YYYY-MM-DD') AS data, d.hora, d.nome, d.email, d.whatsapp, d.status,
+           a.nome AS apresentador, m.nome AS clinica_nome, m.cidade, m.slug
+    FROM demos d LEFT JOIN apresentadores a ON a.id = d.apresentador_id
+    LEFT JOIN clinicas_mapa m ON m.id = d.clinica_mapa_id
+    WHERE d.status IN ('marcada', 'confirmada') AND d.data >= $1
+    ORDER BY d.data, d.hora LIMIT 60`, [hoje]);
+  const feitas = await pool.query(
+    `SELECT count(*)::int AS n FROM demos WHERE status = 'feita'`);
+
+  res.json({ cards: cards.rows, por_etapa: porEtapa.rows, agenda: agenda.rows, feitas: feitas.rows[0].n });
+});
+
+app.put('/api/admin/crm/:id', superauth, async (req, res) => {
+  const b = req.body || {};
+  const sets = []; const vals = [req.params.id];
+  if (b.funil !== undefined) {
+    if (!ETAPAS.includes(b.funil)) return res.status(400).json({ erro: 'Etapa inválida' });
+    vals.push(b.funil); sets.push(`funil=$${vals.length}`);
+  }
+  if (b.responsavel_id !== undefined) { vals.push(b.responsavel_id || null); sets.push(`responsavel_id=$${vals.length}`); }
+  if (b.obs !== undefined) { vals.push(String(b.obs || '').trim() || null); sets.push(`obs=$${vals.length}`); }
+  if (!sets.length) return res.status(400).json({ erro: 'Nada para alterar' });
+  const r = await pool.query(
+    `UPDATE clinicas_mapa SET ${sets.join(', ')}, atualizado_em = now() WHERE id=$1 RETURNING id, funil`, vals);
+  if (!r.rowCount) return res.status(404).json({ erro: 'Ficha não encontrada' });
+  res.json(r.rows[0]);
 });
 
 app.put('/api/admin/clinicas-mapa/:id', superauth, async (req, res) => {
@@ -4017,6 +4098,11 @@ const htmlDemoParaFisio = (ap, d) => `
 
 async function marcarConversa(ap, req, res) {
   const b = req.body || {};
+  // veio da ficha de uma clínica do diretório? a conversa fica amarrada a ela
+  const ficha = b.clinica_mapa
+    ? (await pool.query(`SELECT id, nome, cidade FROM clinicas_mapa WHERE slug = $1 AND status <> 'oculta'`,
+        [String(b.clinica_mapa)])).rows[0] || null
+    : null;
   const nome = String(b.nome || '').trim();
   const email = String(b.email || '').trim().toLowerCase();
   const whatsapp = String(b.whatsapp || '').trim();
@@ -4045,14 +4131,16 @@ async function marcarConversa(ap, req, res) {
     const codigo = 'DEMO-' + Math.random().toString(36).slice(2, 7).toUpperCase();
     try {
       const r = await pool.query(
-        `INSERT INTO demos (codigo, nome, email, whatsapp, crefito, cidade, interesse, obs, data, hora, origem, apresentador_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+        `INSERT INTO demos (codigo, nome, email, whatsapp, crefito, cidade, interesse, obs, data, hora, origem,
+           apresentador_id, clinica_mapa_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
          ON CONFLICT (codigo) DO NOTHING
          RETURNING id, codigo, nome, email, whatsapp, crefito, cidade, interesse, obs,
                    to_char(data, 'YYYY-MM-DD') AS data, hora`,
         [codigo, nome, email, whatsapp, String(b.crefito || '').trim() || null,
           String(b.cidade || '').trim() || null, String(b.interesse || '').trim() || null,
-          String(b.obs || '').trim() || null, data, hora, String(b.origem || '').trim() || null, ap.id]);
+          String(b.obs || '').trim() || null, data, hora,
+          String(b.origem || '').trim() || (ficha ? 'clinicas' : null), ap.id, ficha ? ficha.id : null]);
       if (r.rowCount) demo = r.rows[0];
     } catch (e) {
       // o índice único guarda o horário de cada pessoa: dois cliques no mesmo minuto não viram duas conversas
@@ -4064,7 +4152,8 @@ async function marcarConversa(ap, req, res) {
 
   if (ap.email) {
     await enviarEmail({
-      para: ap.email, assunto: `Apresentação marcada: ${demo.nome} · ${demo.data} ${demo.hora}`,
+      para: ap.email,
+      assunto: `Apresentação marcada: ${ficha ? ficha.nome + ' · ' : ''}${demo.nome} · ${demo.data} ${demo.hora}`,
       html: htmlDemoParaApresentador(ap, demo),
     }).catch(e => console.error('aviso da demo falhou:', e.message));
   }
@@ -4072,6 +4161,15 @@ async function marcarConversa(ap, req, res) {
     para: demo.email, assunto: `Conversa com ${ap.artigo} ${ap.nome} marcada — ${dataPorExtenso(demo.data)}, ${demo.hora}`,
     html: htmlDemoParaFisio(ap, demo),
   }).catch(e => console.error('confirmação da demo falhou:', e.message));
+
+  /* a conversa marcada é o passo seguinte do funil: a ficha anda sozinha e já
+     fica com o nome de quem vai apresentar */
+  if (ficha) {
+    await pool.query(`
+      UPDATE clinicas_mapa SET funil = CASE WHEN funil IN ('cliente', 'perdida') THEN funil ELSE 'apresentacao' END,
+        responsavel_id = coalesce(responsavel_id, $2), atualizado_em = now()
+      WHERE id = $1`, [ficha.id, ap.id]).catch(e => console.error('funil não andou:', e.message));
+  }
 
   // UTC para o convite .ics que o fisioterapeuta baixa (Brasília é UTC-3 o ano todo)
   const emUTC = minutos => new Date(new Date(`${demo.data}T${demo.hora}:00-03:00`).getTime() + minutos * 60000)
@@ -4082,6 +4180,14 @@ async function marcarConversa(ap, req, res) {
     inicio_utc: emUTC(0), fim_utc: emUTC(ap.duracao),
   });
 }
+
+/* ---- quem pode apresentar: a clínica escolhe com quem quer falar ---- */
+app.get('/api/public/apresentadores', async (req, res) => {
+  const r = await pool.query(`
+    SELECT a.slug, a.nome, a.artigo, a.papel, a.fisioterapeuta, a.foto_url, a.duracao, a.frase
+    FROM apresentadores a WHERE a.ativo ORDER BY a.criado_em`);
+  res.json(r.rows.map(a => ({ ...a, foto: a.foto_url || null })));
+});
 
 /* ---- agenda pública, por pessoa ---- */
 app.get('/api/public/apresentadores/:slug/agenda', async (req, res) => {
@@ -5918,14 +6024,26 @@ app.use(express.static(ROOT, {
   },
 }));
 
+/* A casca do 404 é uma página da raiz, e ela carrega CSS por caminho relativo.
+   Num endereço com subpasta (/clinicas/sei-la) isso virava /clinicas/assets/... e
+   a pessoa via a página sem estilo nenhum. O <base> devolve a raiz. */
+async function pagina404(res, arquivo) {
+  try {
+    const html = await lerPagina(arquivo);
+    res.status(404).type('html').send(html.replace('<head>', '<head>\n  <base href="/">'));
+  } catch (e) {
+    res.status(404).sendFile(path.join(ROOT, arquivo));
+  }
+}
+
 app.use(async (req, res) => {
   if (!hostDoSistema(req.headers.host)) {
     try {
       const id = await clinicaDoHost(req.headers.host);
-      if (id) return res.status(404).sendFile(path.join(ROOT, 'clinica.html'));
+      if (id) return pagina404(res, 'clinica.html');
     } catch (e) { /* cai no fallback padrão */ }
   }
-  res.status(404).sendFile(path.join(ROOT, 'index.html'));
+  await pagina404(res, 'index.html');
 });
 
 /* último recurso: erro em qualquer rota vira resposta, nunca silêncio */
