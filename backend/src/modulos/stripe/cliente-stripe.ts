@@ -2,8 +2,9 @@
 // adaptador HTTP (`ClienteStripeHttp`, fetch puro, sem o pacote `stripe`). Os
 // testes trocam a porta por uma Stripe em memória (test/apoio/stripe.ts).
 //
-// Só o que a P5 usa: preços, clientes, o Checkout da assinatura, o portal e
-// as assinaturas. A P6 acrescenta o Checkout avulso (loja e cursos).
+// A P5 usa os preços, os clientes, o Checkout da assinatura, o portal e as
+// assinaturas; a P6, o Checkout avulso (a loja e os cursos) e a leitura da
+// sessão dele (a rotina das inscrições pendentes).
 
 /** Um item da assinatura: o preço (pelo lookup_key) e a quantidade */
 export interface ItemDaAssinatura {
@@ -51,6 +52,49 @@ export interface NovoCheckoutDeAssinatura {
   cancelado: string;
 }
 
+/** O dono do pagamento avulso: vai no metadata da sessão e do pagamento, e é a chave da idempotência */
+export interface DonoDoPagamento {
+  tipo: 'pedido_id' | 'inscricao_id';
+  id: string;
+}
+
+/** Uma linha do Checkout avulso: o preço da unidade em centavos (BRL) */
+export interface LinhaDoCheckout {
+  nome: string;
+  descricao?: string;
+  centavos: number;
+  quantidade: number;
+}
+
+/** O Checkout avulso (`mode: 'payment'`) da loja e dos cursos (docs/desenho.md, 4, P5, "Métodos de pagamento") */
+export interface NovoCheckoutAvulso {
+  dono: DonoDoPagamento;
+  email: string;
+  linhas: LinhaDoCheckout[];
+  /** STRIPE_METODOS_AVULSOS: card, pix, boleto */
+  metodos: readonly string[];
+  /** A sessão vence aqui (1 hora) */
+  expiraEm: Date;
+  /** O boleto vence em tantos dias (a vaga segura até o vencimento + 1 dia) */
+  diasDoBoleto: number;
+  sucesso: string;
+  cancelado: string;
+}
+
+/** A sessão do Checkout como a Stripe devolve (só os campos que a API lê) */
+export interface SessaoDeCheckout {
+  id: string;
+  url?: string | null;
+  mode?: string | null;
+  /** open | complete | expired */
+  status?: string | null;
+  /** paid | unpaid | no_payment_required */
+  payment_status?: string | null;
+  amount_total?: number | null;
+  currency?: string | null;
+  metadata?: Record<string, string> | null;
+}
+
 /** A mudança num item: o `id` de um item que existe (quantidade ou remoção), ou o `price` de um novo */
 export interface MudancaDeItem {
   id?: string;
@@ -93,6 +137,10 @@ export abstract class ClienteStripe {
   abstract alterarAssinatura(id: string, itens: MudancaDeItem[]): Promise<AssinaturaStripe>;
   /** Cancela já; null se a Stripe não conhece a assinatura */
   abstract cancelarAssinatura(id: string): Promise<AssinaturaStripe | null>;
+  /** O Checkout avulso (loja e cursos), com Idempotency-Key pelo dono */
+  abstract criarCheckoutAvulso(novo: NovoCheckoutAvulso): Promise<{ id: string; url: string | null }>;
+  /** A sessão do Checkout, ou null se a Stripe não a conhece */
+  abstract lerSessaoDeCheckout(id: string): Promise<SessaoDeCheckout | null>;
 }
 
 export type ValorDoFormulario =
@@ -225,6 +273,41 @@ export class ClienteStripeHttp extends ClienteStripe {
 
   async cancelarAssinatura(id: string): Promise<AssinaturaStripe | null> {
     return this.semAchar(() => this.chamar<AssinaturaStripe>('DELETE', `/v1/subscriptions/${encodeURIComponent(id)}`));
+  }
+
+  criarCheckoutAvulso(novo: NovoCheckoutAvulso): Promise<{ id: string; url: string | null }> {
+    const metadata = { [novo.dono.tipo]: novo.dono.id };
+    return this.chamar(
+      'POST',
+      '/v1/checkout/sessions',
+      {
+        mode: 'payment',
+        locale: 'pt-BR',
+        customer_email: novo.email,
+        payment_method_types: [...novo.metodos],
+        ...(novo.metodos.includes('boleto')
+          ? { payment_method_options: { boleto: { expires_after_days: novo.diasDoBoleto } } }
+          : {}),
+        line_items: novo.linhas.map((linha) => ({
+          quantity: linha.quantidade,
+          price_data: {
+            currency: 'brl',
+            unit_amount: linha.centavos,
+            product_data: { name: linha.nome, ...(linha.descricao ? { description: linha.descricao } : {}) },
+          },
+        })),
+        metadata,
+        payment_intent_data: { metadata },
+        expires_at: Math.floor(novo.expiraEm.getTime() / 1000),
+        success_url: novo.sucesso,
+        cancel_url: novo.cancelado,
+      },
+      `perfisio-checkout-${novo.dono.tipo}-${novo.dono.id}`,
+    );
+  }
+
+  async lerSessaoDeCheckout(id: string): Promise<SessaoDeCheckout | null> {
+    return this.semAchar(() => this.chamar<SessaoDeCheckout>('GET', `/v1/checkout/sessions/${encodeURIComponent(id)}`));
   }
 
   /** O 404 da Stripe (resource_missing) vira null */

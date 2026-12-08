@@ -10,9 +10,17 @@ export interface EventosDeGancho {
   /**
    * Uma clínica nasceu, com a ficha e a conta do gestor (o cadastro, o
    * Google, o admin). A P2 faz os slugs da clínica e da ficha; a P4, os
-   * pacotes de exemplo. Disparado com o contexto já na clínica nova.
+   * pacotes de exemplo; a P6, a indicação (de quem veio a clínica: só o
+   * cadastro e o Google mandam `indicacao`). Disparado no escopo da
+   * plataforma.
    */
-  'clinica-criada': { clinicaId: string; fichaId: string; usuarioId: string };
+  'clinica-criada': {
+    clinicaId: string;
+    fichaId: string;
+    usuarioId: string;
+    /** O e-mail do cadastro e o ?ref guardado no navegador (o slug de quem apresentou) */
+    indicacao?: { email: string; ref: string | null };
+  };
   /**
    * Uma conta da equipe passou a ter o e-mail verificado (o link, o Google,
    * a senha criada pelo link). A P2 liga a ela os convites que esperavam

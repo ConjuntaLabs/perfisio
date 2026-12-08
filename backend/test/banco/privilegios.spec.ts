@@ -57,6 +57,18 @@ const PRIVILEGIOS_DE_TABELA: Record<string, string[]> = {
   notificacoes: ['DELETE', 'INSERT', 'SELECT'],
   // P5: o evento da Stripe nunca se apaga; o UPDATE é por coluna (só o resultado)
   stripe_eventos: ['INSERT', 'SELECT'],
+  // P6: o pedido e a inscrição não se apagam (o histórico do pagamento); só o
+  // estado e o pagamento mudam (por coluna). O item do pedido nunca muda
+  pedidos: ['INSERT', 'SELECT'],
+  pedido_itens: ['INSERT', 'SELECT'],
+  inscricoes: ['INSERT', 'SELECT'],
+  // P6: a presença sai em cascata com o encontro (a FK, como o dono); a API só marca
+  presencas: ['INSERT', 'SELECT'],
+  // P6: a candidatura não se apaga; só a situação e o visto mudam
+  candidaturas: ['INSERT', 'SELECT'],
+  // P6: a conversa marcada e a comissão não se apagam; só a situação muda
+  demos: ['INSERT', 'SELECT'],
+  comissoes_indicacao: ['INSERT', 'SELECT'],
 };
 
 let banco: BancoDeTeste;
@@ -144,7 +156,8 @@ describe('papel da aplicação (pf_app)', () => {
         from information_schema.column_privileges
        where grantee = 'pf_app' and table_schema = 'public'
          and table_name in ('usuarios', 'clinicas', 'sessoes', 'tokens_uso_unico', 'membros_clinica', 'convites_clinica', 'anexos',
-                            'campanhas', 'campanha_envios', 'notificacoes', 'stripe_eventos')
+                            'campanhas', 'campanha_envios', 'notificacoes', 'stripe_eventos', 'pedidos', 'inscricoes',
+                            'presencas', 'candidaturas', 'demos', 'comissoes_indicacao')
          and privilege_type in ('INSERT', 'UPDATE')`.execute(banco.dono);
     const de = (tabela: string, privilegio: string) =>
       colunas.rows
@@ -159,7 +172,9 @@ describe('papel da aplicação (pf_app)', () => {
     }
     // P2: o cadastro, o perfil, o logo, o domínio e o slug. P5: os planos, a assinatura e o estado, que os
     // gatilhos planos_da_plataforma, assinatura_da_plataforma e estado_da_plataforma deixam só à plataforma
+    // P6: a indicação (de quem veio a clínica), que o gatilho indicacao_da_plataforma deixa só à plataforma
     expect(de('clinicas', 'UPDATE')).toEqual([
+      'apresentador_id',
       'assinatura_fim',
       'assinatura_status',
       'ativa',
@@ -172,6 +187,7 @@ describe('papel da aplicação (pf_app)', () => {
       'endereco',
       'excluida_em',
       'horario',
+      'indicada_em',
       'licencas',
       'logo_chave',
       'logo_tipo',
@@ -198,6 +214,24 @@ describe('papel da aplicação (pf_app)', () => {
     expect(de('campanhas', 'UPDATE')).toEqual(['enviados', 'falhas', 'status']);
     expect(de('campanha_envios', 'UPDATE')).toEqual(['enviado_em', 'erro', 'status', 'tentado_em', 'tentativas']);
     expect(de('notificacoes', 'UPDATE')).toEqual(['lida']);
+    // P6: o pedido muda o estado e o pagamento (nunca o valor, o código nem o comprador); a inscrição, o
+    // estado, o pagamento e a vaga segura; a presença, as duas marcas; a candidatura, a situação e o visto;
+    // a conversa e a comissão, só a situação (e o carimbo do pagamento)
+    expect(de('pedidos', 'UPDATE')).toEqual(['pagamento', 'pago_em', 'status', 'stripe_sessao_id']);
+    expect(de('inscricoes', 'UPDATE')).toEqual([
+      'cancelada_em',
+      'cancelada_motivo',
+      'confirmada_em',
+      'pagamento',
+      'segura_vaga_ate',
+      'status',
+      'stripe_sessao_id',
+      'valor_centavos',
+    ]);
+    expect(de('presencas', 'UPDATE')).toEqual(['confirmada', 'presente']);
+    expect(de('candidaturas', 'UPDATE')).toEqual(['status', 'visto_em']);
+    expect(de('demos', 'UPDATE')).toEqual(['status']);
+    expect(de('comissoes_indicacao', 'UPDATE')).toEqual(['pago_em', 'status']);
   });
 
   it('os modelos de e-mail: a aplicação muda só o texto; não cria nem apaga modelo, nem liga o desativado', async () => {

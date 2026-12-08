@@ -22,7 +22,15 @@ export type ModeloDeEmail =
   | 'convite_clinica'
   | 'convite_clinica_sem_conta'
   // P4: a moldura da campanha da clínica (0042)
-  | 'campanha';
+  | 'campanha'
+  // P6: a loja, os cursos, as vagas e a apresentação ao vivo (0064)
+  | 'pedido_recebido'
+  | 'inscricao_recebida'
+  | 'inscricao_confirmada'
+  | 'candidatura_recebida'
+  | 'codigo_reenviado'
+  | 'mari_nova_conversa'
+  | 'mari_confirmacao';
 
 export interface OpcoesDeEnvio {
   /**
@@ -31,6 +39,8 @@ export interface OpcoesDeEnvio {
    * e-mail sai (o "esqueci a senha": o tempo diria se a conta existe).
    */
   semEsperar?: boolean;
+  /** Reply-To: para onde vai a resposta (a confirmação da conversa: o e-mail de quem apresenta) */
+  responderPara?: string;
 }
 
 /**
@@ -72,7 +82,9 @@ export class EmailService {
   ): Promise<void> {
     const montado = await this.montarModelo(chave, para, variaveis);
     if ('retido' in montado) return;
-    const { mensagem } = montado;
+    const mensagem = opcoes.responderPara
+      ? { ...montado.mensagem, responderPara: opcoes.responderPara }
+      : montado.mensagem;
     const enviar = async () => {
       await this.envio.enviar(mensagem);
       // Só o modelo vai para o log: o endereço é dado pessoal

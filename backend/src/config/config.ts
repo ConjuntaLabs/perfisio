@@ -169,6 +169,20 @@ const esquema = z
     // a confirmação do produto (docs/desenho.md, 10, item 20).
     CAMPANHAS_POR_DIA: z.coerce.number().int().min(1).max(1000).default(5),
 
+    // ---- Loja, cursos, vagas e apresentação (P6) ----
+    // O desconto da loja, em %, para quem usa o sistema (a sessão da equipe
+    // com a clínica no ar): por unidade, calculado no servidor (S:2478)
+    LOJA_DESCONTO_FISIO: z.coerce.number().int().min(0).max(50).default(5),
+    // Quem atende os endereços antigos da Mari (/fale-com-a-mari e
+    // /api/public/mari/*): o username (slug) de um apresentador cadastrado no
+    // /admin. Os outros têm a página própria em /fale-com/<slug>.
+    MARI_SLUG: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'o username de um apresentador (letras, números e hífen)')
+      .default('mari'),
+
     // ---- Stripe (P5) ----
     // A chave secreta da API (sk_test_… ou sk_live_…; a restrita rk_… também
     // serve). Vazia = a Stripe desligada: as rotas de pagamento respondem 503

@@ -54,6 +54,8 @@ export function configDeTeste(urlApp: string, ajustes: Partial<Config> = {}): Co
     IMPERSONACAO_MINUTOS: 60,
     COTA_ANEXOS_MB: 5120,
     CAMPANHAS_POR_DIA: 5,
+    LOJA_DESCONTO_FISIO: 5,
+    MARI_SLUG: 'mari',
     // A Stripe dos testes é a de mentira (test/apoio/stripe.ts), trocada por
     // quem precisa dela; sem chave, o cliente de verdade fica desligado (503)
     STRIPE_SECRET_KEY: '',

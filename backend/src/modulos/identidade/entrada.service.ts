@@ -58,6 +58,8 @@ export interface NovaClinica {
   googleSub: string | null;
   verificado: boolean;
   origem: 'cadastro' | 'plataforma';
+  /** De quem veio a clínica (P6): o ?ref do cadastro, e o e-mail para achar a conversa marcada */
+  indicacao?: { email: string; ref: string | null };
 }
 
 export interface ClinicaCriada {
@@ -109,6 +111,7 @@ export class EntradaService {
       googleSub: null,
       verificado: false,
       origem: 'cadastro',
+      indicacao: { email: dto.email, ref: dto.ref ?? null },
     });
     const resposta = await this.abrirSessao(criada.usuarioId, 'cadastro', origem);
     const token = await this.tokens.emitir({ tipo: 'staff', usuarioId: criada.usuarioId }, 'confirmar_email');
@@ -184,6 +187,7 @@ export class EntradaService {
       googleSub: identidade.sub,
       verificado: true,
       origem: 'cadastro',
+      indicacao: { email: identidade.email, ref: dto.ref ?? null },
     });
     return { novo: true, ...(await this.abrirSessao(criada.usuarioId, 'google', origem)) };
   }
@@ -266,7 +270,10 @@ export class EntradaService {
       ...(this.contexto.atual().usuarioId ? {} : { usuarioId: usuario.id }),
       detalhes: { origem: nova.origem, ficha_id: ficha.id, usuario_id: usuario.id },
     });
-    await this.ganchos.disparar('clinica-criada', criada);
+    await this.ganchos.disparar('clinica-criada', {
+      ...criada,
+      ...(nova.indicacao ? { indicacao: nova.indicacao } : {}),
+    });
     if (nova.verificado) {
       await this.ganchos.disparar('conta-staff-verificada', { usuarioId: usuario.id, email: nova.email });
     }

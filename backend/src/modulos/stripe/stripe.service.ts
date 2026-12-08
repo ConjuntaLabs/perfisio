@@ -5,8 +5,10 @@ import {
   ErroDaStripe,
   type AssinaturaStripe,
   type MudancaDeItem,
+  type NovoCheckoutAvulso,
   type NovoCheckoutDeAssinatura,
   type NovoCliente,
+  type SessaoDeCheckout,
 } from './cliente-stripe.js';
 import { integracaoDesligada, stripeFalhou } from './erros.js';
 import type { TratadorDeEvento } from './eventos.js';
@@ -16,7 +18,7 @@ import { PLANOS, type ChaveDoPlano } from './planos.js';
  * A Stripe para o resto da API (docs/desenho.md, 4, P5):
  *
  * - o registro dos tratadores do webhook (`aoEvento`): a P5 registra a
- *   assinatura; a P6, a loja e os cursos. Vários tratadores por tipo rodam em
+ *   assinatura; a P6, a loja, os cursos e a comissão da indicação. Vários tratadores por tipo rodam em
  *   ordem, na transação do evento;
  * - os preços pelo `lookup_key` (precoStripe, S:639), criados na primeira
  *   vez e guardados em memória;
@@ -116,6 +118,16 @@ export class StripeService {
 
   cancelarAssinatura(id: string): Promise<AssinaturaStripe | null> {
     return this.naStripe('cancelar-assinatura', () => this.cliente.cancelarAssinatura(id));
+  }
+
+  /** O Checkout avulso da loja e dos cursos (P6) */
+  criarCheckoutAvulso(novo: NovoCheckoutAvulso): Promise<{ id: string; url: string | null }> {
+    return this.naStripe('checkout-avulso', () => this.cliente.criarCheckoutAvulso(novo));
+  }
+
+  /** A sessão do Checkout avulso (a rotina das inscrições pendentes confere se foi paga) */
+  lerSessaoDeCheckout(id: string): Promise<SessaoDeCheckout | null> {
+    return this.naStripe('ler-sessao', () => this.cliente.lerSessaoDeCheckout(id));
   }
 
   /**

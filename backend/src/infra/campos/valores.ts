@@ -282,3 +282,50 @@ export function CampoMes(rotulo: string, opcoes: Presenca = {}): PropertyDecorat
     }),
   );
 }
+
+/**
+ * A URL que vai para um href (regra `url` e `url_https`, 0.2): só http e
+ * https (com `soHttps`, só https), até 500 caracteres, sem espaço nem os
+ * caracteres que fecham o atributo. `javascript:` e `data:` nunca passam (L2-8).
+ */
+export function urlValida(valor: unknown, soHttps: boolean): boolean {
+  if (typeof valor !== 'string' || valor.length > 500 || !/^[^\s<>"'`]+$/.test(valor)) return false;
+  if (!(soHttps ? /^https:\/\//i : /^https?:\/\//i).test(valor)) return false;
+  try {
+    const url = new URL(valor);
+    return (url.protocol === 'https:' || (!soHttps && url.protocol === 'http:')) && url.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Regra `url` (http ou https) ou `url_https` (só https). Opcional por padrão: "" vira null. */
+export function CampoUrl(rotulo: string, opcoes: Presenca & { soHttps?: boolean } = {}): PropertyDecorator {
+  const soHttps = opcoes.soHttps ?? false;
+  return applyDecorators(
+    ...presenca(opcoes),
+    ValidateBy({
+      name: 'url',
+      validator: {
+        validate: (valor: unknown) => urlValida(valor, soHttps),
+        defaultMessage: () =>
+          `${maiuscula(rotulo)} precisa ser um endereço ${soHttps ? 'https://' : 'http:// ou https://'} válido.`,
+      },
+    }),
+  );
+}
+
+/**
+ * O nome de um ícone de assets/img/icones.svg (o produto, o curso): vai para
+ * um href (`#icone`), então só letras minúsculas, números e hífen. Numa
+ * coluna NOT NULL: ausente não muda; null não vale.
+ */
+export function CampoIcone(): PropertyDecorator {
+  return applyDecorators(
+    ValidateIf((_objeto, valor) => valor !== undefined),
+    IsString({ message: 'Ícone inválido: use o nome de um ícone (letras minúsculas, números e hífen).' }),
+    Matches(/^[a-z0-9-]{1,40}$/, {
+      message: 'Ícone inválido: use o nome de um ícone (letras minúsculas, números e hífen).',
+    }),
+  );
+}

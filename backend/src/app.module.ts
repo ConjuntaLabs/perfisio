@@ -12,6 +12,7 @@ import { ArquivosModule } from './infra/arquivos/arquivos.module.js';
 import { AuditoriaModule } from './infra/auditoria/auditoria.module.js';
 import { BancoModule } from './infra/banco/banco.module.js';
 import { CaptchaModule } from './infra/captcha/captcha.js';
+import { CodigosModule } from './infra/codigos/codigos.js';
 import type { ContextoRequisicao } from './infra/contexto/contexto.js';
 import { ContextoModule } from './infra/contexto/contexto.module.js';
 import { CorsModule } from './infra/cors/cors.module.js';
@@ -28,19 +29,24 @@ import { RegistroDeAcessoMiddleware } from './infra/registro-de-acesso/registro-
 import { RotinasModule } from './infra/rotinas/rotinas.module.js';
 import { SaudeController } from './infra/saude/saude.controller.js';
 import { AdminModule } from './modulos/admin/admin.module.js';
+import { ApresentacoesModule } from './modulos/apresentacoes/apresentacoes.module.js';
 import { ClinicaModule } from './modulos/clinica/clinica.module.js';
 import { ClinicoModule } from './modulos/clinico/clinico.module.js';
 import { ComercialModule } from './modulos/comercial/comercial.module.js';
+import { CursosModule } from './modulos/cursos/cursos.module.js';
 import { EquipeModule } from './modulos/equipe/equipe.module.js';
 import { IdentidadeModule } from './modulos/identidade/identidade.module.js';
+import { LojaModule } from './modulos/loja/loja.module.js';
 import { MarketingModule } from './modulos/marketing/marketing.module.js';
 import { NotificacoesModule } from './modulos/notificacoes/notificacoes.module.js';
 import { StripeModule } from './modulos/stripe/stripe.module.js';
+import { VagasModule } from './modulos/vagas/vagas.module.js';
 
 // A infraestrutura e os módulos de negócio, um por parte (README.md,
 // "Próximas partes"): a P1, identidade e acesso; a P2, clínica e equipe;
 // a P3, clínico; a P4, comercial e financeiro (comercial, marketing e o sino);
-// a P5, a Stripe e o admin da plataforma.
+// a P5, a Stripe e o admin da plataforma; a P6, a loja, os cursos, as vagas e
+// a apresentação ao vivo (a Mari e os apresentadores).
 @Module({
   imports: [
     ConfigModule,
@@ -75,6 +81,7 @@ import { StripeModule } from './modulos/stripe/stripe.module.js';
     LimitesModule,
     EmailModule,
     CaptchaModule,
+    CodigosModule,
     GanchosModule,
     AcessoModule,
     IdempotenciaModule,
@@ -89,6 +96,11 @@ import { StripeModule } from './modulos/stripe/stripe.module.js';
     // P5
     StripeModule,
     AdminModule,
+    // P6
+    LojaModule,
+    CursosModule,
+    VagasModule,
+    ApresentacoesModule,
   ],
   controllers: [SaudeController],
   providers: [

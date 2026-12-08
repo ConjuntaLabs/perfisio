@@ -5,18 +5,21 @@ import {
   ErroDaStripe,
   type AssinaturaStripe,
   type MudancaDeItem,
+  type NovoCheckoutAvulso,
   type NovoCheckoutDeAssinatura,
   type NovoCliente,
   type NovoPreco,
   type PrecoStripe,
+  type SessaoDeCheckout,
 } from '../../src/modulos/stripe/cliente-stripe.js';
 import { assinarComoAStripe } from '../../src/modulos/stripe/assinatura-do-webhook.js';
 import { PLANOS, type ChaveDoPlano } from '../../src/modulos/stripe/planos.js';
 import { SEGREDO_DO_WEBHOOK_DE_TESTE } from './app.js';
 
 // A Stripe dos testes: em memória, com o que a P5 chama (preços, clientes,
-// Checkout, portal, assinaturas), o registro das chamadas e as falhas sob
-// encomenda. E os eventos do webhook, assinados como a Stripe assina.
+// Checkout, portal, assinaturas) e a P6 (o Checkout avulso e a sessão dele),
+// o registro das chamadas e as falhas sob encomenda. E os eventos do
+// webhook, assinados como a Stripe assina.
 
 type Metodo = keyof Omit<ClienteStripe, 'ligado'>;
 
@@ -28,6 +31,9 @@ export class StripeDeTeste extends ClienteStripe {
   readonly checkouts: Array<NovoCheckoutDeAssinatura & { id: string }> = [];
   readonly portais: Array<{ cliente: string; retorno: string }> = [];
   readonly assinaturas = new Map<string, AssinaturaStripe>();
+  /** Os Checkouts avulsos abertos (a loja e os cursos), na ordem */
+  readonly avulsos: Array<NovoCheckoutAvulso & { id: string; url: string }> = [];
+  readonly sessoes = new Map<string, SessaoDeCheckout>();
   private readonly falhas = new Set<Metodo>();
   private sequencia = 0;
 
@@ -49,7 +55,24 @@ export class StripeDeTeste extends ClienteStripe {
     this.checkouts.length = 0;
     this.portais.length = 0;
     this.assinaturas.clear();
+    this.avulsos.length = 0;
+    this.sessoes.clear();
     this.falhas.clear();
+  }
+
+  /** O último Checkout avulso aberto */
+  ultimoAvulso(): NovoCheckoutAvulso & { id: string; url: string } {
+    const ultimo = this.avulsos.at(-1);
+    if (!ultimo) throw new Error('nenhum Checkout avulso aberto');
+    return ultimo;
+  }
+
+  /** A sessão avulsa como o objeto do evento do webhook, com o que o caso mudar */
+  sessao(id: string, mudancas: Partial<SessaoDeCheckout> = {}): Record<string, unknown> {
+    const sessao = this.sessoes.get(id);
+    if (!sessao) throw new Error(`sessão ${id} não existe`);
+    Object.assign(sessao, mudancas);
+    return { object: 'checkout.session', ...structuredClone(sessao) };
   }
 
   /** Um cliente que já existe na Stripe */
@@ -171,6 +194,30 @@ export class StripeDeTeste extends ClienteStripe {
     if (!sub) return null;
     sub.status = 'canceled';
     return structuredClone(sub);
+  }
+
+  async criarCheckoutAvulso(novo: NovoCheckoutAvulso): Promise<{ id: string; url: string | null }> {
+    this.registrar('criarCheckoutAvulso');
+    const id = `cs_teste${++this.sequencia}`;
+    const url = `https://checkout.stripe.test/${id}`;
+    this.avulsos.push({ ...novo, id, url });
+    this.sessoes.set(id, {
+      id,
+      url,
+      mode: 'payment',
+      status: 'open',
+      payment_status: 'unpaid',
+      amount_total: novo.linhas.reduce((soma, l) => soma + l.centavos * l.quantidade, 0),
+      currency: 'brl',
+      metadata: { [novo.dono.tipo]: novo.dono.id },
+    });
+    return { id, url };
+  }
+
+  async lerSessaoDeCheckout(id: string): Promise<SessaoDeCheckout | null> {
+    this.registrar('lerSessaoDeCheckout');
+    const sessao = this.sessoes.get(id);
+    return sessao ? structuredClone(sessao) : null;
   }
 
   private registrar(metodo: Metodo): void {

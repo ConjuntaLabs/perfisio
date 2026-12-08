@@ -106,6 +106,66 @@ describe('o cliente HTTP da Stripe', () => {
     expect(await new ClienteStripeHttp('sk_test_x', sumiu.buscar).cancelarAssinatura('sub_x')).toBeNull();
   });
 
+  it('o Checkout avulso (P6): pagamento em BRL, os métodos da configuração, 1 hora, o dono no metadata e na idempotência', async () => {
+    const { buscar, pedidos } = buscarFalso(200, { id: 'cs_9', url: 'https://checkout' });
+    const cliente = new ClienteStripeHttp('sk_test_x', buscar, 'https://stripe.teste');
+    const expiraEm = new Date('2026-12-10T15:00:00Z');
+    expect(
+      await cliente.criarCheckoutAvulso({
+        dono: { tipo: 'pedido_id', id: 'p1' },
+        email: 'ana@a.com',
+        linhas: [
+          { nome: 'Maca', centavos: 455050, quantidade: 2 },
+          { nome: 'Frete', centavos: 2990, quantidade: 1 },
+        ],
+        metodos: ['card', 'boleto'],
+        expiraEm,
+        diasDoBoleto: 3,
+        sucesso: 'https://www.perfisio.com.br/loja?pedido=PED-X&pago=1',
+        cancelado: 'https://www.perfisio.com.br/loja?pedido=PED-X',
+      }),
+    ).toEqual({ id: 'cs_9', url: 'https://checkout' });
+    const [pedido] = pedidos;
+    expect(pedido?.url).toBe('https://stripe.teste/v1/checkout/sessions');
+    expect(pedido?.init.headers).toMatchObject({ 'Idempotency-Key': 'perfisio-checkout-pedido_id-p1' });
+    const corpo = new URLSearchParams(String(pedido?.init.body));
+    expect(corpo.get('mode')).toBe('payment');
+    expect(corpo.get('payment_method_types[0]')).toBe('card');
+    expect(corpo.get('payment_method_types[1]')).toBe('boleto');
+    expect(corpo.get('payment_method_options[boleto][expires_after_days]')).toBe('3');
+    expect(corpo.get('line_items[0][price_data][currency]')).toBe('brl');
+    expect(corpo.get('line_items[0][price_data][unit_amount]')).toBe('455050');
+    expect(corpo.get('line_items[0][quantity]')).toBe('2');
+    expect(corpo.get('metadata[pedido_id]')).toBe('p1');
+    expect(corpo.get('payment_intent_data[metadata][pedido_id]')).toBe('p1');
+    expect(corpo.get('expires_at')).toBe(String(expiraEm.getTime() / 1000));
+    expect(corpo.get('customer_email')).toBe('ana@a.com');
+
+    // Só cartão: sem as opções do boleto
+    const soCartao = buscarFalso(200, { id: 'cs_10', url: null });
+    await new ClienteStripeHttp('sk_test_x', soCartao.buscar).criarCheckoutAvulso({
+      dono: { tipo: 'inscricao_id', id: 'i1' },
+      email: 'b@b.com',
+      linhas: [{ nome: 'Curso', centavos: 10000, quantidade: 1 }],
+      metodos: ['card'],
+      expiraEm,
+      diasDoBoleto: 3,
+      sucesso: 'https://x',
+      cancelado: 'https://y',
+    });
+    expect(String(soCartao.pedidos[0]?.init.body)).not.toContain('boleto');
+
+    const sessao = buscarFalso(200, { id: 'cs_9', status: 'complete', payment_status: 'paid' });
+    expect(
+      await new ClienteStripeHttp('sk_test_x', sessao.buscar, 'https://s').lerSessaoDeCheckout('cs_9'),
+    ).toMatchObject({
+      payment_status: 'paid',
+    });
+    expect(sessao.pedidos[0]?.url).toBe('https://s/v1/checkout/sessions/cs_9');
+    const sumiu = buscarFalso(404, { error: { type: 'invalid_request_error', code: 'resource_missing' } });
+    expect(await new ClienteStripeHttp('sk_test_x', sumiu.buscar).lerSessaoDeCheckout('cs_x')).toBeNull();
+  });
+
   it('a rede que cai vira ErroDaStripe com status 0', async () => {
     const quebrado = (async () => {
       throw new TypeError('fetch failed');

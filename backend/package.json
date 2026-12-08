@@ -21,7 +21,8 @@
     "migrar": "tsx scripts/migrar.ts",
     "tipos": "kysely-codegen --env-file .env --url 'env(DATABASE_URL_MIGRACOES)' --dialect postgres --include-pattern 'public.*' --date-parser string --out-file src/infra/banco/tipos.gerados.ts",
     "privilegios": "tsx scripts/banco/gerar-privilegios.ts",
-    "bootstrap:superadmin": "nest build && node dist/src/comandos/bootstrap-superadmin.js"
+    "bootstrap:superadmin": "nest build && node dist/src/comandos/bootstrap-superadmin.js",
+    "seed:loja": "nest build && node dist/src/comandos/seed-loja.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.1.2",

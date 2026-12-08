@@ -288,3 +288,19 @@ describe('configuração da Stripe', () => {
     expect(() => lerConfig({ ...BASE, STRIPE_METODOS_AVULSOS: ' , ' })).toThrow(/STRIPE_METODOS_AVULSOS/);
   });
 });
+
+// A loja e a apresentação (P6)
+describe('a loja e a apresentação ao vivo (P6)', () => {
+  it('LOJA_DESCONTO_FISIO: 5 por padrão, de 0 a 50, inteiro', () => {
+    expect(lerConfig({ ...BASE }).LOJA_DESCONTO_FISIO).toBe(5);
+    expect(lerConfig({ ...BASE, LOJA_DESCONTO_FISIO: '0' }).LOJA_DESCONTO_FISIO).toBe(0);
+    expect(() => lerConfig({ ...BASE, LOJA_DESCONTO_FISIO: '51' })).toThrow(/LOJA_DESCONTO_FISIO/);
+    expect(() => lerConfig({ ...BASE, LOJA_DESCONTO_FISIO: '2.5' })).toThrow(/LOJA_DESCONTO_FISIO/);
+  });
+
+  it('MARI_SLUG: o username de um apresentador, "mari" por padrão; minúsculas; fora do formato não sobe', () => {
+    expect(lerConfig({ ...BASE }).MARI_SLUG).toBe('mari');
+    expect(lerConfig({ ...PRODUCAO, MARI_SLUG: ' Mari-Souza ' }).MARI_SLUG).toBe('mari-souza');
+    expect(() => lerConfig({ ...BASE, MARI_SLUG: 'mari/../admin' })).toThrow(/MARI_SLUG/);
+  });
+});

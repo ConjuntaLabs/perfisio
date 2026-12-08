@@ -63,6 +63,34 @@ export interface Anexos {
   tratamento_id: string | null;
 }
 
+export interface Apresentadores {
+  antecedencia: Generated<number>;
+  artigo: Generated<string>;
+  ativo: Generated<boolean>;
+  atualizado_em: Generated<Timestamp>;
+  chamada: string | null;
+  chave_cifrada: string;
+  chave_hash: string;
+  comissao: Generated<Numeric>;
+  comissao_meses: Generated<number>;
+  criado_em: Generated<Timestamp>;
+  dias: Generated<number[]>;
+  duracao: Generated<number>;
+  email: string;
+  fisioterapeuta: Generated<boolean>;
+  foto_url: string | null;
+  frase: string | null;
+  horas: Generated<string[]>;
+  id: Generated<string>;
+  janela: Generated<number>;
+  lead: string | null;
+  nome: string;
+  papel: string | null;
+  slug: string;
+  video_youtube: string | null;
+  whatsapp: string | null;
+}
+
 export interface ArquivosARemover {
   atualizado_em: Generated<Timestamp>;
   balde: string;
@@ -121,7 +149,32 @@ export interface Campanhas {
   total: Generated<number>;
 }
 
+export interface Candidaturas {
+  atualizado_em: Generated<Timestamp>;
+  cidade: string | null;
+  clinica_id: string;
+  codigo_cifrado: string;
+  codigo_hash: string;
+  conta_id: string | null;
+  crefito: string | null;
+  criado_em: Generated<Timestamp>;
+  email: string;
+  id: Generated<string>;
+  mensagem: string | null;
+  nome: string;
+  perfil_slug: string | null;
+  perfil_url: string | null;
+  status: Generated<string>;
+  telefone: string;
+  vaga_id: string;
+  visto_em: Timestamp | null;
+}
+
 export interface Clinicas {
+  /**
+   * Quem indicou a clínica (o ?ref do cadastro, ou a conversa que ela marcou). Só a plataforma muda.
+   */
+  apresentador_id: string | null;
   assinatura_fim: Timestamp | null;
   assinatura_status: Generated<string>;
   ativa: Generated<boolean>;
@@ -140,6 +193,10 @@ export interface Clinicas {
   excluida_em: Timestamp | null;
   horario: string | null;
   id: Generated<string>;
+  /**
+   * Desde quando a clínica é indicada: o prazo da comissão conta daqui.
+   */
+  indicada_em: Timestamp | null;
   licencas: Generated<number>;
   logo_chave: string | null;
   logo_tipo: string | null;
@@ -152,6 +209,22 @@ export interface Clinicas {
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
   telefone: string | null;
+}
+
+export interface ComissoesIndicacao {
+  apresentador_id: string;
+  atualizado_em: Generated<Timestamp>;
+  base: Generated<Numeric>;
+  clinica_id: string;
+  competencia: string;
+  criado_em: Generated<Timestamp>;
+  descricao: string | null;
+  id: Generated<string>;
+  pago_em: Timestamp | null;
+  percentual: Generated<Numeric>;
+  referencia: string;
+  status: Generated<string>;
+  valor: Generated<Numeric>;
 }
 
 export interface Contas {
@@ -192,6 +265,69 @@ export interface ConvitesClinica {
   respondido_em: Timestamp | null;
   status: Generated<string>;
   usuario_id: string | null;
+}
+
+export interface CursoEncontros {
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  criado_em: Generated<Timestamp>;
+  curso_id: string;
+  data: string;
+  fim: string | null;
+  id: Generated<string>;
+  inicio: string | null;
+  ordem: number;
+  titulo: string | null;
+}
+
+export interface CursoLinks {
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  criado_em: Generated<Timestamp>;
+  curso_id: string;
+  link_online: string;
+}
+
+export interface Cursos {
+  atualizado_em: Generated<Timestamp>;
+  carga_horaria: string | null;
+  cidade: string | null;
+  clinica_id: string;
+  cor: Generated<string>;
+  criado_em: Generated<Timestamp>;
+  descricao: string | null;
+  fisio_id: string | null;
+  icone: Generated<string>;
+  id: Generated<string>;
+  inscricoes_abertas: Generated<boolean>;
+  local: string | null;
+  modalidade: Generated<string>;
+  preco: Generated<Numeric>;
+  publicado: Generated<boolean>;
+  publico: string | null;
+  resumo: string | null;
+  slug: string;
+  titulo: string;
+  vagas: Generated<number>;
+}
+
+export interface Demos {
+  apresentador_id: string;
+  atualizado_em: Generated<Timestamp>;
+  cidade: string | null;
+  codigo: string;
+  crefito: string | null;
+  criado_em: Generated<Timestamp>;
+  data: string;
+  email: string;
+  hora: string;
+  id: Generated<string>;
+  interesse: string | null;
+  nome: string;
+  obs: string | null;
+  origem: string | null;
+  status: Generated<string>;
+  whatsapp: string;
 }
 
 export interface Descadastros {
@@ -310,6 +446,31 @@ export interface Idempotencia {
   rota: string;
   status: number | null;
   usuario_id: string;
+}
+
+export interface Inscricoes {
+  atualizado_em: Generated<Timestamp>;
+  cancelada_em: Timestamp | null;
+  cancelada_motivo: string | null;
+  clinica_id: string;
+  codigo_cifrado: string;
+  codigo_hash: string;
+  confirmada_em: Timestamp | null;
+  conta_id: string | null;
+  crefito: string | null;
+  criado_em: Generated<Timestamp>;
+  curso_id: string;
+  email: string;
+  id: Generated<string>;
+  nome: string;
+  obs: string | null;
+  pagamento: string | null;
+  segura_vaga_ate: Timestamp | null;
+  status: Generated<string>;
+  stripe_sessao_id: string | null;
+  telefone: string;
+  valor: Generated<Numeric>;
+  valor_centavos: number | null;
 }
 
 export interface Leads {
@@ -435,6 +596,46 @@ export interface Pagamentos {
   vencimento: string | null;
 }
 
+export interface PedidoItens {
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string | null;
+  criado_em: Generated<Timestamp>;
+  id: Generated<string>;
+  nome: string;
+  pedido_id: string;
+  preco: Numeric;
+  produto_id: string | null;
+  qtd: number;
+}
+
+export interface Pedidos {
+  atualizado_em: Generated<Timestamp>;
+  cep: string | null;
+  cidade: string;
+  clinica_id: string | null;
+  codigo_cifrado: string;
+  codigo_hash: string;
+  criado_em: Generated<Timestamp>;
+  desconto: Generated<Numeric>;
+  desconto_pct: Generated<Numeric>;
+  email: string;
+  endereco: string;
+  frete: Generated<Numeric>;
+  id: Generated<string>;
+  nome: string;
+  obs: string | null;
+  pagamento: string | null;
+  pago_em: Timestamp | null;
+  profissional: Generated<boolean>;
+  status: Generated<string>;
+  stripe_sessao_id: string | null;
+  subtotal: Generated<Numeric>;
+  telefone: string;
+  total: Generated<Numeric>;
+  usuario_id: string | null;
+  valor_centavos: number;
+}
+
 export interface PostsSociais {
   atualizado_em: Generated<Timestamp>;
   clinica_id: string;
@@ -449,6 +650,39 @@ export interface PostsSociais {
   plataforma: Generated<string>;
   status: Generated<string>;
   titulo: string | null;
+}
+
+export interface Presencas {
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  confirmada: boolean | null;
+  criado_em: Generated<Timestamp>;
+  curso_id: string;
+  encontro_id: string;
+  id: Generated<string>;
+  inscricao_id: string;
+  presente: boolean | null;
+}
+
+export interface Produtos {
+  ativo: Generated<boolean>;
+  atualizado_em: Generated<Timestamp>;
+  categoria: Generated<string>;
+  cor: Generated<string>;
+  criado_em: Generated<Timestamp>;
+  descricao: string | null;
+  destaque: Generated<boolean>;
+  especificacoes: Generated<Json>;
+  estoque: Generated<number>;
+  icone: Generated<string>;
+  id: Generated<string>;
+  marca: string | null;
+  nome: string;
+  preco: Generated<Numeric>;
+  preco_de: Numeric | null;
+  resumo: string | null;
+  slug: string;
+  teste: Generated<boolean>;
 }
 
 export interface ProntuarioHistorico {
@@ -552,17 +786,56 @@ export interface Usuarios {
   ultimo_acesso_em: Timestamp | null;
 }
 
+export interface Vagas {
+  aberta: Generated<boolean>;
+  atualizado_em: Generated<Timestamp>;
+  bairro: string | null;
+  beneficios: string | null;
+  cidade: string | null;
+  clinica_id: string;
+  contato_email: string | null;
+  contato_whatsapp: string | null;
+  criado_em: Generated<Timestamp>;
+  descricao: string | null;
+  empresa: string | null;
+  especialidade: string | null;
+  expira_em: string | null;
+  id: Generated<string>;
+  jornada: string | null;
+  link_externo: string | null;
+  local: string | null;
+  modalidade: Generated<string>;
+  posicoes: Generated<number>;
+  publicado: Generated<boolean>;
+  requisitos: string | null;
+  resumo: string | null;
+  salario_combinar: Generated<boolean>;
+  salario_max: Numeric | null;
+  salario_min: Numeric | null;
+  salario_periodo: Generated<string>;
+  slug: string;
+  tipo: Generated<string>;
+  titulo: string;
+}
+
 export interface DB {
   agendamentos: Agendamentos;
   anexos: Anexos;
+  apresentadores: Apresentadores;
   arquivos_a_remover: ArquivosARemover;
   auditoria: Auditoria;
   campanha_envios: CampanhaEnvios;
   campanhas: Campanhas;
+  candidaturas: Candidaturas;
   clinicas: Clinicas;
+  comissoes_indicacao: ComissoesIndicacao;
   contas: Contas;
   convenios: Convenios;
   convites_clinica: ConvitesClinica;
+  curso_encontros: CursoEncontros;
+  curso_links: CursoLinks;
+  cursos: Cursos;
+  demos: Demos;
   descadastros: Descadastros;
   despesas: Despesas;
   evolucoes: Evolucoes;
@@ -571,6 +844,7 @@ export interface DB {
   fisio_slugs_antigos: FisioSlugsAntigos;
   fisios: Fisios;
   idempotencia: Idempotencia;
+  inscricoes: Inscricoes;
   leads: Leads;
   membros_clinica: MembrosClinica;
   modelos_email: ModelosEmail;
@@ -579,7 +853,11 @@ export interface DB {
   pacientes: Pacientes;
   pacotes: Pacotes;
   pagamentos: Pagamentos;
+  pedido_itens: PedidoItens;
+  pedidos: Pedidos;
   posts_sociais: PostsSociais;
+  presencas: Presencas;
+  produtos: Produtos;
   prontuario_historico: ProntuarioHistorico;
   registros_acesso: RegistrosAcesso;
   sessoes: Sessoes;
@@ -587,4 +865,5 @@ export interface DB {
   tokens_uso_unico: TokensUsoUnico;
   tratamentos: Tratamentos;
   usuarios: Usuarios;
+  vagas: Vagas;
 }

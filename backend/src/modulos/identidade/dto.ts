@@ -2,6 +2,7 @@ import { applyDecorators } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { CampoEmail, CampoNome, CampoSenha, CampoTelefone, CampoToken } from '../../infra/campos/campos.js';
+import { CampoTexto } from '../../infra/campos/valores.js';
 
 // As entradas da P1 (docs/desenho.md, 4, P1). O campo que o DTO não declara
 // sai do corpo sem erro (0.1): o front pode mandar a mais.
@@ -35,6 +36,10 @@ export class CadastroDto {
 
   @Captcha()
   captcha?: string;
+
+  /** De quem veio (P6): o ?ref guardado no navegador, o slug de quem apresentou (assets/js/indicacao.js do `main`) */
+  @CampoTexto('a indicação', { maximo: 60 })
+  ref?: string | null;
 }
 
 export class EntrarDto {
@@ -52,6 +57,10 @@ export class GoogleDto {
   /** O nome da clínica nova (o cadastro pelo Google); vazio = "Clínica de {nome}" */
   @CampoNome('o nome da clínica', { opcional: true })
   clinica?: string | null;
+
+  /** De quem veio a clínica nova (P6): o ?ref guardado no navegador */
+  @CampoTexto('a indicação', { maximo: 60 })
+  ref?: string | null;
 }
 
 export class GoogleDaContaDto {
