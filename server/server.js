@@ -3661,11 +3661,14 @@ async function seedClinicasMapa() {
   const tem = await pool.query('SELECT count(*)::int AS n FROM clinicas_mapa');
   await esconderFichasSemNome();
   await traduzirCategorias();
-  if (tem.rows[0].n && !forcar) return;
 
   const bruto = require('node:zlib').gunzipSync(require('node:fs').readFileSync(ARQUIVO_MAPA)).toString('utf8');
   const linhas = analisarCsv(bruto);
   if (!linhas.length) return;
+  /* Ficha nunca some do banco (no máximo fica oculta), então o arquivo ter mais
+     linhas que a tabela significa lote novo para importar — é assim que uma
+     planilha nova entra sem ninguém mexer em nada. */
+  if (tem.rows[0].n >= linhas.length && !forcar) return;
 
   // slug único por nome + cidade; o que repetir ganha sufixo
   const usados = new Set((await pool.query('SELECT slug FROM clinicas_mapa')).rows.map(r => r.slug));
@@ -6083,10 +6086,15 @@ async function seedSuperadmin() {
     await seedSuperadmin();
     await seedLoja();
     await seedApresentadores();
-    await seedClinicasMapa();
     console.log('✅ Schema verificado/migrado');
   }
   app.listen(PORT, () => console.log(`PerFisio rodando na porta ${PORT}`));
+  /* O diretório tem dezenas de milhares de linhas: importar antes de ouvir a
+     porta atrasaria o healthcheck do deploy à toa. O site já está no ar
+     enquanto isso — e quem chega em /clinicas vê o que já está importado. */
+  if (process.env.DATABASE_URL) {
+    seedClinicasMapa().catch(e => console.error('diretório não importado:', e.message));
+  }
 })().catch(e => { console.error('Falha ao iniciar:', e); process.exit(1); });
 
 /* Uma requisição malformada não pode derrubar o servidor de todo mundo:
