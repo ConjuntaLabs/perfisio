@@ -77,7 +77,7 @@
     .ok-box .ic { font-size: 2.6rem; }
     .ok-box h2 { font-size: 1.25rem; font-weight: 900; color: var(--ink); margin: 10px 0 6px; }
     .ok-box p { font-size: .9rem; color: var(--text); line-height: 1.65; }
-    .codigo { display: inline-block; margin-top: 14px; background: var(--bg); border: 1px dashed var(--line); border-radius: 10px; padding: 10px 18px; font-weight: 800; color: var(--ink); letter-spacing: 1px; }
+    .codigo { display: inline-block; margin-top: 14px; background: var(--bg); border: 1px dashed var(--line); border-radius: 10px; padding: 10px 18px; font-weight: 800; color: var(--ink); letter-spacing: 1px; word-break: break-all; max-width: 100%; }
 
     .rodape { text-align: center; margin-top: 18px; font-size: .78rem; color: var(--text-soft); }
     .rodape img { height: 16px; vertical-align: -3px; opacity: .85; }
@@ -118,9 +118,15 @@
   </div>
 
   <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/ambiente.js"></script>
   <script src="/assets/js/api.js"></script>
   <script src="/assets/js/conta.js"></script>
   <script>
+    const esc = PF.esc;
+    // o site do ambiente (www.perfisio.com.br em produção)
+    const SITE = PF.urls().site;
+    document.querySelector('.rodape a').href = SITE;
+    const urlDoPerfil = () => PF.urlSegura(SITE + (P.url || '/fisioterapeuta/' + encodeURIComponent(P.slug || SLUG)));
     /* no perfis.io o slug vem do servidor; ?p= serve para pré-visualizar de qualquer host */
     const SLUG = (window.__PF && window.__PF.slug)
       || new URLSearchParams(location.search).get('p')
@@ -136,7 +142,7 @@
 
     async function boot() {
       try { P = await PF.api('/api/public/profissionais/' + SLUG); }
-      catch (e) { location.href = 'https://www.perfisio.com.br'; return; }
+      catch (e) { location.href = SITE; return; }
       document.title = `Agendar com ${P.nome} — PerFisio`;
       renderPerfil();
       await carregarOcupados();
@@ -158,15 +164,15 @@
       let d;
       try { d = await PF.api('/api/public/avaliacoes/' + P.id); } catch (e) { return; }
       if (Conta.token()) { try { MINHA = await Conta.api('/api/avaliacoes/' + P.id + '/minha'); } catch (e) {} }
-      const primeiro = P.nome.split(' ')[0];
+      const primeiro = esc(P.nome.split(' ')[0]);
       document.getElementById('cartaoAval').style.display = '';
       document.getElementById('avalConteudo').innerHTML = `
         <div class="aval-topo">
           ${d.total ? `
-            <div class="aval-nota">${String(d.media).replace('.', ',')}</div>
+            <div class="aval-nota">${esc(String(d.media).replace('.', ','))}</div>
             <div>
               <div class="estrelas">${estrelas(Math.round(d.media))}</div>
-              <div style="font-size:.78rem;color:var(--text-soft);">${d.total} avaliação(ões) de pacientes</div>
+              <div style="font-size:.78rem;color:var(--text-soft);">${esc(d.total)} avaliação(ões) de pacientes</div>
             </div>`
             : `<div style="font-size:.88rem;color:var(--text-soft);line-height:1.5;">
                  ${primeiro} ainda não tem avaliações.<br>Foi atendido por ${primeiro.toLowerCase() === primeiro ? primeiro : primeiro}? Conte como foi.
@@ -176,12 +182,12 @@
         </div>
         ${d.avaliacoes.slice(0, 4).map(a => `
           <div class="aval-item">
-            <div class="cab"><b>${a.primeiro_nome}</b>
+            <div class="cab"><b>${esc(a.primeiro_nome || a.nome || 'Paciente')}</b>
               ${a.paciente ? '<span class="badge green" style="font-size:.62rem;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#check"></use></svg> paciente</span>' : ''}
               <span class="estrelas">${estrelas(a.nota)}</span>
               <span style="color:var(--text-soft);margin-left:auto;">${PF.fmtData(String(a.criado_em).slice(0, 10))}</span>
             </div>
-            ${a.comentario ? `<p>${a.comentario.replace(/</g, '&lt;')}</p>` : ''}
+            ${a.comentario ? `<p>${esc(a.comentario)}</p>` : ''}
           </div>`).join('')}
         <div id="formAval" style="display:none;border-top:1px solid #F0F4F3;margin-top:14px;padding-top:14px;">
           <div style="font-size:.85rem;font-weight:700;color:var(--ink);margin-bottom:6px;">Sua nota para ${primeiro}</div>
@@ -232,32 +238,33 @@
     }
 
     function renderPerfil() {
-      const ini = P.nome.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
+      const ini = esc(P.nome.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase());
       const onde = [P.bairro, P.cidade].filter(Boolean).join(', ');
       const wpp = (P.whatsapp || '').replace(/\D/g, '');
       document.getElementById('perfil').innerHTML = `
-        <div class="avatar" style="background:${P.cor || 'var(--primary-dark)'};">${ini}
-          ${P.tem_foto ? `<img src="/api/public/fisio-foto/${P.id}" alt="${P.nome}">` : ''}</div>
-        <h1>${P.nome}</h1>
-        <div class="esp">${P.esp || 'Fisioterapeuta'}${P.clinica_nome ? ' · ' + P.clinica_nome : ''}</div>
+        <div class="avatar" style="background:${PF.corSegura(P.cor, '#0A8270')};">${ini}
+          ${P.tem_foto ? `<img src="/api/public/fisio-foto/${encodeURIComponent(P.id)}" alt="${esc(P.nome)}">` : ''}</div>
+        <h1>${esc(P.nome)}</h1>
+        <div class="esp">${esc(P.esp || 'Fisioterapeuta')}${P.clinica_nome ? ' · ' + esc(P.clinica_nome) : ''}</div>
         <div class="meta">
           <div><span class="ic"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#relogio"></use></svg></span> 50 minutos</div>
-          ${P.preco ? `<div><span class="ic"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#cartao"></use></svg></span> ${P.preco}</div>` : ''}
-          ${onde ? `<div><span class="ic"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#local"></use></svg></span> ${onde}</div>` : ''}
+          ${P.preco ? `<div><span class="ic"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#cartao"></use></svg></span> ${esc(P.preco)}</div>` : ''}
+          ${onde ? `<div><span class="ic"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#local"></use></svg></span> ${esc(onde)}</div>` : ''}
           ${P.domiciliar ? '<div><span class="ic"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#casa"></use></svg></span> Também atende em domicílio</div>' : ''}
-          ${P.crefito ? `<div><span class="ic"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#verificado"></use></svg></span> CREFITO ${P.crefito}</div>` : ''}
+          ${P.crefito ? `<div><span class="ic"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#verificado"></use></svg></span> CREFITO ${esc(P.crefito)}</div>` : ''}
         </div>
-        ${P.bio ? `<div class="bio">${P.bio.slice(0, 210)}${P.bio.length > 210 ? '…' : ''}</div>` : ''}
+        ${P.bio ? `<div class="bio">${esc(P.bio.slice(0, 210))}${P.bio.length > 210 ? '…' : ''}</div>` : ''}
         <div class="links">
           ${wpp ? `<a class="btn btn-soft btn-sm" href="https://wa.me/55${wpp}" target="_blank"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#whatsapp"></use></svg> Falar no WhatsApp</a>` : ''}
-          <a class="btn btn-ghost btn-sm" href="https://www.perfisio.com.br${P.url || '/fisioterapeuta/' + (P.slug || SLUG)}">Ver perfil completo →</a>
+          <a class="btn btn-ghost btn-sm" href="${urlDoPerfil()}">Ver perfil completo →</a>
         </div>`;
     }
 
+    /* só o mês na tela: a agenda pública responde no máximo 62 dias por pedido */
     async function carregarOcupados() {
       const de = new Date(mesRef.getFullYear(), mesRef.getMonth(), 1);
-      const ate = new Date(mesRef.getFullYear(), mesRef.getMonth() + 2, 0);
-      try { ocupados = await PF.api(`/api/public/agenda/${P.id}?from=${iso(de)}&to=${iso(ate)}`); }
+      const ate = new Date(mesRef.getFullYear(), mesRef.getMonth() + 1, 0);
+      try { ocupados = await PF.api(`/api/public/agenda/${encodeURIComponent(P.id)}?from=${iso(de)}&to=${iso(ate)}`); }
       catch (e) { ocupados = []; }
     }
 
@@ -316,7 +323,7 @@
       const c = Conta.atual();
       if (!el) return;
       el.innerHTML = c
-        ? `Agendando como <b style="color:var(--ink);">${c.nome}</b> · <a href="#" onclick="event.preventDefault();Conta.sair();mostrarQuem();" style="color:var(--primary-dark);font-weight:700;">trocar de conta</a>`
+        ? `Agendando como <b style="color:var(--ink);">${esc(c.nome)}</b> · <a href="#" onclick="event.preventDefault();Conta.sair();mostrarQuem();" style="color:var(--primary-dark);font-weight:700;">trocar de conta</a>`
         : 'Ao confirmar, você entra na sua conta ou cria uma em 30 segundos.';
     }
 
@@ -326,7 +333,7 @@
         <div class="confirmar">
           <div class="resumo"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg> ${porExtenso(diaSel)} · ${h}</div>
           <div class="field"><label>O que você está sentindo? (opcional)</label>
-            <input type="text" id="cObs" placeholder="Ex.: dor no ombro ao levantar o braço"></div>
+            <input type="text" id="cObs" maxlength="200" placeholder="Ex.: dor no ombro ao levantar o braço"></div>
           <div id="quem" style="font-size:.8rem;color:var(--text-soft);margin-top:2px;"></div>
           <div id="erroBox" style="display:none;background:var(--red-soft);color:var(--red);border-radius:9px;padding:9px 13px;font-size:.83rem;font-weight:600;margin:12px 0;"></div>
           <div style="display:flex;gap:10px;margin-top:18px;">
@@ -357,12 +364,12 @@
           <div class="ok-box">
             <div class="ic"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#verificado"></use></svg></div>
             <h2>Sessão agendada!</h2>
-            <p>${porExtenso(r.criadas[0])} às ${r.hora}<br>com <b>${r.fisio_nome}</b></p>
-            <div class="codigo">${r.codigo}</div>
-            <p style="font-size:.8rem;color:var(--text-soft);margin-top:10px;">Guarde este código para remarcar ou cancelar.</p>
+            <p>${esc(porExtenso(r.criadas[0]))} às ${esc(r.hora)}<br>com <b>${esc(r.fisio_nome)}</b></p>
+            <div class="codigo">${esc(r.codigo)}</div>
+            <p style="font-size:.8rem;color:var(--text-soft);margin-top:10px;">Guarde este código para remarcar ou cancelar. Ele também está no e-mail da reserva.</p>
             <div style="display:flex;gap:8px;justify-content:center;margin-top:20px;flex-wrap:wrap;">
               ${wpp ? `<a class="btn btn-soft btn-sm" target="_blank" href="https://wa.me/55${wpp}?text=${encodeURIComponent('Olá! Agendei uma sessão pelo PerFisio — código ' + r.codigo)}"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#whatsapp"></use></svg> Avisar no WhatsApp</a>` : ''}
-              <a class="btn btn-ghost btn-sm" href="https://www.perfisio.com.br${P.url || '/fisioterapeuta/' + (P.slug || SLUG)}">Ver perfil completo</a>
+              <a class="btn btn-ghost btn-sm" href="${urlDoPerfil()}">Ver perfil completo</a>
             </div>
           </div>`;
       } catch (e) {

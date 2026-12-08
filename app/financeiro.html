@@ -39,7 +39,7 @@
   <div class="tabs" data-auto>
     <button class="tab active" data-tab="receber"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#baixar"></use></svg> Contas a receber</button>
     <button class="tab" data-tab="pagar"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#upload"></use></svg> Contas a pagar</button>
-    <button class="tab" data-tab="comissoes"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#estetoscopio"></use></svg> Comissões</button>
+    <button class="tab" data-tab="comissoes" id="abaComissoes"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#estetoscopio"></use></svg> Comissões</button>
     <button class="tab" data-tab="pacotes">Pacotes & Planos</button>
     <button class="tab" data-tab="convenios">Convênios</button>
   </div>
@@ -83,7 +83,7 @@
         <h3>Comissões por fisioterapeuta</h3>
         <div style="display:flex;gap:8px;align-items:center;">
           <input type="month" id="cmMes" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:.85rem;">
-          <button class="btn btn-soft btn-sm" onclick="gerarComissoes()">＋ Gerar contas a pagar</button>
+          <button class="btn btn-soft btn-sm" id="btnGerarComissoes" onclick="gerarComissoes()">＋ Gerar contas a pagar</button>
         </div>
       </div>
       <div class="table-wrap" style="padding-top:8px;">
@@ -247,6 +247,13 @@
   <script>
     let PAGS = [], PACS = [], PACOTES = [], CONVS = [], DESPESAS = [], FISIOS = [];
     let pacoteEditId = null, despesaEditId = null;
+    const esc = PF.esc;
+    const EU = PF.user() || {};
+    /* a recepção não vê nem gera comissão e só consulta o catálogo de pacotes (403 na API, desenho §3.2);
+       a impersonação vê as comissões mas não gera as contas (@SemImpersonacao) */
+    const RECEPCAO = EU.perfil === 'recepcao';
+    if (RECEPCAO) document.getElementById('abaComissoes').style.display = 'none';
+    if (EU.impersonando === true) document.getElementById('btnGerarComissoes').style.display = 'none';
     const hoje = PF.hojeISO();
     const mesAtual = hoje.slice(0, 7);
     const CORES = ['#0DA189','#2D7DD2','#7C5CBF','#D9820B','#D64545','#1E9E6A'];
@@ -263,17 +270,17 @@
         PF.get('convenios'), PF.get('despesas'), PF.get('fisios'),
       ]);
       document.getElementById('pgPaciente').innerHTML = '<option value="">— Sem paciente —</option>' +
-        PACS.map(p => `<option value="${p.id}">${p.nome}</option>`).join('');
+        PACS.map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
       document.getElementById('pgPacote').innerHTML = '<option value="">— Livre —</option>' +
-        PACOTES.map(p => `<option value="${p.id}">${p.nome}</option>`).join('');
+        PACOTES.map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
       document.getElementById('dpFisio').innerHTML = '<option value="">— Não é repasse —</option>' +
-        FISIOS.map(f => `<option value="${f.id}">${f.nome}</option>`).join('');
+        FISIOS.map(f => `<option value="${f.id}">${esc(f.nome)}</option>`).join('');
       document.getElementById('pgPacote').addEventListener('change', atualizarCreditar);
       document.getElementById('pgPaciente').addEventListener('change', atualizarCreditar);
       document.getElementById('cmMes').value = mesAtual;
       document.getElementById('cmMes').addEventListener('change', carregarComissoes);
       renderTudo();
-      carregarComissoes();
+      if (!RECEPCAO) carregarComissoes();
     }
 
     function statusReal(p) {
@@ -325,9 +332,9 @@
         const pac = PACS.find(x => x.id === p.paciente_id);
         const st = statusReal(p);
         return `<tr>
-          <td>${pac ? `<div class="cell-person"><span class="avatar-sm" style="background:${CORES[i % 6]};">${App.iniciais(pac.nome)}</span><span class="p-name">${pac.nome}</span></div>` : '—'}</td>
-          <td>${p.descricao || '—'}</td>
-          <td>${p.forma || '—'}</td>
+          <td>${pac ? `<div class="cell-person"><span class="avatar-sm" style="background:${CORES[i % 6]};">${esc(App.iniciais(pac.nome))}</span><span class="p-name">${esc(pac.nome)}</span></div>` : '—'}</td>
+          <td>${esc(p.descricao || '—')}</td>
+          <td>${esc(p.forma || '—')}</td>
           <td>${PF.fmtData(p.vencimento ? p.vencimento.slice(0,10) : null)}</td>
           <td style="font-weight:700;">${App.money(Number(p.valor))}</td>
           <td>${BADGE[st]}</td>
@@ -353,8 +360,8 @@
         const [ico, nome] = CAT[d.categoria] || CAT.outro;
         const f = FISIOS.find(x => x.id === d.fisio_id);
         return `<tr>
-          <td><div class="p-name">${d.descricao}</div>${d.obs ? `<div class="p-sub">${d.obs}</div>` : ''}</td>
-          <td>${ico} ${nome}${f ? ` · ${f.nome.split(' ')[0]}` : ''}</td>
+          <td><div class="p-name">${esc(d.descricao)}</div>${d.obs ? `<div class="p-sub">${esc(d.obs)}</div>` : ''}</td>
+          <td>${ico} ${nome}${f ? ` · ${esc(f.nome.split(' ')[0])}` : ''}</td>
           <td>${PF.fmtData(d.vencimento ? d.vencimento.slice(0,10) : null)}</td>
           <td style="font-weight:700;">${App.money(Number(d.valor))}</td>
           <td>${BADGE[st]}</td>
@@ -404,12 +411,12 @@
     }
 
     async function marcarDespesaPaga(id) {
-      try { await PF.put('despesas', id, { status: 'pago' }); App.toast('Despesa quitada!'); DESPESAS = await PF.get('despesas'); renderTudo(); carregarComissoes(); }
+      try { await PF.put('despesas', id, { status: 'pago' }); App.toast('Despesa quitada!'); DESPESAS = await PF.get('despesas'); renderTudo(); if (!RECEPCAO) carregarComissoes(); }
       catch (e) { App.toast(e.message, 'error'); }
     }
     async function excluirDespesa(id) {
       if (!confirm('Excluir esta despesa?')) return;
-      try { await PF.del('despesas', id); DESPESAS = await PF.get('despesas'); renderTudo(); carregarComissoes(); }
+      try { await PF.del('despesas', id); DESPESAS = await PF.get('despesas'); renderTudo(); if (!RECEPCAO) carregarComissoes(); }
       catch (e) { App.toast(e.message, 'error'); }
     }
 
@@ -420,7 +427,7 @@
         const r = await PF.api('/api/financeiro/comissoes?mes=' + mes);
         document.getElementById('cmRows').innerHTML = r.linhas.map(l => `
           <tr>
-            <td><div class="cell-person"><span class="avatar-sm" style="background:${l.cor};">${App.iniciais(l.nome)}</span><span class="p-name">${l.nome}</span></div></td>
+            <td><div class="cell-person"><span class="avatar-sm" style="background:${PF.corSegura(l.cor)};">${esc(App.iniciais(l.nome))}</span><span class="p-name">${esc(l.nome)}</span></div></td>
             <td>${l.sessoes}</td>
             <td>${App.money(l.base)}</td>
             <td>${l.comissao}%</td>
@@ -450,26 +457,27 @@
     /* ---------- Pacotes / convênios ---------- */
     function renderPacotes() {
       const BG = ['var(--primary-soft)','var(--green-soft)','var(--blue-soft)','var(--purple-soft)','var(--amber-soft)'];
+      // o catálogo é da gestão: a recepção só consulta (sem abrir nem criar)
       document.getElementById('pacotesGrid').innerHTML = PACOTES.map((p, i) => `
-        <div class="ex-card" onclick="abrirPacote('${p.id}')">
+        <div class="ex-card"${RECEPCAO ? ' style="cursor:default;"' : ` onclick="abrirPacote('${p.id}')"`}>
           <div class="e-img" style="background:${BG[i % 5]};height:90px;">${TIPO_EMOJI[p.tipo] || '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#caixa"></use></svg>'}</div>
           <div class="e-body">
-            <div class="e-title">${p.nome}</div>
-            <div class="e-sub">${p.descricao || ''}</div>
+            <div class="e-title">${esc(p.nome)}</div>
+            <div class="e-sub">${esc(p.descricao || '')}</div>
             <div style="font-size:1.3rem;font-weight:800;color:var(--ink);margin-top:10px;">${App.money(Number(p.valor))}${p.tipo === 'mensal' ? '<span style="font-size:.8rem;font-weight:600;color:var(--text-soft);">/mês</span>' : ''}</div>
             <div class="e-specs"><span>${p.sessoes} ${p.sessoes > 1 ? 'sessões' : 'sessão'}</span><span>${App.money(Number(p.valor) / Math.max(p.sessoes, 1))}/sessão</span></div>
           </div>
-        </div>`).join('') +
+        </div>`).join('') + (RECEPCAO ? '' :
         `<div class="ex-card" style="display:grid;place-items:center;min-height:200px;border-style:dashed;" onclick="abrirPacote(null)">
           <div style="text-align:center;color:var(--text-soft);"><div style="font-size:2rem;">＋</div><div style="font-weight:600;font-size:.9rem;margin-top:6px;">Criar novo pacote</div></div>
-        </div>`;
+        </div>`);
     }
 
     function renderConvenios() {
       document.getElementById('convRows').innerHTML = CONVS.map(c => {
         const n = PACS.filter(p => (p.convenio || '').toLowerCase() === c.nome.toLowerCase() && p.status === 'tratamento').length;
         return `<tr>
-          <td style="font-weight:600;">${c.nome}</td>
+          <td style="font-weight:600;">${esc(c.nome)}</td>
           <td>${n}</td>
           <td>${App.money(Number(c.valor_sessao))}</td>
           <td>${c.ativo ? '<span class="badge green">Ativo</span>' : '<span class="badge gray">Inativo</span>'}</td>
@@ -488,7 +496,7 @@
         wrap.style.display = '';
         const saldo = (pac.sessoes_total || 0) - (pac.sessoes_feitas || 0);
         document.getElementById('pgCreditarLabel').innerHTML =
-          `Creditar <b>${p.sessoes} sessão(ões)</b> a ${pac.nome.split(' ')[0]} <span style="color:var(--text-soft);font-weight:400;">(saldo atual: ${saldo})</span>`;
+          `Creditar <b>${p.sessoes} sessão(ões)</b> a ${esc(pac.nome.split(' ')[0])} <span style="color:var(--text-soft);font-weight:400;">(saldo atual: ${saldo})</span>`;
       } else wrap.style.display = 'none';
     }
 
@@ -503,17 +511,20 @@
       if (!Number(pgValor.value)) { App.toast('Informe o valor', 'error'); return; }
       const btn = document.getElementById('btnPg'); btn.disabled = true;
       try {
+        const p = PACOTES.find(x => x.id === pgPacote.value);
+        const pac = PACS.find(x => x.id === pgPaciente.value);
+        const creditar = !!(p && pac && p.sessoes > 0 && pgCreditar.checked
+          && document.getElementById('pgCreditarWrap').style.display !== 'none');
+        /* venda de pacote numa requisição só (R15): com `pacote_id` e `creditar`, a API grava a
+           cobrança, soma as sessões no saldo do paciente e põe o pacote nele na mesma transação */
         await PF.post('pagamentos', {
           paciente_id: pgPaciente.value || null, descricao: pgDesc.value.trim() || null,
           forma: pgForma.value, vencimento: pgVenc.value || null,
           valor: Number(pgValor.value), status: pgStatus.value,
+          pacote_id: p ? p.id : null, creditar,
         });
-        const p = PACOTES.find(x => x.id === pgPacote.value);
-        const pac = PACS.find(x => x.id === pgPaciente.value);
-        if (p && pac && p.sessoes > 0 && pgCreditar.checked && document.getElementById('pgCreditarWrap').style.display !== 'none') {
-          const novoTotal = (pac.sessoes_total || 0) + p.sessoes;
-          await PF.put('pacientes', pac.id, { pacote_nome: p.nome, sessoes_total: novoTotal });
-          pac.sessoes_total = novoTotal; pac.pacote_nome = p.nome;
+        if (creditar) {
+          PACS = await PF.get('pacientes'); // o saldo novo vem do servidor
           App.toast(`${p.sessoes} sessão(ões) creditadas a ${pac.nome.split(' ')[0]}`);
         } else App.toast('Cobrança registrada!');
         App.closeModal('mPagamento');

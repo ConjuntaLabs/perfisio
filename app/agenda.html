@@ -143,6 +143,7 @@
   </div>
 
   <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/ambiente.js"></script>
   <script src="../assets/js/api.js"></script>
   <script src="../assets/js/username.js"></script>
   <script src="../assets/js/sidebar.js"></script>
@@ -153,6 +154,10 @@
     let filtro = 'todos', diaSel = new Date().getDate(), vista = 'mes';
     let EU = {}; // usuário logado (com fisio_id quando é um profissional da equipe)
     let SO_LEITURA = false; // perfil fisioterapeuta: consulta a própria agenda e nada mais
+    /* recepção e impersonação do superadmin: sem prontuário (evolução e anexo dão 403) e sem
+       abrir ocorrência (POST /api/tratamentos é da gestão e do fisio) */
+    let SEM_PRONTUARIO = false;
+    const esc = PF.esc;
 
     /* deixa a tela coerente com o que o servidor permite a esse perfil:
        ele marca sessão e cadastra paciente, mas sempre no próprio nome — e quem
@@ -163,13 +168,13 @@
       if (sub) sub.textContent = MULTI ? 'Suas sessões em todas as clínicas' : 'Suas sessões';
       const sel = document.getElementById('fFisio');
       sel.innerHTML = MULTI
-        ? VINCULOS.map(v => `<option value="${v.fisio_id}">${v.clinica_nome}</option>`).join('')
-        : FISIOS.filter(f => f.id === EU.fisio_id).map(f => `<option value="${f.id}">${f.nome}</option>`).join('');
+        ? VINCULOS.map(v => `<option value="${v.fisio_id}">${esc(v.clinica_nome)}</option>`).join('')
+        : FISIOS.filter(f => f.id === EU.fisio_id).map(f => `<option value="${f.id}">${esc(f.nome)}</option>`).join('');
       sel.value = EU.fisio_id;
       sel.disabled = true;
       document.getElementById('fFisioWrap').style.display = 'none';
       if (MULTI) {
-        fClinica.innerHTML = VINCULOS.map(v => `<option value="${v.clinica_id}">${v.clinica_nome}</option>`).join('');
+        fClinica.innerHTML = VINCULOS.map(v => `<option value="${v.clinica_id}">${esc(v.clinica_nome)}</option>`).join('');
         fClinica.value = EU.clinica_id;
         document.getElementById('fClinicaWrap').style.display = '';
         fClinica.addEventListener('change', trocarClinicaModal);
@@ -192,7 +197,7 @@
       const lista = PACS.filter(p => p.status !== 'inativo' && (!MULTI || p._c === fClinica.value));
       fPaciente.innerHTML = '<option value="">— Sem paciente (turma/bloqueio) —</option>' +
         '<option value="__novo__">＋ Cadastrar novo paciente…</option>' +
-        lista.map(p => `<option value="${p.id}">${p.nome}</option>`).join('');
+        lista.map(p => `<option value="${p.id}">${esc(p.nome)}</option>`).join('');
       if (selecionado) fPaciente.value = selecionado;
     }
 
@@ -204,7 +209,7 @@
       box.innerHTML = `
         <div style="font-size:.86rem;font-weight:800;color:var(--ink);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#link"></use></svg> Seu link</div>
         <div class="user-link" style="flex:1;min-width:260px;max-width:460px;">
-          <span class="pref">perfis.io/</span>
+          <span class="pref">${esc(PF.linkCurto('', true))}</span>
           <input type="text" id="mlUsername" maxlength="40" autocomplete="off" spellcheck="false">
           <button type="button" class="btn btn-soft btn-sm" id="mlSalvar">Salvar</button>
         </div>
@@ -219,9 +224,9 @@
         ? 'Coloque na bio do Instagram, no WhatsApp e no cartão de visita.'
         : 'Seu perfil público ainda está desligado — peça à clínica para ativar e o link passa a funcionar.', '');
       box.querySelector('#mlCopiar').onclick = () => {
-        const url = 'https://perfis.io/' + campo.atual();
+        const url = PF.linkCurto(campo.atual());
         navigator.clipboard.writeText(url)
-          .then(() => App.toast('Link copiado: perfis.io/' + campo.atual()))
+          .then(() => App.toast('Link copiado: ' + PF.linkCurto(campo.atual(), true)))
           .catch(() => prompt('Copie o link:', url));
       };
     }
@@ -241,23 +246,24 @@
       return partes.flat();
     }
     const postar = (t, body) => MULTI ? PF.api('/api/' + t, { method: 'POST', body, clinica: fClinica.value }) : PF.post(t, body);
-    const corEv = e => MULTI ? corClinica(e._c) : (fisioById(e.fisio_id) || { cor: '#94A8A5' }).cor;
-    const sufixoClinica = e => MULTI && e._c ? ' · <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#hospital"></use></svg> ' + (vinculoDe(e._c) || {}).clinica_nome : '';
+    const corEv = e => MULTI ? corClinica(e._c) : PF.corSegura((fisioById(e.fisio_id) || { cor: '#94A8A5' }).cor, '#94A8A5');
+    const sufixoClinica = e => MULTI && e._c ? ' · <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#hospital"></use></svg> ' + esc((vinculoDe(e._c) || {}).clinica_nome) : '';
     const urlPront = e => `prontuarios.html?p=${e.paciente_id}${e.tratamento_id ? '&t=' + e.tratamento_id : ''}${MULTI && e._c ? '&c=' + e._c : ''}`;
 
     const ocupDoISO = dISO => OCUPADOS.filter(o => o.data === dISO && (filtro === 'todos' || o.fisio_id === filtro));
-    const rotuloOcupado = o => o.clinica_nome ? `Ocupado · ${o.clinica_nome}` : 'Ocupado em outra clínica';
+    // devolve HTML (o nome da outra clínica sai escapado)
+    const rotuloOcupado = o => o.clinica_nome ? `Ocupado · ${esc(o.clinica_nome)}` : 'Ocupado em outra clínica';
     function spanOcupado(o) {
       const f = fisioById(o.fisio_id);
-      const quem = filtro === 'todos' && f ? f.nome.split(' ')[0] + ' · ' : '';
-      return `<span class="cal-ev ocupado" onclick="event.stopPropagation()" title="${f ? f.nome : 'Profissional'} — ${rotuloOcupado(o)}${o.duracao ? ' (' + o.duracao + ')' : ''}">${o.hora} <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#cadeado"></use></svg> ${quem}ocupado</span>`;
+      const quem = filtro === 'todos' && f ? esc(f.nome.split(' ')[0]) + ' · ' : '';
+      return `<span class="cal-ev ocupado" onclick="event.stopPropagation()" title="${esc(f ? f.nome : 'Profissional')} — ${rotuloOcupado(o)}${o.duracao ? ' (' + esc(o.duracao) + ')' : ''}">${esc(o.hora)} <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#cadeado"></use></svg> ${quem}ocupado</span>`;
     }
     const htmlOcupado = o => `<div class="dl-item">
-        <div class="dl-time">${o.hora}</div>
+        <div class="dl-time">${esc(o.hora)}</div>
         <div class="dl-bar" style="background:#AEBBB8;"></div>
         <div style="flex:1;">
           <div class="dl-title"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#cadeado"></use></svg> ${rotuloOcupado(o)}</div>
-          <div class="dl-sub">${(fisioById(o.fisio_id) || {}).nome || ''}${o.duracao ? ' · ' + o.duracao : ''} · horário indisponível para agendar</div>
+          <div class="dl-sub">${esc((fisioById(o.fisio_id) || {}).nome || '')}${o.duracao ? ' · ' + esc(o.duracao) : ''} · horário indisponível para agendar</div>
         </div>
       </div>`;
 
@@ -281,12 +287,13 @@
       /* mantém a sessão local em dia — o menu lateral usa o perfil daqui */
       if (EU && EU.id) PF.setSession(PF.token(), { ...(PF.user() || {}), ...EU });
       SO_LEITURA = EU.perfil === 'fisio';
+      SEM_PRONTUARIO = EU.perfil === 'recepcao' || EU.impersonando === true;
       VINCULOS = EU.vinculos || [];
       MULTI = SO_LEITURA && VINCULOS.length > 1;
       [FISIOS, PACS, TRATS_ALL] = MULTI
         ? await Promise.all([somarClinicas('/api/fisios'), somarClinicas('/api/pacientes'), somarClinicas('/api/tratamentos')])
         : await Promise.all([PF.get('fisios'), PF.get('pacientes'), PF.get('tratamentos')]);
-      document.getElementById('fFisio').innerHTML = FISIOS.filter(f=>f.ativo).map(f => `<option value="${f.id}">${f.nome}</option>`).join('');
+      document.getElementById('fFisio').innerHTML = FISIOS.filter(f=>f.ativo).map(f => `<option value="${f.id}">${esc(f.nome)}</option>`).join('');
       if (SO_LEITURA) aplicarSomenteLeitura();
       montarPacSelect();
       document.getElementById('fPaciente').addEventListener('change', e => {
@@ -294,9 +301,9 @@
         document.getElementById('fTituloWrap').style.display = v ? 'none' : '';
         document.getElementById('fNovoPacWrap').style.display = v === '__novo__' ? '' : 'none';
         if (v === '__novo__') {
-          // paciente novo → primeira ocorrência criada junto
+          // paciente novo → primeira ocorrência criada junto (quem não abre ocorrência marca só a sessão)
           document.getElementById('fTratWrap').style.display = 'none';
-          document.getElementById('fNovoTratWrap').style.display = '';
+          document.getElementById('fNovoTratWrap').style.display = SEM_PRONTUARIO ? 'none' : '';
           fTipo.value = 'Avaliação inicial';
         } else {
           document.getElementById('fNovoTratWrap').style.display = 'none';
@@ -332,12 +339,12 @@
       const doPac = TRATS_ALL.filter(t => t.paciente_id === pacienteId);
       wrap.style.display = '';
       selEl.innerHTML = '<option value="">— Sem vínculo (avaliação livre) —</option>' +
-        doPac.map(t => `<option value="${t.id}">${t.titulo}${t.status === 'concluido' ? ' (concluído)' : ''}</option>`).join('') +
-        '<option value="__novo__">＋ Nova ocorrência…</option>';
+        doPac.map(t => `<option value="${t.id}">${esc(t.titulo)}${t.status === 'concluido' ? ' (concluído)' : ''}</option>`).join('') +
+        (SEM_PRONTUARIO ? '' : '<option value="__novo__">＋ Nova ocorrência…</option>');
       const ativos = doPac.filter(t => t.status === 'ativo');
       if (preferId && doPac.some(t => t.id === preferId)) selEl.value = preferId;
       else if (ativos.length) selEl.value = ativos[ativos.length - 1].id;
-      else if (!doPac.length) selEl.value = '__novo__';
+      else if (!doPac.length) selEl.value = SEM_PRONTUARIO ? '' : '__novo__';
       novoWrap.style.display = selEl.value === '__novo__' ? '' : 'none';
     }
 
@@ -353,7 +360,7 @@
         ? VINCULOS.map(v => ({ id: v.clinica_id, cor: corClinica(v.clinica_id), nome: v.clinica_nome }))
         : FISIOS.filter(f => f.ativo).map(f => ({ id: f.id, cor: f.cor, nome: f.nome.split(' ')[0] }));
       el.innerHTML = `<button class="chip${filtro === 'todos' ? ' active' : ''}" data-f="todos">Todos</button>` +
-        itens.map(i => `<button class="chip${filtro === i.id ? ' active' : ''}" data-f="${i.id}"><span class="dot" style="background:${i.cor};"></span>${i.nome}</button>`).join('');
+        itens.map(i => `<button class="chip${filtro === i.id ? ' active' : ''}" data-f="${i.id}"><span class="dot" style="background:${PF.corSegura(i.cor)};"></span>${esc(i.nome)}</button>`).join('');
       el.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
         el.querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
         c.classList.add('active');
@@ -381,7 +388,8 @@
       } else {
         [EVENTOS, OCUPADOS] = await Promise.all([
           PF.get('sessoes', { from, to }),
-          PF.get('sessoes/ocupadas', { from, to }).catch(() => []),
+          // auxiliar: sem as ocupadas a agenda abre igual, com o aviso do motivo
+          PF.get('sessoes/ocupadas', { from, to }).catch(e => { App.toast('Horários das outras clínicas indisponíveis: ' + e.message, 'error'); return []; }),
         ]);
       }
       atualizarLabel();
@@ -465,7 +473,7 @@
           const dISO = isoData(d);
           const evs = evsDoISO(dISO).filter(e => Number(e.hora.slice(0,2)) === h).sort((a,b) => a.hora.localeCompare(b.hora));
           html += `<div class="tg-cell" data-drop="${dISO}" data-h="${h}" onclick="clicarSlot(event,'${dISO}',${h})" title="Clique para agendar às ${String(h).padStart(2,'0')}:00">` +
-            evs.map(e => `<span class="cal-ev" ${attrsArrastar(e)} onclick="event.stopPropagation();selDia('${dISO}');abrirEvento('${e.id}')" style="background:${corEv(e)};${e.status==='falta'?'opacity:.5;text-decoration:line-through;':''}">${e.hora.slice(0,5)} ${nomeEv(e)}</span>`).join('') +
+            evs.map(e => `<span class="cal-ev" ${attrsArrastar(e)} onclick="event.stopPropagation();selDia('${dISO}');abrirEvento('${e.id}')" style="background:${corEv(e)};${e.status==='falta'?'opacity:.5;text-decoration:line-through;':''}">${e.hora.slice(0,5)} ${esc(nomeEv(e))}</span>`).join('') +
             ocupDoISO(dISO).filter(o => Number(o.hora.slice(0, 2)) === h).map(spanOcupado).join('') +
           `</div>`;
         }
@@ -491,7 +499,7 @@
         const isHoje = iso(d) === hojeISO;
         html += `<div class="cal-cell${isHoje ? ' today' : ''}" data-drop="${iso(d)}" onclick="clicarDia(event, ${d})" style="cursor:pointer;" title="Clique no espaço vazio para agendar">
           <div class="c-day">${d}</div>
-          ${shown.map(e => `<span class="cal-ev" ${attrsArrastar(e)} onclick="event.stopPropagation();selDay(${d});abrirEvento('${e.id}')" style="background:${corEv(e)};${e.status==='falta'?'opacity:.5;text-decoration:line-through;':''}">${e.hora.slice(0,5)} ${nomeEv(e)}</span>`).join('')}
+          ${shown.map(e => `<span class="cal-ev" ${attrsArrastar(e)} onclick="event.stopPropagation();selDay(${d});abrirEvento('${e.id}')" style="background:${corEv(e)};${e.status==='falta'?'opacity:.5;text-decoration:line-through;':''}">${e.hora.slice(0,5)} ${esc(nomeEv(e))}</span>`).join('')}
           ${ocsShown.map(spanOcupado).join('')}
           ${extra > 0 ? `<span class="cal-more">+${extra} sessões</span>` : ''}
         </div>`;
@@ -589,22 +597,22 @@
         if (pac && pac.sessoes_total > 0) {
           const saldo = pac.sessoes_total - pac.sessoes_feitas;
           credBadge = saldo > 0
-            ? `<span class="badge primary" title="${pac.pacote_nome || 'Pacote'}: ${pac.sessoes_feitas}/${pac.sessoes_total} usadas"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#ticket"></use></svg> ${saldo} crédito(s)</span>`
+            ? `<span class="badge primary" title="${esc(pac.pacote_nome || 'Pacote')}: ${pac.sessoes_feitas}/${pac.sessoes_total} usadas"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#ticket"></use></svg> ${saldo} crédito(s)</span>`
             : `<span class="badge red" title="Pacote esgotado — renovar no financeiro"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#ticket"></use></svg> sem créditos</span>`;
         } else if (pac) {
           credBadge = `<span class="badge gray" title="Paciente sem pacote — sessão avulsa">sem pacote</span>`;
         }
         const badge = e.status === 'realizada' ? '<span class="badge green"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#check"></use></svg> realizada</span>'
           : e.status === 'falta' ? '<span class="badge red">falta</span>' : credBadge;
-        const linkPront = e.paciente_id
+        const linkPront = e.paciente_id && !SEM_PRONTUARIO
           ? `<a href="${urlPront(e)}" style="color:var(--primary);font-weight:600;font-size:.74rem;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#prontuario"></use></svg> ${e.status === 'realizada' ? 'registrar evolução' : 'prontuário'} →</a>`
           : '';
         return `<div class="dl-item">
           <div class="dl-time">${e.hora.slice(0,5)}</div>
           <div class="dl-bar" style="background:${corEv(e)};"></div>
           <div style="flex:1;">
-            <div class="dl-title" style="cursor:pointer;" onclick="abrirEvento('${e.id}')" title="Ver detalhes">${nomeEv(e)} ${badge}</div>
-            <div class="dl-sub">${e.tipo}${t ? ' · <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#estetoscopio"></use></svg> ' + t.titulo : ''}${f && !MULTI ? ' · ' + f.nome : ''}${sufixoClinica(e)}${e.obs ? ' · ' + e.obs : ''}</div>
+            <div class="dl-title" style="cursor:pointer;" onclick="abrirEvento('${e.id}')" title="Ver detalhes">${esc(nomeEv(e))} ${badge}</div>
+            <div class="dl-sub">${esc(e.tipo)}${t ? ' · <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#estetoscopio"></use></svg> ' + esc(t.titulo) : ''}${f && !MULTI ? ' · ' + esc(f.nome) : ''}${sufixoClinica(e)}${e.obs ? ' · ' + esc(e.obs) : ''}</div>
             ${(e.status === 'agendada' && !SO_LEITURA) ? `<div style="display:flex;gap:6px;margin-top:7px;align-items:center;">
               <button class="btn btn-soft btn-sm" onclick="mudarStatus('${e.id}','realizada')"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#check"></use></svg> Realizada</button>
               <button class="btn btn-ghost btn-sm" onclick="mudarStatus('${e.id}','falta')">Falta</button>
@@ -624,7 +632,7 @@
       ['npNome', 'npTel', 'ntTitulo'].forEach(id => document.getElementById(id).value = '');
       npConv.value = 'Particular'; ntRegiao.value = 'outro';
       document.getElementById('fNovoPacWrap').style.display = 'none';
-      document.getElementById('fNovoTratWrap').style.display = fPaciente.value === '__novo__' ? '' : 'none';
+      document.getElementById('fNovoTratWrap').style.display = fPaciente.value === '__novo__' && !SEM_PRONTUARIO ? '' : 'none';
       App.openModal('mSessao');
     }
 
@@ -645,7 +653,8 @@
           PACS = MULTI ? await somarClinicas('/api/pacientes') : await PF.get('pacientes');
         }
         /* 2) cria a ocorrência, se for nova */
-        let tratId = pacienteId ? (fPaciente.value === '__novo__' ? '__novo__' : (fTrat.value || null)) : null;
+        let tratId = pacienteId
+          ? (fPaciente.value === '__novo__' ? (SEM_PRONTUARIO ? null : '__novo__') : (fTrat.value || null)) : null;
         if (tratId === '__novo__') {
           const novoTrat = await postar('tratamentos', {
             paciente_id: pacienteId,
@@ -680,8 +689,9 @@
         App.closeModal('mSessao');
         const feitas = datas.length - falhas.length;
         App.toast(feitas > 1 ? `${feitas} sessões agendadas!` : 'Sessão agendada!');
+        // a frase da API diz o motivo (CHOQUE_DE_AGENDA traz a data e a hora do choque)
         if (falhas.length) setTimeout(() => App.toast(
-          `Não agendado (horário ocupado): ${falhas.map(x => PF.fmtData(x.data)).join(', ')}`, 'error'), 800);
+          `Não agendado em ${falhas.map(x => PF.fmtData(x.data)).join(', ')}: ${falhas[0].erro}`, 'error'), 800);
         if (fPaciente.value === '__novo__') {
           // reconstrói o select com o paciente recém-criado selecionado
           montarPacSelect(pacienteId);
@@ -708,24 +718,25 @@
       let cred = '';
       if (pac && pac.sessoes_total > 0) {
         const saldo = pac.sessoes_total - pac.sessoes_feitas;
-        cred = saldo > 0 ? `<span class="badge primary"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#ticket"></use></svg> ${saldo} crédito(s) — ${pac.pacote_nome}</span>` : '<span class="badge red"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#ticket"></use></svg> sem créditos</span>';
+        cred = saldo > 0 ? `<span class="badge primary"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#ticket"></use></svg> ${saldo} crédito(s) — ${esc(pac.pacote_nome)}</span>` : '<span class="badge red"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#ticket"></use></svg> sem créditos</span>';
       }
       document.getElementById('evmTitulo').textContent = nomeEv(e);
+      // linha(rótulo, html): o valor já chega escapado
       const linha = (l, v) => v ? `<div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #EDF1F0;font-size:.87rem;">
         <span style="min-width:110px;color:var(--text-soft);font-weight:600;font-size:.74rem;text-transform:uppercase;letter-spacing:.5px;padding-top:2px;">${l}</span><span style="flex:1;">${v}</span></div>` : '';
       document.getElementById('evmBody').innerHTML =
         linha('Status', `${ST[e.status] || e.status} ${cred}`) +
-        linha('Quando', `${PF.fmtData(e.data.slice(0,10))} às ${e.hora.slice(0,5)} · ${e.duracao || ''}`) +
-        linha('Tipo', e.tipo) +
-        linha('Paciente', pac ? pac.nome : null) +
-        linha('Ocorrência', t ? `${t.titulo}${t.status === 'concluido' ? ' (concluída)' : ''}` : (pac ? '<span style="color:var(--text-soft);">sem vínculo</span>' : null)) +
-        linha(MULTI ? 'Clínica' : 'Fisioterapeuta', MULTI ? (vinculoDe(e._c) || {}).clinica_nome : (f ? f.nome : null)) +
-        linha('Observações', e.obs);
+        linha('Quando', `${PF.fmtData(e.data.slice(0,10))} às ${e.hora.slice(0,5)} · ${esc(e.duracao || '')}`) +
+        linha('Tipo', esc(e.tipo)) +
+        linha('Paciente', pac ? esc(pac.nome) : null) +
+        linha('Ocorrência', t ? `${esc(t.titulo)}${t.status === 'concluido' ? ' (concluída)' : ''}` : (pac ? '<span style="color:var(--text-soft);">sem vínculo</span>' : null)) +
+        linha(MULTI ? 'Clínica' : 'Fisioterapeuta', esc(MULTI ? (vinculoDe(e._c) || {}).clinica_nome : (f ? f.nome : null))) +
+        linha('Observações', esc(e.obs));
       const foot = [];
       if (SO_LEITURA) {
         document.getElementById('evmFoot').innerHTML =
           '<div style="font-size:.78rem;color:var(--text-soft);flex:1;">Para remarcar ou cancelar, fale com a recepção.</div>'
-          + (pac ? `<button class="btn btn-primary" onclick="location.href='${urlPront(e)}&s=${e.id}'"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#prontuario"></use></svg> Registrar evolução no prontuário</button>` : '');
+          + (pac && !SEM_PRONTUARIO ? `<button class="btn btn-primary" onclick="location.href='${urlPront(e)}&s=${e.id}'"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#prontuario"></use></svg> Registrar evolução no prontuário</button>` : '');
         App.openModal('mEvento');
         return;
       }
@@ -734,7 +745,7 @@
         foot.push(`<button class="btn btn-ghost" onclick="App.closeModal('mEvento');mudarStatus('${e.id}','falta')">Falta</button>`);
       }
       foot.push(`<button class="btn btn-danger" onclick="App.closeModal('mEvento');excluir('${e.id}')"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#lixeira"></use></svg> Excluir</button>`);
-      if (pac) foot.push(`<button class="btn btn-primary" style="margin-left:auto;" onclick="location.href='${urlPront(e)}&s=${e.id}'"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#prontuario"></use></svg> Registrar evolução no prontuário</button>`);
+      if (pac && !SEM_PRONTUARIO) foot.push(`<button class="btn btn-primary" style="margin-left:auto;" onclick="location.href='${urlPront(e)}&s=${e.id}'"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#prontuario"></use></svg> Registrar evolução no prontuário</button>`);
       document.getElementById('evmFoot').innerHTML = foot.join('');
       App.openModal('mEvento');
     }

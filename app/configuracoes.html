@@ -18,6 +18,7 @@
     <button class="tab" data-tab="perfil">Perfil público no PerFisio</button>
     <button class="tab" data-tab="dominio">Domínio próprio</button>
     <button class="tab" data-tab="usuarios">Usuários & Permissões</button>
+    <button class="tab" data-tab="senha" id="abaSenha">Minha senha</button>
   </div>
 
   <!-- CLÍNICA -->
@@ -159,13 +160,34 @@
     <div class="card" style="max-width:860px;">
       <div class="card-header">
         <h3>Usuários com acesso ao sistema</h3>
-        <button class="btn btn-soft btn-sm" onclick="App.openModal('mUsuario')">+ Novo usuário</button>
+        <button class="btn btn-soft btn-sm" id="btnNovoUsuario" onclick="App.openModal('mUsuario')">+ Novo usuário</button>
       </div>
       <div class="table-wrap" style="padding-top:8px;">
         <table class="data">
           <thead><tr><th>Usuário</th><th>E-mail</th><th>Perfil</th><th>Último acesso</th></tr></thead>
           <tbody id="userRows"><tr><td colspan="4" class="empty">Carregando...</td></tr></tbody>
         </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MINHA SENHA (PUT /api/auth/senha) -->
+  <div data-tab-panel="senha" style="display:none;">
+    <div class="card card-pad" style="max-width:520px;">
+      <h3 style="font-size:.98rem;margin-bottom:6px;">Trocar minha senha</h3>
+      <p style="font-size:.84rem;color:var(--text-soft);line-height:1.6;margin-bottom:16px;">
+        A senha nova vale na hora. Os outros aparelhos onde você está conectado saem e pedem a senha nova.
+      </p>
+      <div class="form-grid">
+        <div class="field full"><label>Senha atual</label>
+          <input type="password" id="msAtual" autocomplete="current-password">
+          <div style="font-size:.72rem;color:var(--text-soft);margin-top:5px;">Se você só entra com o Google e nunca criou uma senha, deixe em branco.</div>
+        </div>
+        <div class="field"><label>Senha nova (mín. 8 caracteres)</label><input type="password" id="msNova" autocomplete="new-password"></div>
+        <div class="field"><label>Repita a senha nova</label><input type="password" id="msConfirma" autocomplete="new-password" onkeydown="if(event.key==='Enter')trocarMinhaSenha()"></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-top:18px;">
+        <button class="btn btn-primary" id="btnMinhaSenha" onclick="trocarMinhaSenha()">Trocar senha</button>
       </div>
     </div>
   </div>
@@ -181,12 +203,13 @@
         <div class="form-grid">
           <div class="field"><label>Nome *</label><input type="text" id="uNome"></div>
           <div class="field"><label>E-mail *</label><input type="email" id="uEmail"></div>
-          <div class="field"><label>Senha provisória *</label><input type="text" id="uSenha" placeholder="mín. 6 caracteres"></div>
+          <div class="field"><label>Senha provisória</label><input type="text" id="uSenha" placeholder="mín. 8 caracteres · em branco = link por e-mail"></div>
           <div class="field"><label>Perfil de acesso</label>
             <select id="uPerfil"><option value="fisio">Fisioterapeuta</option><option value="recepcao">Recepção</option><option value="gestor">Gestor (acesso total)</option></select>
             <div style="font-size:.72rem;color:var(--text-soft);margin-top:5px;">
               <b>Fisioterapeuta</b> acessa só a própria agenda (pode marcar sessão e cadastrar paciente)
-              e o prontuário dos pacientes dele. <b>Recepção</b> e <b>Gestor</b> acessam o sistema todo.
+              e o prontuário dos pacientes dele. <b>Recepção</b> cuida de agenda, pacientes, CRM e financeiro,
+              sem prontuário, assinatura e configurações. <b>Gestor</b> acessa o sistema todo.
             </div>
           </div>
           <div class="field full"><label>Vincular a um profissional da equipe</label>
@@ -206,12 +229,39 @@
   </div>
 
   <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/ambiente.js"></script>
   <script src="../assets/js/api.js"></script>
   <script src="../assets/js/sidebar.js"></script>
   <script>
     let CLINICA = null;
+    const EU = PF.user() || {};
+    // fisio e recepção chegam aqui só pela entrada "Minha senha" do menu: o resto é da gestão (403)
+    const SO_SENHA = EU.perfil === 'fisio' || EU.perfil === 'recepcao';
+    // a impersonação não troca a senha de ninguém (PUT /api/auth/senha é @SemImpersonacao) nem cria usuário
+    const IMPERSONANDO = EU.impersonando === true;
+    // o alvo do CNAME é o host do app do ambiente (a API manda o dela em DOM.alvo)
+    document.getElementById('dnsAlvo').textContent = new URL(PF.urls().app).host;
+
+    // as abas ainda não têm o clique ligado aqui (o app.js liga no DOMContentLoaded): troca na mão
+    function abrirAba(nome) {
+      document.querySelectorAll('.tabs .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === nome));
+      document.querySelectorAll('[data-tab-panel]').forEach(p => { p.style.display = p.dataset.tabPanel === nome ? '' : 'none'; });
+    }
 
     async function boot() {
+      if (IMPERSONANDO) {
+        document.getElementById('abaSenha').style.display = 'none';
+        document.getElementById('btnNovoUsuario').style.display = 'none';
+      }
+      if (SO_SENHA) {
+        document.querySelectorAll('.tabs .tab').forEach(t => { if (t.dataset.tab !== 'senha') t.style.display = 'none'; });
+        const h1 = document.querySelector('.topbar h1'), sub = document.querySelector('.topbar .subtitle');
+        if (h1) h1.textContent = 'Minha senha';
+        if (sub) sub.textContent = 'A senha com que você entra no PerFisio';
+        abrirAba('senha');
+        return;
+      }
+      if (location.hash === '#senha' && !IMPERSONANDO) abrirAba('senha');
       CLINICA = await PF.api('/api/clinica');
       cNome.value = CLINICA.nome || ''; cCnpj.value = CLINICA.cnpj || ''; cTel.value = CLINICA.telefone || '';
       cEmail.value = CLINICA.email || ''; cEnd.value = CLINICA.endereco || '';
@@ -228,7 +278,7 @@
 
     async function carregarDominio() {
       DOM = await PF.api('/api/dominio');
-      document.getElementById('dnsAlvo').textContent = DOM.alvo;
+      document.getElementById('dnsAlvo').textContent = DOM.alvo || new URL(PF.urls().app).host;
       const campo = document.getElementById('dmCampo');
       campo.value = DOM.dominio || '';
       const tem = !!DOM.dominio, ativo = DOM.dominio_status === 'ativo';
@@ -245,11 +295,11 @@
       st.style.display = '';
       if (ativo) {
         st.style.cssText += ';background:var(--green-soft);border:1px solid #BFE5D2;color:var(--green);';
-        st.innerHTML = `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#verificado"></use></svg> <b>${DOM.dominio} está no ar</b> — apontando para a página da sua clínica.
+        st.innerHTML = `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#verificado"></use></svg> <b>${PF.esc(DOM.dominio)} está no ar</b> — apontando para a página da sua clínica.
           ${DOM.dominio_verificado_em ? 'Verificado em ' + new Date(DOM.dominio_verificado_em).toLocaleString('pt-BR') + '.' : ''}`;
       } else {
         st.style.cssText += ';background:var(--amber-soft);border:1px solid #EED9B8;color:var(--amber);';
-        st.innerHTML = `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#ampulheta"></use></svg> <b>${DOM.dominio} aguardando o DNS.</b> Crie o registro abaixo no painel do seu domínio e clique em "Verificar DNS agora".`;
+        st.innerHTML = `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#ampulheta"></use></svg> <b>${PF.esc(DOM.dominio)} aguardando o DNS.</b> Crie o registro abaixo no painel do seu domínio e clique em "Verificar DNS agora".`;
       }
     }
 
@@ -359,33 +409,58 @@
       /* só profissionais que ainda não têm login */
       const livres = fisios.filter(f => f.ativo && !users.some(u => u.fisio_id === f.id));
       document.getElementById('uFisio').innerHTML = '<option value="">— Nenhum —</option>'
-        + livres.map(f => `<option value="${f.id}">${f.nome}</option>`).join('');
+        + livres.map(f => `<option value="${f.id}">${PF.esc(f.nome)}</option>`).join('');
       const BADGE = { gestor: '<span class="badge primary">Gestor</span>', fisio: '<span class="badge blue">Fisioterapeuta</span>', recepcao: '<span class="badge amber">Recepção</span>' };
       const CORES = ['#0DA189','#2D7DD2','#7C5CBF','#D9820B'];
       document.getElementById('userRows').innerHTML = users.map((u, i) => `
         <tr>
-          <td><div class="cell-person"><span class="avatar-sm" style="background:${CORES[i % 4]};">${App.iniciais(u.nome)}</span>
-            <div><div class="p-name">${u.nome}</div>${u.fisio_nome ? `<div class="p-sub">Agenda de ${u.fisio_nome}</div>` : ''}</div></div></td>
-          <td>${u.email}</td>
-          <td>${BADGE[u.perfil] || u.perfil}</td>
+          <td><div class="cell-person"><span class="avatar-sm" style="background:${CORES[i % 4]};">${PF.esc(App.iniciais(u.nome))}</span>
+            <div><div class="p-name">${PF.esc(u.nome)}</div>${u.fisio_nome ? `<div class="p-sub">Agenda de ${PF.esc(u.fisio_nome)}</div>` : ''}</div></div></td>
+          <td>${PF.esc(u.email)}</td>
+          <td>${BADGE[u.perfil] || PF.esc(u.perfil)}</td>
           <td>${u.ultimo_acesso ? new Date(u.ultimo_acesso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'}</td>
         </tr>`).join('');
     }
 
     async function salvarUsuario() {
-      if (!uNome.value.trim() || !uEmail.value.trim() || uSenha.value.length < 6) {
-        App.toast('Preencha nome, e-mail e senha (mín. 6 caracteres)', 'error'); return;
+      if (!uNome.value.trim() || !uEmail.value.trim()) {
+        App.toast('Preencha nome e e-mail', 'error'); return;
+      }
+      // sem senha, a API manda o link de criar a senha para o e-mail (decisão 7)
+      if (uSenha.value && uSenha.value.length < 8) {
+        App.toast('A senha provisória precisa de pelo menos 8 caracteres (ou deixe em branco)', 'error'); return;
       }
       const btn = document.getElementById('btnUser'); btn.disabled = true;
       try {
+        const email = uEmail.value.trim();
         await PF.post('usuarios', {
-          nome: uNome.value.trim(), email: uEmail.value.trim(), senha: uSenha.value,
+          nome: uNome.value.trim(), email, senha: uSenha.value || undefined,
           perfil: uPerfil.value, fisio_id: uFisio.value || undefined,
         });
+        const comSenha = !!uSenha.value;
         App.closeModal('mUsuario');
         ['uNome','uEmail','uSenha','uFisio'].forEach(id => document.getElementById(id).value = '');
-        App.toast('Usuário criado! Compartilhe o e-mail e a senha provisória com ele.');
+        App.toast(comSenha
+          ? 'Usuário criado! Compartilhe o e-mail e a senha provisória com ele.'
+          : `Usuário criado! Enviamos para ${email} o link para criar a senha.`);
         await carregarUsuarios();
+      } catch (e) { App.toast(e.message, 'error'); }
+      btn.disabled = false;
+    }
+
+    /* ---------- minha senha ---------- */
+    async function trocarMinhaSenha() {
+      const atual = document.getElementById('msAtual'), nova = document.getElementById('msNova'),
+        confirma = document.getElementById('msConfirma');
+      if (nova.value.length < 8) { App.toast('A senha nova precisa de pelo menos 8 caracteres', 'error'); return; }
+      if (nova.value !== confirma.value) { App.toast('A confirmação não bate com a senha nova', 'error'); return; }
+      const btn = document.getElementById('btnMinhaSenha'); btn.disabled = true;
+      try {
+        await PF.api('/api/auth/senha', { method: 'PUT', body: {
+          senha_atual: atual.value || undefined, nova_senha: nova.value,
+        }});
+        [atual, nova, confirma].forEach(el => { el.value = ''; });
+        App.toast('Senha trocada! Os outros aparelhos conectados vão pedir a senha nova.');
       } catch (e) { App.toast(e.message, 'error'); }
       btn.disabled = false;
     }

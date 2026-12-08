@@ -5,9 +5,14 @@
 # (servidor/publicacao.mjs) e repassa /api/* para a `api`.
 #
 #   docker build -f Dockerfile.front -t perfisio-front .
-#   docker run --rm -p 3000:3000 -e AMBIENTE=homologacao -e SITE_URL=… -e APP_URL=… \
-#     -e CURTO_URL=… -e API_URL_INTERNA=http://api:3200 -e ARQUIVOS_PUBLICO_URL=… \
-#     -e ARQUIVOS_ENDPOINT=… perfisio-front
+#   docker run --rm -p 3000:3000 -e AMBIENTE=producao \
+#     -e SITE_URL=https://www.perfisio.com.br -e APP_URL=https://app.perfisio.com.br \
+#     -e CURTO_URL=https://perfis.io -e APEX_HOST=perfisio.com.br -e API_URL_INTERNA=http://api:3200 \
+#     -e ARQUIVOS_PUBLICO_URL=https://midia.perfisio.com.br/perfisio-publico \
+#     -e ARQUIVOS_ENDPOINT=https://arquivos.perfisio.com.br perfisio-front
+#
+# As páginas de SEO buscam os dados em /api/public/seo/* da `api` (servidor/seo.mjs);
+# as variáveis estão em servidor/README.md.
 #
 # Sem `npm ci`: o servidor só usa o `node:`. A imagem leva o servidor e as
 # páginas, e mais nada (o .dockerignore tira backend/, docs/ e os testes do

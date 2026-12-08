@@ -62,6 +62,7 @@
   <script src="../assets/js/sidebar.js"></script>
   <script>
     let POSTS = [], filtro = 'pendente';
+    const esc = PF.esc;
     const usuario = PF.user() || {};
     const handle = (usuario.clinica_nome || 'clinica').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '');
 
@@ -84,15 +85,19 @@
       }).join('');
     }
 
+    /* a legenda é texto do post: escapa cada pedaço e só então põe as quebras e as hashtags
+       (o split guarda as hashtags nas posições ímpares) */
     function formatarLegenda(l) {
-      return l.replace(/\n/g, '<br>').replace(/(#[\wÀ-ú]+)/g, '<span class="tags">$1</span>');
+      return String(l || '').split(/(#[\wÀ-ú]+)/g).map((parte, i) => i % 2
+        ? `<span class="tags">${esc(parte)}</span>`
+        : esc(parte).replace(/\n/g, '<br>')).join('');
     }
 
     function render() {
       chips();
       const itens = POSTS.filter(p => filtro === 'todos' || p.status === filtro);
       document.getElementById('lista').innerHTML = itens.map(p => {
-        const iniciais = (usuario.clinica_nome || 'CL').split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
+        const iniciais = esc((usuario.clinica_nome || 'CL').split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase());
         return `
         <div class="ap-row">
           <!-- MOCKUP INSTAGRAM -->
@@ -103,27 +108,27 @@
               <div class="ig-user">${handle}<small>Patrocinado · Instagram</small></div>
               <div style="margin-left:auto;color:#111;font-weight:800;">⋯</div>
             </div>
-            <div class="ig-img" style="background:linear-gradient(135deg,${p.cor},${escurecer(p.cor)});">
-              ${p.tem_imagem
-                ? `<img src="/api/social/${p.id}/imagem?t=${encodeURIComponent(PF.token())}" alt="">`
-                : `<div class="arte">${p.titulo || ''}</div><div class="marca">@${handle}</div>`}
+            <div class="ig-img" style="background:linear-gradient(135deg,${PF.corSegura(p.cor)},${escurecer(PF.corSegura(p.cor))});">
+              ${p.imagem_url
+                ? `<img src="${PF.urlSegura(p.imagem_url)}" alt="">`
+                : `<div class="arte">${esc(p.titulo || '')}</div><div class="marca">@${handle}</div>`}
             </div>
             <div class="ig-acts"><span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#coracao"></use></svg></span><span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#conversa"></use></svg></span><span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#aviao"></use></svg></span><span class="dir"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#marcador"></use></svg></span></div>
             <div class="ig-likes">128 curtidas</div>
-            <div class="ig-cap"><b>${handle}</b> ${formatarLegenda(p.legenda)}</div>
+            <div class="ig-cap"><b>${handle}</b> ${formatarLegenda(p.legenda) /* esc: formatarLegenda escapa */}</div>
             <div class="ig-time">${p.data_prevista ? 'Publicação prevista: ' + PF.fmtData(p.data_prevista.slice(0,10)) : 'Prévia do post'}</div>
           </div>
 
           <!-- PAINEL DE AÇÃO -->
           <div class="ap-info">
-            <div class="ap-status">${BADGE[p.status]}</div>
-            <h3 style="font-size:1.05rem;font-weight:800;color:var(--ink);">${p.titulo || 'Post para o Instagram'}</h3>
+            <div class="ap-status">${BADGE[p.status] || esc(p.status)}</div>
+            <h3 style="font-size:1.05rem;font-weight:800;color:var(--ink);">${esc(p.titulo || 'Post para o Instagram')}</h3>
             <div class="ap-meta">
-              <span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#celular"></use></svg> ${p.plataforma.charAt(0).toUpperCase() + p.plataforma.slice(1)}</span>
+              <span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#celular"></use></svg> ${esc(p.plataforma.charAt(0).toUpperCase() + p.plataforma.slice(1))}</span>
               ${p.data_prevista ? `<span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg> Previsto para ${PF.fmtData(p.data_prevista.slice(0,10))}</span>` : ''}
               <span>Criado em ${PF.fmtData(p.criado_em.slice(0,10))}</span>
             </div>
-            ${p.status === 'ajustes' && p.comentario ? `<div class="ap-coment"><b>Seu pedido de ajuste:</b><br>${p.comentario.replace(/\n/g, '<br>')}</div>` : ''}
+            ${p.status === 'ajustes' && p.comentario ? `<div class="ap-coment"><b>Seu pedido de ajuste:</b><br>${esc(p.comentario).replace(/\n/g, '<br>')}</div>` : ''}
             ${p.status !== 'aprovado' ? `
               <div class="ap-acoes">
                 <button class="btn btn-primary" onclick="aprovar('${p.id}')"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#check"></use></svg> Aprovar post</button>
@@ -132,7 +137,7 @@
               <div class="ap-ajuste" id="aj-${p.id}">
                 <div class="field">
                   <label>O que você quer mudar?</label>
-                  <textarea id="tx-${p.id}" placeholder="Ex.: trocar a cor de fundo, citar o nome da fisioterapeuta, deixar a legenda mais curta...">${p.comentario || ''}</textarea>
+                  <textarea id="tx-${p.id}" placeholder="Ex.: trocar a cor de fundo, citar o nome da fisioterapeuta, deixar a legenda mais curta...">${esc(p.comentario || '')}</textarea>
                 </div>
                 <button class="btn btn-soft" style="margin-top:8px;" onclick="enviarAjuste('${p.id}')">Enviar pedido de ajuste</button>
               </div>` : `

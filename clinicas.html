@@ -160,7 +160,7 @@
           <div class="cl-topo">
             <span class="cl-selo">${ICO(ICONE_TIPO[c.tipo] || 'hospital')}</span>
             <div style="min-width:0;">
-              <h2><a href="/clinicas/${esc(c.slug)}">${esc(c.nome)}</a></h2>
+              <h2><a href="/clinicas/${encodeURIComponent(c.slug)}">${esc(c.nome)}</a></h2>
               <div class="cl-cat">${esc(c.categoria || '')}</div>
             </div>
           </div>
@@ -171,7 +171,7 @@
           <div class="cl-pe">
             ${c.status === 'claimada'
               ? `<span class="cl-ja">${ICO('confirmado')} já está no PerFisio</span>`
-              : `<a class="btn btn-primary btn-sm" href="/clinicas/${esc(c.slug)}">É a minha clínica</a>`}
+              : `<a class="btn btn-primary btn-sm" href="/clinicas/${encodeURIComponent(c.slug)}">É a minha clínica</a>`}
           </div>
         </article>`;
     }
@@ -185,8 +185,9 @@
       try {
         const d = await (await fetch('/api/public/clinicas-mapa?' + q)).json();
         if (buscando !== meu) return;
+        const comFiltro = !!(estado.q || estado.uf || estado.cidade || estado.tipo);
         document.getElementById('conta').innerHTML = d.total
-          ? `<b>${d.total.toLocaleString('pt-BR')}</b> ${d.total === 1 ? 'clínica' : 'clínicas'}${estado.q || estado.uf || estado.cidade || estado.tipo ? ' com esse filtro' : ' no diretório'}`
+          ? `<b>${Number(d.total).toLocaleString('pt-BR')}</b> ${d.total === 1 ? 'clínica' : 'clínicas'}${comFiltro ? ' com esse filtro' : ' no diretório'}`
           : '';
         grid.innerHTML = d.clinicas.length ? d.clinicas.map(cartao).join('') : `
           <div class="cl-vazio">
@@ -207,7 +208,7 @@
       if (d.paginas <= 1) { box.innerHTML = ''; return; }
       box.innerHTML = `
         <button ${d.pagina <= 1 ? 'disabled' : ''} onclick="irPagina(${d.pagina - 1})">← Anterior</button>
-        <span>página ${d.pagina} de ${d.paginas.toLocaleString('pt-BR')}</span>
+        <span>página ${Number(d.pagina)} de ${Number(d.paginas).toLocaleString('pt-BR')}</span>
         <button ${d.pagina >= d.paginas ? 'disabled' : ''} onclick="irPagina(${d.pagina + 1})">Próxima →</button>`;
     }
 
@@ -218,7 +219,7 @@
     }
 
     async function filtros() {
-      const d = await (await fetch('/api/public/clinicas-mapa/filtros' + (estado.uf ? '?uf=' + estado.uf : ''))).json();
+      const d = await (await fetch('/api/public/clinicas-mapa/filtros' + (estado.uf ? '?uf=' + encodeURIComponent(estado.uf) : ''))).json();
       const selUf = document.getElementById('uf');
       if (selUf.options.length <= 1) {
         d.ufs.forEach(u => selUf.add(new Option(`${u.uf} (${u.n.toLocaleString('pt-BR')})`, u.uf)));

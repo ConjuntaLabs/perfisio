@@ -4,6 +4,7 @@ import http from 'node:http';
 import { once } from 'node:events';
 import { lerConfig } from '../config.mjs';
 import { criarServidor, RAIZ_DO_REPOSITORIO } from '../servidor.mjs';
+import { criarSeo } from '../seo.mjs';
 
 export const RAIZ = RAIZ_DO_REPOSITORIO;
 
@@ -65,8 +66,27 @@ export function verificadorFalso(mapa = {}) {
 
 export const CLINICA_ATIVA = { estado: 'clinica', clinica: { id: '0b8f7a3e-0000-4000-8000-000000000001', slug: 'clinica-movimento', nome: 'Clínica Movimento' } };
 
-/** Sobe o `front` numa porta livre */
+/**
+ * Uma consulta de SEO sem API: `mapa` caminho → corpo (200), null (404); o
+ * caminho fora do mapa é a API fora (a página sai crua). `consultas` guarda o
+ * que foi perguntado.
+ */
+export function consultaDeSeoFalsa(mapa = {}) {
+  const consultas = [];
+  return {
+    consultas,
+    async consultar(caminho) {
+      consultas.push(caminho);
+      if (!(caminho in mapa)) return { estado: 'indisponivel' };
+      return mapa[caminho] === null ? { estado: 'nao-encontrado' } : { estado: 'ok', corpo: mapa[caminho] };
+    },
+  };
+}
+
+/** Sobe o `front` numa porta livre (sem `seo`, com a API de SEO fora: as páginas saem cruas) */
 export async function subir({ config, ...opcoes }) {
+  if (!opcoes.seo) opcoes.seo = criarSeo({ config, consulta: consultaDeSeoFalsa(opcoes.mapaDeSeo) });
+  delete opcoes.mapaDeSeo;
   const servidor = criarServidor({ config, log: { error() {} }, ...opcoes });
   servidor.listen(0, '127.0.0.1');
   await once(servidor, 'listening');

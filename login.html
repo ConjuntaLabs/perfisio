@@ -70,6 +70,17 @@
           <div class="field"><label>E-mail</label><input type="email" id="loEmail" placeholder="voce@clinica.com.br"></div>
           <div class="field"><label>Senha</label><input type="password" id="loSenha" placeholder="••••••••" onkeydown="if(event.key==='Enter')fazerLogin()"></div>
           <button class="btn btn-primary" style="width:100%;justify-content:center;padding:12px;" id="btnLogin" onclick="fazerLogin()">Entrar</button>
+          <div style="text-align:center;margin-top:12px;font-size:.82rem;">
+            <a href="#" id="linkEsqueci" onclick="event.preventDefault();abrirEsqueci();" style="color:var(--primary);font-weight:700;">Esqueci a senha</a>
+          </div>
+          <!-- esqueci a senha: o link de nova senha vai por e-mail (POST /api/auth/esqueci-senha) -->
+          <div id="esqueciBox" style="display:none;margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:12px;background:#fff;">
+            <div style="font-size:.86rem;color:var(--text);line-height:1.55;margin-bottom:10px;">Informe o e-mail da sua conta. Se ele estiver cadastrado, enviamos um link para criar uma nova senha.</div>
+            <div class="field"><label>E-mail</label><input type="email" id="esEmail" autocomplete="email" placeholder="voce@clinica.com.br" onkeydown="if(event.key==='Enter')pedirNovaSenha()"></div>
+            <div class="captcha" id="esCaptcha" style="margin:10px 0;min-height:0"></div>
+            <button class="btn btn-soft" style="width:100%;justify-content:center;padding:11px;" id="btnEsqueci" onclick="pedirNovaSenha()">Enviar link</button>
+            <div id="esqueciOk" style="display:none;margin-top:12px;background:var(--primary-soft);color:var(--primary-dark);border-radius:9px;padding:10px 14px;font-size:.85rem;font-weight:600;line-height:1.55;"></div>
+          </div>
         </div>
 
         <!-- REGISTRO -->
@@ -79,7 +90,8 @@
           <div class="field"><label>Nome da clínica ou consultório</label><input type="text" id="reClinica" placeholder="Ex.: Clínica Movimente"></div>
           <div class="field"><label>Seu nome</label><input type="text" id="reNome" placeholder="Ex.: Camila Rocha"></div>
           <div class="field"><label>E-mail</label><input type="email" id="reEmail" placeholder="voce@clinica.com.br"></div>
-          <div class="field"><label>Senha (mín. 6 caracteres)</label><input type="password" id="reSenha" placeholder="••••••••" onkeydown="if(event.key==='Enter')registrar()"></div>
+          <div class="field"><label>Senha (mín. 8 caracteres)</label><input type="password" id="reSenha" placeholder="••••••••" onkeydown="if(event.key==='Enter')registrar()"></div>
+          <div class="captcha" id="reCaptcha" style="margin:10px 0;min-height:0"></div>
           <button class="btn btn-primary" style="width:100%;justify-content:center;padding:12px;" id="btnRegistro" onclick="registrar()">Criar minha clínica →</button>
           <div style="text-align:center;margin-top:12px;font-size:.82rem;color:var(--text-soft);">
             Prefere o passo a passo com CREFITO, cidade e link do perfil?
@@ -98,6 +110,8 @@
   <script src="assets/js/api.js"></script>
   <script>
     App.initTabs(document.getElementById('authTabs'));
+    // o widget anti-robô aparece quando o formulário de criar conta aparece
+    document.querySelector('[data-tab="registro"]').addEventListener('click', () => App.captcha.preparar('reCaptcha'));
     if (location.hash === '#registro') document.querySelector('[data-tab="registro"]').click();
 
     /* quem chegou pela página de planos volta direto para o checkout */
@@ -127,12 +141,36 @@
 
     async function registrar() {
       const btn = document.getElementById('btnRegistro');
+      if (reSenha.value.length < 8) { erro('A senha precisa de pelo menos 8 caracteres.'); return; }
       btn.disabled = true; btn.textContent = 'Criando...';
       try {
-        const r = await PF.api('/api/auth/register', { method: 'POST', body: { clinica: reClinica.value.trim(), nome: reNome.value.trim(), email: reEmail.value.trim(), senha: reSenha.value } });
+        const captcha = await App.captcha('reCaptcha');
+        const r = await PF.api('/api/auth/register', { method: 'POST', body: { clinica: reClinica.value.trim(), nome: reNome.value.trim(), email: reEmail.value.trim(), senha: reSenha.value, captcha } });
         PF.setClinica(null); PF.setSession(r.token, r.usuario);
         location.href = destinoDe(r.usuario);
       } catch (e) { erro(e.message); btn.disabled = false; btn.textContent = 'Criar minha clínica →'; }
+    }
+
+    /* esqueci a senha: a resposta é sempre a mesma, exista a conta ou não */
+    function abrirEsqueci() {
+      const box = document.getElementById('esqueciBox');
+      box.style.display = '';
+      if (!esEmail.value) esEmail.value = loEmail.value.trim();
+      App.captcha.preparar('esCaptcha');
+      esEmail.focus();
+    }
+    async function pedirNovaSenha() {
+      const btn = document.getElementById('btnEsqueci'), ok = document.getElementById('esqueciOk');
+      const email = esEmail.value.trim();
+      if (!email) { erro('Informe o e-mail da sua conta.'); return; }
+      btn.disabled = true; btn.textContent = 'Enviando...'; ok.style.display = 'none';
+      try {
+        const captcha = await App.captcha('esCaptcha');
+        await PF.api('/api/auth/esqueci-senha', { method: 'POST', body: { email, captcha } });
+        ok.textContent = 'Se houver conta com esse e-mail, enviamos um link para criar uma nova senha.';
+        ok.style.display = 'block';
+      } catch (e) { erro(e.message); }
+      btn.disabled = false; btn.textContent = 'Enviar link';
     }
 
     /* entrar com a conta Google — mesma rota serve para quem já tem conta e para quem está criando */

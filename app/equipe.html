@@ -16,8 +16,8 @@
   <div class="page-head">
     <div style="display:flex;gap:8px;" id="eqBadges"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button class="btn btn-ghost" onclick="abrirConvite()" title="Para quem já usa o PerFisio em outra clínica"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#email"></use></svg> Convidar de outra clínica</button>
-      <button class="btn btn-primary" onclick="abrirNovo()">+ Novo profissional</button>
+      <button class="btn btn-ghost" id="btnConvidar" onclick="abrirConvite()" title="Para quem já usa o PerFisio em outra clínica"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#email"></use></svg> Convidar de outra clínica</button>
+      <button class="btn btn-primary" id="btnNovoPro" onclick="abrirNovo()">+ Novo profissional</button>
     </div>
   </div>
 
@@ -151,7 +151,7 @@
           <div id="acessoAtual" style="display:none;background:var(--primary-soft);border-radius:9px;padding:9px 12px;font-size:.78rem;color:var(--primary-dark);font-weight:600;margin-bottom:10px;"></div>
           <div class="form-grid">
             <div class="field"><label>E-mail de acesso</label><input type="email" id="prEmail" placeholder="fisio@clinica.com.br"></div>
-            <div class="field"><label>Senha provisória</label><input type="text" id="prSenha" placeholder="em branco = gerada automaticamente"></div>
+            <div class="field"><label>Senha provisória</label><input type="text" id="prSenha" placeholder="em branco = link por e-mail para criar a senha"></div>
           </div>
           <div style="margin-top:8px;">
             <button type="button" class="btn btn-ghost btn-sm" id="btnRemoverAcesso" style="display:none;color:var(--red);" onclick="removerAcesso()">Remover acesso ao sistema</button>
@@ -222,23 +222,20 @@
   <div class="modal-overlay" id="mCred">
     <div class="modal" style="max-width:460px;">
       <div class="modal-head">
-        <h3><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#chave"></use></svg> Acesso criado</h3>
+        <h3><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#chave"></use></svg> <span id="credTitulo">Acesso criado</span></h3>
         <button class="close" onclick="App.closeModal('mCred')">×</button>
       </div>
       <div class="modal-body">
-        <div style="font-size:.82rem;color:var(--text-soft);margin-bottom:14px;">
-          Envie estes dados para <b id="credNome" style="color:var(--ink);"></b>. A senha provisória
-          <b>não será mostrada de novo</b> — se perder, é só gerar outra aqui na Equipe.
-        </div>
-        <div style="background:var(--bg);border-radius:11px;padding:14px;font-size:.9rem;">
+        <div id="credAviso" style="font-size:.82rem;color:var(--text-soft);margin-bottom:14px;line-height:1.6;"></div>
+        <div id="credDados" style="background:var(--bg);border-radius:11px;padding:14px;font-size:.9rem;">
           <div style="margin-bottom:8px;"><span style="color:var(--text-soft);font-size:.75rem;display:block;">Endereço</span><b id="credUrl"></b></div>
           <div style="margin-bottom:8px;"><span style="color:var(--text-soft);font-size:.75rem;display:block;">E-mail</span><b id="credEmail"></b></div>
-          <div><span style="color:var(--text-soft);font-size:.75rem;display:block;">Senha provisória</span><b id="credSenha" style="font-family:monospace;font-size:1.05rem;color:var(--primary-dark);"></b></div>
+          <div id="credLinhaSenha"><span style="color:var(--text-soft);font-size:.75rem;display:block;">Senha provisória</span><b id="credSenha" style="font-family:monospace;font-size:1.05rem;color:var(--primary-dark);"></b></div>
         </div>
       </div>
       <div class="modal-foot">
         <button class="btn btn-ghost" onclick="App.closeModal('mCred')">Fechar</button>
-        <button class="btn btn-primary" onclick="copiarCredenciais(this)">Copiar dados</button>
+        <button class="btn btn-primary" id="credCopiar" onclick="copiarCredenciais(this)">Copiar dados</button>
       </div>
     </div>
   </div>
@@ -272,6 +269,7 @@
   </style>
 
   <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/ambiente.js"></script>
   <script src="../assets/js/api.js"></script>
   <script src="../assets/js/username.js"></script>
   <script src="../assets/js/localidade.js"></script>
@@ -280,6 +278,13 @@
     let FISIOS = [], PACS = [], SESSOES = [], PAGS = [], USUARIOS = [], CONVITES = [];
     let editId = null;
     let FORA = false; // ficha de quem veio de outra clínica (o perfil público é o de lá)
+    const esc = PF.esc;
+    const EU = PF.user() || {};
+    // a recepção só consulta a equipe: ficha, acesso e convite são da gestão (R4, desenho §3.2)
+    const SO_LEITURA = EU.perfil === 'recepcao';
+    // a impersonação não cria nem mexe em acesso ao sistema, nem exclui ficha (@SemImpersonacao)
+    const IMPERSONANDO = EU.impersonando === true;
+    if (SO_LEITURA) ['btnConvidar', 'btnNovoPro'].forEach(id => { document.getElementById(id).style.display = 'none'; });
     /* login vinculado a cada profissional (usuarios.fisio_id) */
     const acessoDe = id => USUARIOS.find(u => u.fisio_id === id) || null;
     const hoje = PF.hojeISO();
@@ -308,10 +313,10 @@
       document.getElementById('convitesBox').innerHTML = vis.length ? `<div class="card card-pad convites">
         <div style="font-size:.85rem;font-weight:800;color:var(--ink);margin-bottom:6px;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#email"></use></svg> Convites enviados</div>
         ${vis.map(c => `<div class="convite-linha">
-          <span style="flex:1;min-width:200px;"><b>${c.nome || c.email}</b> · ${c.email}</span>
+          <span style="flex:1;min-width:200px;"><b>${esc(c.nome || c.email)}</b> · ${esc(c.email)}</span>
           ${c.status === 'pendente'
             ? `<span class="badge amber">Aguardando resposta</span>
-               <button class="btn btn-ghost btn-sm" onclick="cancelarConvite('${c.id}')">Cancelar</button>`
+               ${SO_LEITURA ? '' : `<button class="btn btn-ghost btn-sm" onclick="cancelarConvite('${c.id}')">Cancelar</button>`}`
             : '<span class="badge gray">Recusado</span>'}
         </div>`).join('')}
       </div>` : '';
@@ -328,7 +333,8 @@
       try {
         const r = await PF.api('/api/fisios/convites', { method: 'POST', body: { email: cvEmail.value.trim() } });
         App.closeModal('mConvite');
-        App.toast(`Convite enviado para ${r.nome}` +
+        // a API não manda mais o nome de quem foi convidado (r.nome vem nulo): fica o e-mail
+        App.toast(`Convite enviado para ${r.nome || cvEmail.value.trim()}` +
           (r.email_enviado ? ' — ele também recebeu por e-mail' : ' — ele vê o convite quando entrar no PerFisio'));
         CONVITES = await PF.api('/api/fisios/convites');
         renderConvites();
@@ -352,15 +358,15 @@
       document.getElementById('boxPerfil').style.display = FORA ? 'none' : '';
       document.getElementById('boxPerfilFora').style.display = FORA ? '' : 'none';
       if (FORA) {
-        perfilForaTxt.innerHTML = `${f.nome.split(' ')[0]} atende em mais de uma clínica. O perfil público é um só e é
-          cuidado pela <b>${f.clinica_do_perfil || 'clínica de origem'}</b> — sua clínica aparece nele como local de
+        perfilForaTxt.innerHTML = `${esc(f.nome.split(' ')[0])} atende em mais de uma clínica. O perfil público é um só e é
+          cuidado pela <b>${esc(f.clinica_do_perfil || 'clínica de origem')}</b> — sua clínica aparece nele como local de
           atendimento, com o valor de consulta abaixo.`;
         prConsultaFora.value = f.valor_consulta == null ? '' : Number(f.valor_consulta);
       }
       const loginFora = !!(f && f.login_de_fora && !acessoDe(f.id));
-      document.getElementById('boxAcesso').style.display = loginFora ? 'none' : '';
+      document.getElementById('boxAcesso').style.display = loginFora || IMPERSONANDO ? 'none' : '';
       document.getElementById('boxAcessoFora').style.display = loginFora ? '' : 'none';
-      if (loginFora) acessoForaTxt.innerHTML = `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#chave"></use></svg> Entra com o login próprio <b>${f.login_de_fora}</b> — o mesmo em
+      if (loginFora) acessoForaTxt.innerHTML = `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#chave"></use></svg> Entra com o login próprio <b>${esc(f.login_de_fora)}</b> — o mesmo em
         todas as clínicas onde atende. Aqui ele vê só a própria agenda e os prontuários dos pacientes desta clínica.`;
     }
 
@@ -386,16 +392,16 @@
         const d = statsDe(f);
         const ocup = Math.min(Math.round((d.realizadas + d.agendadas) / 160 * 100), 100);
         return `<div class="pro-card" style="${f.ativo ? '' : 'opacity:.55;'}">
-          <div class="avatar-lg" style="background:${f.cor};">${App.iniciais(f.nome)}</div>
-          <div class="pro-name">${f.nome}</div>
-          <div class="pro-crefito">${f.crefito || 'CREFITO não informado'}</div>
-          <div class="pro-esp"><span class="badge primary">${f.esp || 'Fisioterapeuta'}</span>${f.ativo ? '' : ' <span class="badge gray">Inativo</span>'}</div>
+          <div class="avatar-lg" style="background:${PF.corSegura(f.cor)};">${esc(App.iniciais(f.nome))}</div>
+          <div class="pro-name">${esc(f.nome)}</div>
+          <div class="pro-crefito">${esc(f.crefito || 'CREFITO não informado')}</div>
+          <div class="pro-esp"><span class="badge primary">${esc(f.esp || 'Fisioterapeuta')}</span>${f.ativo ? '' : ' <span class="badge gray">Inativo</span>'}</div>
           ${f.outras_clinicas ? `<div class="pro-vinculo"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#hospital"></use></svg> Atende também em ${f.outras_clinicas} outra${f.outras_clinicas > 1 ? 's clínicas' : ' clínica'}</div>` : ''}
           <div class="pro-acesso" title="${acessoDe(f.id) || f.login_de_fora ? 'Login do profissional no sistema' : 'Este profissional ainda não entra no sistema'}">
             ${acessoDe(f.id)
-              ? `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#chave"></use></svg> <span>${acessoDe(f.id).email}</span>`
+              ? `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#chave"></use></svg> <span>${esc(acessoDe(f.id).email)}</span>`
               : f.login_de_fora
-                ? `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#chave"></use></svg> <span>${f.login_de_fora}</span>`
+                ? `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#chave"></use></svg> <span>${esc(f.login_de_fora)}</span>`
                 : `<span style="color:var(--text-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#cadeado"></use></svg> Sem acesso ao sistema</span>`}
           </div>
           <div style="margin-top:14px;">
@@ -403,7 +409,7 @@
               <span style="color:var(--text-soft);font-weight:600;">Ocupação no mês</span>
               <span style="font-weight:700;color:var(--ink);">${ocup}%</span>
             </div>
-            <div class="progress"><div style="width:${ocup}%;background:${f.cor};"></div></div>
+            <div class="progress"><div style="width:${ocup}%;background:${PF.corSegura(f.cor)};"></div></div>
           </div>
           <div class="pro-stats">
             <div><div class="n">${d.pacientes}</div><div class="l">Pacientes</div></div>
@@ -412,21 +418,21 @@
           </div>
           ${f.ficha_do_perfil === false ? `
           <div class="link-curto off" title="O perfil público é um só e fica com a clínica de origem">
-            <code style="text-decoration:none;">Perfil público pela ${f.clinica_do_perfil || 'outra clínica'}</code>
+            <code style="text-decoration:none;">Perfil público pela ${esc(f.clinica_do_perfil || 'outra clínica')}</code>
           </div>` : f.publico && f.slug ? `
           <div class="link-curto">
-            <code>perfis.io/${f.slug}</code>
-            <button class="btn btn-ghost btn-sm" title="Copiar link" onclick="copiarLink('${f.slug}', this)"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#prontuario"></use></svg></button>
+            <code>${esc(PF.linkCurto(f.slug, true))}</code>
+            <button class="btn btn-ghost btn-sm" title="Copiar link" onclick="copiarLink('${f.id}', this)"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#prontuario"></use></svg></button>
           </div>` : `
           <div class="link-curto off" title="O link curto e o QR só funcionam com o perfil público ativo">
-            <code>perfis.io/${f.slug || '...'}</code>
-            <button class="btn btn-soft btn-sm" onclick="abrirEditar('${f.id}')">Ativar perfil</button>
+            <code>${esc(PF.linkCurto('', true))}${esc(f.slug || '...')}</code>
+            ${SO_LEITURA ? '' : `<button class="btn btn-soft btn-sm" onclick="abrirEditar('${f.id}')">Ativar perfil</button>`}
           </div>`}
           <div class="pro-acoes">
-            ${f.ficha_do_perfil === false ? '' : `<a class="btn btn-ghost btn-sm" href="cartao.html?p=${f.slug || f.id}" target="_blank"
+            ${f.ficha_do_perfil === false ? '' : `<a class="btn btn-ghost btn-sm" href="cartao.html?p=${encodeURIComponent(f.slug || f.id)}" target="_blank"
                title="Cartão de visita · folha A4 com 10 unidades"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#cartao"></use></svg> Cartão</a>`}
             ${f.ficha_do_perfil === false ? '' : f.publico && f.slug
-              ? `<a class="btn btn-ghost btn-sm" href="cartaz.html?p=${f.slug}" target="_blank"
+              ? `<a class="btn btn-ghost btn-sm" href="cartaz.html?p=${encodeURIComponent(f.slug)}" target="_blank"
                    title="Cartaz A4 com QR code para o paciente avaliar"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#etiqueta"></use></svg> Cartaz</a>`
               : `<button class="btn btn-ghost btn-sm" disabled
                    title="Ative o perfil público para gerar o cartaz de avaliação"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#etiqueta"></use></svg> Cartaz</button>`}
@@ -436,7 +442,7 @@
               : `<button class="btn btn-ghost btn-sm" disabled
                    title="Ative o perfil público para compartilhar nas redes"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#instagram"></use></svg> Compartilhar</button>`}
             <button class="btn btn-ghost btn-sm" onclick="location.href='agenda.html'"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg> Agenda</button>
-            <button class="btn btn-soft btn-sm" onclick="abrirEditar('${f.id}')">Editar</button>
+            ${SO_LEITURA ? '' : `<button class="btn btn-soft btn-sm" onclick="abrirEditar('${f.id}')">Editar</button>`}
           </div>
         </div>`;
       }).join('') || '<div class="empty">Nenhum profissional cadastrado.</div>';
@@ -444,7 +450,7 @@
       document.getElementById('prodRows').innerHTML = FISIOS.filter(f => f.ativo).map(f => {
         const d = statsDe(f);
         return `<tr>
-          <td><div class="cell-person"><span class="avatar-sm" style="background:${f.cor};">${App.iniciais(f.nome)}</span><div><div class="p-name">${f.nome}</div><div class="p-sub">${f.esp || ''}</div></div></div></td>
+          <td><div class="cell-person"><span class="avatar-sm" style="background:${PF.corSegura(f.cor)};">${esc(App.iniciais(f.nome))}</span><div><div class="p-name">${esc(f.nome)}</div><div class="p-sub">${esc(f.esp || '')}</div></div></div></td>
           <td>${d.realizadas}</td>
           <td>${d.agendadas}</td>
           <td>${d.faltas}</td>
@@ -480,7 +486,7 @@
         if (!c) { App.toast('Endereço não encontrado', 'error'); return; }
         prCoord.value = `${c.center[1].toFixed(6)}, ${c.center[0].toFixed(6)}`;
         App.toast('Localizado: ' + c.place_name.slice(0, 60));
-      } catch (e) { App.toast('Falha ao buscar coordenadas', 'error'); }
+      } catch (e) { App.toast('Falha ao buscar coordenadas: ' + e.message, 'error'); }
     }
 
     /* ---------- Fotos ---------- */
@@ -501,11 +507,19 @@
       return { dados: b64, mime: 'image/jpeg' };
     }
 
-    function fotoPrev(tem) {
+    /* a foto vem do balde público, pelo `foto_url` de GET /api/fisios (a rota
+       /api/public/fisio-foto só responde para perfil público) */
+    function fotoPrev(url) {
       const el = document.getElementById('prFotoPrev');
-      el.style.backgroundImage = tem ? `url(/api/public/fisio-foto/${editId}?v=${Date.now()})` : '';
-      el.innerHTML = tem ? '' : '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#camera"></use></svg>';
-      document.getElementById('prFotoDel').style.display = tem ? '' : 'none';
+      el.style.backgroundImage = url ? `url("${PF.urlSegura(url)}")` : '';
+      el.innerHTML = url ? '' : '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#camera"></use></svg>';
+      document.getElementById('prFotoDel').style.display = url ? '' : 'none';
+    }
+    // depois de trocar ou tirar a foto: a lista traz o foto_url novo
+    async function recarregarFisios() {
+      FISIOS = await PF.get('fisios');
+      render();
+      return FISIOS.find(x => x.id === editId) || null;
     }
 
     async function carregarGaleria() {
@@ -514,7 +528,7 @@
       const fotos = await PF.api(`/api/fisios/${editId}/galeria`);
       lista.innerHTML = fotos.map(g => `
         <div style="position:relative;">
-          <img src="/api/public/galeria-foto/${g.id}?v=1" style="width:74px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line);">
+          <img src="${PF.urlSegura(g.url)}" style="width:74px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line);">
           <button onclick="removerGaleria('${g.id}')" style="position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:none;background:var(--red);color:#fff;font-size:.7rem;cursor:pointer;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#fechar"></use></svg></button>
         </div>`).join('') || '<div style="font-size:.72rem;color:var(--text-soft);">Nenhuma foto ainda.</div>';
     }
@@ -527,7 +541,7 @@
         App.toast('Enviando foto...', 'info');
         const img = await comprimirImagem(f, 600);
         await PF.api(`/api/fisios/${editId}/foto`, { method: 'POST', body: img });
-        fotoPrev(true);
+        fotoPrev(((await recarregarFisios()) || {}).foto_url);
         App.toast('Foto de perfil atualizada!');
       } catch (err) { App.toast(err.message, 'error'); }
     });
@@ -548,7 +562,7 @@
 
     async function removerFoto(ev) {
       ev.preventDefault();
-      try { await PF.api(`/api/fisios/${editId}/foto`, { method: 'DELETE' }); fotoPrev(false); App.toast('Foto removida'); }
+      try { await PF.api(`/api/fisios/${editId}/foto`, { method: 'DELETE' }); fotoPrev(null); App.toast('Foto removida'); await recarregarFisios(); }
       catch (e) { App.toast(e.message, 'error'); }
     }
 
@@ -558,25 +572,27 @@
     }
 
     /* copiar o link curto direto do card da lista */
-    function copiarLink(slug, botao) {
-      const url = 'https://perfis.io/' + slug;
+    function copiarLink(id, botao) {
+      const f = FISIOS.find(x => x.id === id);
+      if (!f || !f.slug) return;
+      const url = PF.linkCurto(f.slug);
       navigator.clipboard.writeText(url).then(() => {
-        App.toast('Link copiado: ' + url.replace('https://', ''));
-        if (botao) { const antes = botao.textContent; botao.innerHTML = '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#check"></use></svg>'; setTimeout(() => botao.textContent = antes, 1600); }
+        App.toast('Link copiado: ' + PF.linkCurto(f.slug, true));
+        if (botao) { const antes = botao.innerHTML; botao.innerHTML = '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#check"></use></svg>'; setTimeout(() => { botao.innerHTML = antes; }, 1600); }
       }).catch(() => App.toast('Copie manualmente: ' + url, 'error'));
     }
 
     /* link curto perfis.io/{username} — a clínica escolhe/troca o username do profissional */
-    let LINK_CURTO = '';
+    let LINK_CURTO = ''; // o username; o endereço é PF.linkCurto(LINK_CURTO)
     function mostrarLinkCurto(f) {
       const box = document.getElementById('boxLinkCurto');
       if (!f || !f.slug) { box.style.display = 'none'; LINK_CURTO = ''; return; }
-      LINK_CURTO = `perfis.io/${f.slug}`;
+      LINK_CURTO = f.slug;
       const campo = ligarUsername({
         input: document.getElementById('prUsername'), botao: document.getElementById('btnUsername'),
         status: document.getElementById('usernameStatus'), fisioId: f.id, atual: f.slug,
         aoSalvar: async r => {
-          LINK_CURTO = `perfis.io/${r.slug}`;
+          LINK_CURTO = r.slug;
           FISIOS = await PF.get('fisios');
           render();
           App.toast('Link curto atualizado');
@@ -587,11 +603,11 @@
       box.style.display = '';
     }
     function copiarLinkCurto() {
-      navigator.clipboard.writeText('https://' + LINK_CURTO)
+      navigator.clipboard.writeText(PF.linkCurto(LINK_CURTO))
         .then(() => App.toast('Link copiado!'))
-        .catch(() => App.toast('Copie manualmente: ' + LINK_CURTO, 'error'));
+        .catch(() => App.toast('Copie manualmente: ' + PF.linkCurto(LINK_CURTO), 'error'));
     }
-    function abrirLinkCurto() { window.open('https://' + LINK_CURTO, '_blank'); }
+    function abrirLinkCurto() { window.open(PF.linkCurto(LINK_CURTO), '_blank', 'noopener'); }
 
     /* pacotes da clínica que aparecem no perfil deste profissional */
     let PACOTES_PRONTO = false, pedidoPacotes = 0;
@@ -608,12 +624,12 @@
         el.innerHTML = lista.map(p => `
           <label class="pac-op">
             <input type="checkbox" value="${p.id}" ${p.ativo ? 'checked' : ''}>
-            <span><b>${p.nome}</b> · ${App.money(p.valor)}${p.tipo === 'mensal' ? '/mês' : ''}
-              <small>${p.sessoes > 1 ? p.sessoes + ' sessões' : '1 sessão'}${p.tipo === 'avulsa' ? ' · avulsa' : ''}${p.descricao ? ' · ' + p.descricao : ''}</small></span>
+            <span><b>${esc(p.nome)}</b> · ${App.money(p.valor)}${p.tipo === 'mensal' ? '/mês' : ''}
+              <small>${p.sessoes > 1 ? p.sessoes + ' sessões' : '1 sessão'}${p.tipo === 'avulsa' ? ' · avulsa' : ''}${p.descricao ? ' · ' + esc(p.descricao) : ''}</small></span>
           </label>`).join('') || '<span class="pac-vazio">A clínica ainda não cadastrou pacotes.</span>';
         PACOTES_PRONTO = true;
       } catch (e) {
-        if (vez === pedidoPacotes) el.innerHTML = `<span class="pac-vazio" style="color:var(--red);">${e.message}</span>`;
+        if (vez === pedidoPacotes) el.innerHTML = `<span class="pac-vazio" style="color:var(--red);">${esc(e.message)}</span>`;
       }
     }
 
@@ -640,7 +656,7 @@
       prRegioes.value = vazio ? '' : (f.regioes || '');
       prDomiciliar.checked = vazio ? false : !!f.domiciliar;
       prCoord.value = (!vazio && f.lat != null && f.lng != null) ? `${Number(f.lat).toFixed(6)}, ${Number(f.lng).toFixed(6)}` : '';
-      fotoPrev(!vazio && !!f.foto_mime);
+      fotoPrev(vazio ? null : f.foto_url);
       carregarGaleria();
     }
 
@@ -653,6 +669,8 @@
 
     const carregarImagem = src => new Promise((ok, falhou) => {
       const i = new Image();
+      // a foto vem do balde público (outra origem): sem o CORS, o canvas fica "sujo" e o toBlob falha
+      i.crossOrigin = 'anonymous';
       i.onload = () => ok(i); i.onerror = falhou;
       i.src = src;
     });
@@ -696,16 +714,17 @@
       cx.save();
       cx.beginPath(); cx.arc(meio, centroY, raio, 0, Math.PI * 2); cx.closePath(); cx.clip();
       let temFoto = false;
-      if (f.tem_foto) {
+      if (f.foto_url) {
         try {
-          const foto = await carregarImagem(`/api/public/fisio-foto/${f.id}?v=${Date.now()}`);
+          // o parâmetro a mais evita a cópia em cache da prévia (pedida sem CORS), que sujaria o canvas
+          const foto = await carregarImagem(PF.urlSegura(f.foto_url) + (f.foto_url.includes('?') ? '&' : '?') + 'story=1');
           const lado = Math.min(foto.width, foto.height);
           cx.drawImage(foto, (foto.width - lado) / 2, (foto.height - lado) / 2, lado, lado, meio - raio, centroY - raio, raio * 2, raio * 2);
           temFoto = true;
         } catch (e) { /* cai nas iniciais */ }
       }
       if (!temFoto) {
-        cx.fillStyle = f.cor || '#0DA189';
+        cx.fillStyle = PF.corSegura(f.cor);
         cx.fillRect(meio - raio, centroY - raio, raio * 2, raio * 2);
         cx.fillStyle = '#fff'; cx.font = '800 150px Inter, Arial, sans-serif'; cx.textAlign = 'center';
         cx.fillText(App.iniciais(f.nome), meio, centroY + 52);
@@ -731,7 +750,7 @@
       cx.fillStyle = '#FFFFFF';
       cx.beginPath(); cx.roundRect(meio - pilula.larg / 2, pilula.topo, pilula.larg, pilula.alt, pilula.alt / 2); cx.fill();
       cx.font = '800 48px Inter, Arial, sans-serif';
-      let endereco = 'perfis.io/' + f.slug, tamanho = 48;
+      let endereco = PF.linkCurto(f.slug, true), tamanho = 48;
       while (cx.measureText(endereco).width > pilula.larg - 80 && tamanho > 28) {
         tamanho -= 2; cx.font = `800 ${tamanho}px Inter, Arial, sans-serif`;
       }
@@ -744,16 +763,16 @@
         const larg = 250, alt = larg * (logo.height / logo.width);
         cx.drawImage(logo, meio - larg / 2, 1620, larg, alt);
       } catch (e) { /* sem logo, fica o endereço */ }
-      textoCentrado(cx, 'www.perfisio.com.br', STORY.h - 180, 30, 'rgba(255,255,255,.55)', '600');
+      textoCentrado(cx, new URL(PF.urls().site).host, STORY.h - 180, 30, 'rgba(255,255,255,.55)', '600');
     }
 
     async function abrirCompartilhar(id) {
       const f = FISIOS.find(x => x.id === id);
       if (!f || !f.slug) return;
-      SHARE = { fisio: f, link: 'https://perfis.io/' + f.slug };
+      SHARE = { fisio: f, link: PF.linkCurto(f.slug) };
       document.getElementById('shareTitulo').textContent = 'Compartilhar — ' + f.nome;
-      document.getElementById('shareLink').textContent = 'perfis.io/' + f.slug;
-      document.getElementById('shareAbrir').href = SHARE.link;
+      document.getElementById('shareLink').textContent = PF.linkCurto(f.slug, true);
+      document.getElementById('shareAbrir').href = PF.urlSegura(SHARE.link);
       const podeNativo = !!(navigator.canShare && navigator.canShare({ files: [new File([new Blob()], 'x.jpg', { type: 'image/jpeg' })] }));
       document.getElementById('btnShareNativo').style.display = podeNativo ? '' : 'none';
       document.getElementById('shareDica').textContent = podeNativo
@@ -771,7 +790,7 @@
       const blob = await blobDoStory();
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `perfisio-${SHARE.fisio.slug}.jpg`;
+      a.download = `perfisio-${SHARE.fisio.slug}.jpg`; // o slug é só [a-z0-9-]
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       App.toast('Imagem baixada — poste nos stories e cole o link.');
@@ -810,19 +829,48 @@
         (u && u.perfil !== 'gestor' && u.id !== (PF.user() || {}).id) ? '' : 'none';
     }
 
-    function mostrarCredenciais(nome, acesso) {
-      if (!acesso || !acesso.senha) return;
-      document.getElementById('credNome').textContent = nome;
+    /* Depois de criar ou mudar o acesso. A API nunca devolve a senha (decisão 7): com a
+       senha que o gestor digitou, o quadro mostra os dados para ele repassar; sem senha, a
+       API manda para o e-mail o link de criar a senha (`convite_enviado` em POST
+       /api/fisios). O e-mail que já tinha conta não ganha acesso: vem a `orientacao`.
+       `linkEnviado`: true (certo), 'talvez' (POST /api/fisios/:id/acesso, que não diz). */
+    function mostrarCredenciais(nome, acesso, senhaDigitada, linkEnviado) {
+      if (!acesso) return;
+      const aviso = document.getElementById('credAviso');
+      const dados = document.getElementById('credDados');
+      const titulo = document.getElementById('credTitulo');
+      if (acesso.orientacao) {
+        titulo.textContent = 'Cadastrado sem acesso ao sistema';
+        aviso.textContent = acesso.orientacao;
+        dados.style.display = 'none';
+        document.getElementById('credCopiar').style.display = 'none';
+        App.openModal('mCred');
+        return;
+      }
+      if (!senhaDigitada && !linkEnviado) return;
+      titulo.textContent = 'Acesso criado';
+      dados.style.display = '';
+      document.getElementById('credCopiar').style.display = '';
       document.getElementById('credUrl').textContent = location.host + '/login.html';
       document.getElementById('credEmail').textContent = acesso.email;
-      document.getElementById('credSenha').textContent = acesso.senha;
+      document.getElementById('credLinhaSenha').style.display = senhaDigitada ? '' : 'none';
+      document.getElementById('credSenha').textContent = senhaDigitada || '';
+      aviso.innerHTML = senhaDigitada
+        ? `Envie estes dados para <b style="color:var(--ink);">${esc(nome)}</b>. A senha provisória
+           <b>não será mostrada de novo</b> — se perder, é só definir outra aqui na Equipe.`
+        : linkEnviado === true
+          ? `Link de criar senha enviado para <b style="color:var(--ink);">${esc(acesso.email)}</b>.
+             ${esc(nome)} entra no endereço abaixo depois de criar a senha.`
+          : `Se a conta de <b style="color:var(--ink);">${esc(nome)}</b> ainda não tem senha, o link de criar senha
+             foi enviado para <b style="color:var(--ink);">${esc(acesso.email)}</b>.`;
       App.openModal('mCred');
     }
 
     function copiarCredenciais(botao) {
+      const comSenha = document.getElementById('credLinhaSenha').style.display !== 'none';
       const txt = `Acesso ao PerFisio\nEndereço: https://${document.getElementById('credUrl').textContent}\n`
-        + `E-mail: ${document.getElementById('credEmail').textContent}\n`
-        + `Senha provisória: ${document.getElementById('credSenha').textContent}`;
+        + `E-mail: ${document.getElementById('credEmail').textContent}`
+        + (comSenha ? `\nSenha provisória: ${document.getElementById('credSenha').textContent}` : '');
       navigator.clipboard.writeText(txt)
         .then(() => { botao.innerHTML = '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#check"></use></svg> Copiado'; setTimeout(() => botao.textContent = 'Copiar dados', 1800); })
         .catch(() => App.toast('Não consegui copiar — selecione o texto manualmente', 'error'));
@@ -856,7 +904,7 @@
       if (!f) return;
       editId = id;
       document.getElementById('mProTitulo').textContent = f.nome;
-      document.getElementById('btnProExcluir').style.display = '';
+      document.getElementById('btnProExcluir').style.display = IMPERSONANDO ? 'none' : '';
       prNome.value = f.nome; prCrefito.value = f.crefito || ''; prEsp.value = f.esp || 'Ortopedia e Traumato';
       prComissao.value = Number(f.comissao); prCor.value = f.cor; prAtivo.value = String(f.ativo);
       preencherPublico(f);
@@ -886,30 +934,35 @@
          'tratamentos', 'regioes', 'lat', 'lng'].forEach(k => delete body[k]);
         body.valor_consulta = prConsultaFora.value === '' ? null : Number(prConsultaFora.value);
       }
-      const email = prEmail.value.trim();
-      const senha = prSenha.value.trim();
+      // na impersonação o quadro de acesso fica escondido: não vai e-mail nem senha
+      const email = IMPERSONANDO ? '' : prEmail.value.trim();
+      const senha = IMPERSONANDO ? '' : prSenha.value.trim();
+      if (senha && senha.length < 8) { App.toast('A senha provisória precisa de pelo menos 8 caracteres (ou deixe em branco)', 'error'); return; }
       const btn = document.getElementById('btnPro'); btn.disabled = true;
       try {
-        let acesso = null;
+        let acesso = null, linkEnviado = false;
         if (editId) {
           await PF.put('fisios', editId, body);
           if (!FORA) await salvarPacotesFisio(editId);
           const atual = acessoDe(editId);
-          if (email && (!atual || atual.email !== email.toLowerCase() || senha))
+          if (email && (!atual || atual.email !== email.toLowerCase() || senha)) {
             acesso = await PF.api(`/api/fisios/${editId}/acesso`, { method: 'POST', body: { email, senha: senha || undefined } });
-          else if (!email && atual)
+            // sem senha: e-mail trocado sempre leva o link; acesso novo leva se a conta ainda não tem senha
+            if (!senha) linkEnviado = atual ? true : 'talvez';
+          } else if (!email && atual)
             App.toast('O acesso continua ativo — use "Remover acesso ao sistema" para tirá-lo', 'info');
         } else {
           /* rota específica: cria o profissional e, com e-mail, já cria o usuário do sistema */
           const novo = await PF.api('/api/fisios', { method: 'POST', body: { ...body, email: email || undefined, senha: senha || undefined } });
           acesso = novo.acesso;
+          linkEnviado = !!(acesso && acesso.convite_enviado);
           await salvarPacotesFisio(novo.id);
         }
         App.closeModal('mPro');
         App.toast(editId ? 'Profissional atualizado!' : 'Profissional adicionado à equipe!');
         [FISIOS, USUARIOS] = await Promise.all([PF.get('fisios'), PF.get('usuarios').catch(() => USUARIOS)]);
         render();
-        if (acesso && acesso.senha) mostrarCredenciais(body.nome, acesso);
+        if (acesso) mostrarCredenciais(body.nome, acesso, senha, linkEnviado);
       } catch (e) { App.toast(e.message, 'error'); }
       btn.disabled = false;
     }

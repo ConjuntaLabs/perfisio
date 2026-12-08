@@ -745,8 +745,9 @@
         <div class="form-grid">
           <div class="field"><label>Seu nome *</label><input type="text" id="avNome"></div>
           <div class="field"><label>Telefone / WhatsApp</label><input type="text" id="avTel"></div>
-          <div class="field full"><label>O que você está sentindo?</label><textarea id="avObs" placeholder="Ex.: dor no joelho ao subir escadas há 2 meses"></textarea></div>
+          <div class="field full"><label>O que você está sentindo?</label><textarea id="avObs" maxlength="200" placeholder="Ex.: dor no joelho ao subir escadas há 2 meses"></textarea></div>
         </div>
+        <div class="captcha" id="avCaptcha" style="margin:10px 0;min-height:0"></div>
         <div style="margin-top:10px;font-size:.78rem;color:var(--text-soft);">A clínica recebe seu contato e retorna para agendar a avaliação.</div>
       </div>
       <div class="modal-foot">
@@ -765,6 +766,7 @@
       ['esportiva', '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#corrida"></use></svg> Esportiva'], ['ortopedia', '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#osso"></use></svg> Ortopedia'], ['pilates', '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#pilates"></use></svg> Pilates'],
       ['neuro', '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#neuro"></use></svg> Neuro'], ['domiciliar', '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#casa"></use></svg> Domiciliar'],
     ];
+    const esc = PF.esc;
     let PROS = [], filtroEsp = null, minhaPos = null, mapa = null, marcadores = [], MAPBOX = null, fisioSel = null;
 
     const fmtDist = m => m == null ? '' : (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
@@ -789,8 +791,8 @@
         if (!cidades.length) return;
         document.getElementById('boxCidades').style.display = '';
         document.getElementById('listaCidades').innerHTML = cidades.slice(0, 16).map(c =>
-          `<a href="/fisioterapeutas-em-${c.slug}" style="font-size:.85rem;font-weight:600;color:var(--primary-dark);background:var(--primary-soft);padding:8px 15px;border-radius:999px;">
-             Fisioterapeutas em ${c.cidade} <span style="opacity:.6;">(${c.total})</span></a>`).join('');
+          `<a href="/fisioterapeutas-em-${encodeURIComponent(c.slug)}" style="font-size:.85rem;font-weight:600;color:var(--primary-dark);background:var(--primary-soft);padding:8px 15px;border-radius:999px;">
+             Fisioterapeutas em ${esc(c.cidade)} <span style="opacity:.6;">(${esc(c.total)})</span></a>`).join('');
       } catch (e) { /* silencioso: é um bloco extra */ }
     }
 
@@ -849,24 +851,26 @@
       const LABEL = Object.fromEntries(ESPS);
       grid.innerHTML = visiveis.map((p, i) => {
         const [g1, g2] = GRADS[i % 4];
-        const ini = p.nome.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
-        const tags = p.especialidades.map(e => LABEL[e] || e).slice(0, 3);
+        const ini = esc(p.nome.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase());
+        // a especialidade conhecida vira o rótulo com ícone (HTML fixo); a desconhecida entra escapada
+        const tags = (p.especialidades || []).map(e => LABEL[e] || esc(e)).slice(0, 3);
         if (p.domiciliar) tags.push('<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#casa"></use></svg> Domiciliar');
-        const url = p.url || (p.slug ? `/fisioterapeuta/${p.slug}` : `fisio.html?id=${p.id}`);
-        return `<div class="perfil-card" onmouseenter="focarMapa(${i})" onclick="location.href='${url}'">
-          <div class="pc-top" style="background:linear-gradient(135deg,${g1},${g2});"><span class="pc-avatar" style="background:${g2};">${ini}${p.tem_foto ? `<img src="/api/public/fisio-foto/${p.id}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span></div>
+        const url = PF.urlSegura(p.url || (p.slug ? `/fisioterapeuta/${encodeURIComponent(p.slug)}` : `fisio.html?id=${encodeURIComponent(p.id)}`));
+        const urlClinica = PF.urlSegura(p.clinica_slug ? '/clinica/' + encodeURIComponent(p.clinica_slug) : 'clinica.html?id=' + encodeURIComponent(p.clinica_id));
+        return `<div class="perfil-card" onmouseenter="focarMapa(${i})" data-url="${url}" onclick="location.href=this.dataset.url">
+          <div class="pc-top" style="background:linear-gradient(135deg,${g1},${g2});"><span class="pc-avatar" style="background:${g2};">${ini}${p.tem_foto ? `<img src="/api/public/fisio-foto/${encodeURIComponent(p.id)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span></div>
           <div class="pc-body">
-            <div class="pc-nome"><a href="${url}" style="color:inherit;" onclick="event.stopPropagation()">${p.nome}</a></div>
-            <div class="pc-esp">${p.esp || 'Fisioterapeuta'}${p.clinica_nome ? ` · <a href="${p.clinica_slug ? '/clinica/' + p.clinica_slug : 'clinica.html?id=' + p.clinica_id}" onclick="event.stopPropagation()" style="color:var(--primary-dark);font-weight:700;">${p.clinica_nome}</a>` : ' · autônomo(a)'}</div>
+            <div class="pc-nome"><a href="${url}" style="color:inherit;" onclick="event.stopPropagation()">${esc(p.nome)}</a></div>
+            <div class="pc-esp">${esc(p.esp || 'Fisioterapeuta')}${p.clinica_nome ? ` · <a href="${urlClinica}" onclick="event.stopPropagation()" style="color:var(--primary-dark);font-weight:700;">${esc(p.clinica_nome)}</a>` : ' · autônomo(a)'}</div>
             <div class="pc-meta">
-              ${p.distancia != null ? `<span class="pc-dist"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#local"></use></svg> a ${fmtDist(p.distancia)} de você</span>` : (p.bairro ? `<span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#local"></use></svg> ${p.bairro}${p.cidade ? ', ' + p.cidade : ''}</span>` : '')}
+              ${p.distancia != null ? `<span class="pc-dist"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#local"></use></svg> a ${esc(fmtDist(p.distancia))} de você</span>` : (p.bairro ? `<span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#local"></use></svg> ${esc(p.bairro)}${p.cidade ? ', ' + esc(p.cidade) : ''}</span>` : '')}
               ${p.crefito ? '<span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#verificado"></use></svg> CREFITO verificado</span>' : ''}
             </div>
-            ${tags.length ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;">${tags.map(t => `<span class="badge primary" style="font-size:.68rem;">${t}</span>`).join('')}</div>` : ''}
-            ${p.bio ? `<div style="font-size:.78rem;color:var(--text-soft);margin-top:8px;line-height:1.5;">${p.bio.slice(0, 110)}${p.bio.length > 110 ? '…' : ''}</div>` : ''}
+            ${tags.length ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;">${tags.map(t => `<span class="badge primary" style="font-size:.68rem;">${t /* esc: rótulo fixo ou já escapado acima */}</span>`).join('')}</div>` : ''}
+            ${p.bio ? `<div style="font-size:.78rem;color:var(--text-soft);margin-top:8px;line-height:1.5;">${esc(p.bio.slice(0, 110))}${p.bio.length > 110 ? '…' : ''}</div>` : ''}
             <div class="pc-foot">
-              <span class="pc-preco">${p.preco || ''}</span>
-              <button class="btn btn-soft btn-sm" onclick="event.stopPropagation();abrirSolicitacao('${p.id}','${p.nome.replace(/'/g, '')}')">Agendar avaliação</button>
+              <span class="pc-preco">${esc(p.preco || '')}</span>
+              <button class="btn btn-soft btn-sm" onclick="event.stopPropagation();abrirSolicitacao(${esc(JSON.stringify(String(p.id)))})">Agendar avaliação</button>
             </div>
           </div>
         </div>`;
@@ -933,8 +937,8 @@
       marcadores = lista.filter(p => p.lat != null).map(p => {
         const m = new mapboxgl.Marker({ color: '#0DA189' }).setLngLat([p.lng, p.lat])
           .setPopup(new mapboxgl.Popup({ offset: 18 }).setHTML(
-            `<div style="font-family:Inter,sans-serif;font-size:.82rem;"><b>${p.nome}</b><br>
-             <span style="color:#64737A;">${p.esp || ''}${p.clinica_nome ? ' · ' + p.clinica_nome : ''}</span>
+            `<div style="font-family:Inter,sans-serif;font-size:.82rem;"><b>${esc(p.nome)}</b><br>
+             <span style="color:#64737A;">${esc(p.esp || '')}${p.clinica_nome ? ' · ' + esc(p.clinica_nome) : ''}</span>
              ${p.distancia != null ? `<br><b style="color:#0A8270;">a ${fmtDist(p.distancia)} de você</b>` : ''}</div>`))
           .addTo(mapa);
         return m;
@@ -952,19 +956,22 @@
       if (mapa && p && p.lat != null) mapa.easeTo({ center: [p.lng, p.lat], duration: 400 });
     }
 
-    function abrirSolicitacao(id, nome) {
+    function abrirSolicitacao(id) {
+      const p = PROS.find(x => String(x.id) === String(id)) || {};
       fisioSel = id;
-      document.getElementById('avTitulo').textContent = 'Solicitar avaliação — ' + nome;
+      document.getElementById('avTitulo').textContent = 'Solicitar avaliação — ' + (p.nome || '');
       App.openModal('mAvaliacao');
+      App.captcha.preparar('avCaptcha');
     }
 
     async function enviarSolicitacao() {
       if (!avNome.value.trim()) { App.toast('Informe seu nome', 'error'); return; }
       const btn = document.getElementById('btnAv'); btn.disabled = true;
       try {
+        const captcha = await App.captcha('avCaptcha');
         await PF.api('/api/public/leads-profissional', { method: 'POST', body: {
           fisio_id: fisioSel, nome: avNome.value.trim(), telefone: avTel.value.trim() || null,
-          obs: avObs.value.trim() || null,
+          obs: avObs.value.trim() || null, captcha,
         }});
         App.closeModal('mAvaliacao');
         avNome.value = ''; avTel.value = ''; avObs.value = '';

@@ -57,7 +57,7 @@
         </div>
         <div style="display:flex;gap:8px;">
           <span class="badge green" id="pHeadStatus"></span>
-          <button class="btn btn-ghost btn-sm" onclick="imprimirProntuario()"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#imprimir"></use></svg> Imprimir</button>
+          <button class="btn btn-ghost btn-sm" id="btnImprimir" onclick="imprimirProntuario()"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#imprimir"></use></svg> Imprimir</button>
         </div>
         <div id="bmMini" style="position:absolute;right:18px;top:50%;transform:translateY(-50%);width:46px;"
              title="Mapa corporal do paciente — clique numa região marcada para abrir a ocorrência"></div>
@@ -70,11 +70,11 @@
         <div id="tratDescricao" class="card card-pad" style="display:none;margin-bottom:16px;padding:14px 18px;font-size:.86rem;color:var(--text);line-height:1.55;border-left:4px solid var(--primary);"></div>
         <div class="tabs" id="pTabs" data-auto>
           <button class="tab active" data-tab="avaliacao">Ficha de avaliação</button>
-          <button class="tab" data-tab="anamnese">Anamnese</button>
-          <button class="tab" data-tab="conduta">Conduta fisioterapêutica</button>
-          <button class="tab" data-tab="evolucoes">Evolução</button>
-          <button class="tab" data-tab="grafico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#subindo"></use></svg> Gráfico</button>
-          <button class="tab" data-tab="anexos">Fotos e Anexos</button>
+          <button class="tab" data-tab="anamnese" data-clinico>Anamnese</button>
+          <button class="tab" data-tab="conduta" data-clinico>Conduta fisioterapêutica</button>
+          <button class="tab" data-tab="evolucoes" data-clinico>Evolução</button>
+          <button class="tab" data-tab="grafico" data-clinico><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#subindo"></use></svg> Gráfico</button>
+          <button class="tab" data-tab="anexos" data-clinico>Fotos e Anexos</button>
         </div>
 
         <!-- GRÁFICO DE EVOLUÇÃO -->
@@ -165,8 +165,8 @@
               <div class="field"><label>Sexo</label>
                 <select id="fpSexo">
                   <option value="">Não informado</option>
-                  <option value="F">Feminino</option>
-                  <option value="M">Masculino</option>
+                  <option value="Feminino">Feminino</option>
+                  <option value="Masculino">Masculino</option>
                   <option value="Outro">Outro</option>
                 </select>
               </div>
@@ -237,7 +237,7 @@
           <div style="font-size:2rem;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#estetoscopio"></use></svg></div>
           <div style="font-weight:700;color:var(--ink);margin-top:8px;">Nenhuma ocorrência registrada para este paciente</div>
           <div style="margin-top:5px;">Registre a primeira ocorrência (ex.: "Joelho direito — pós-op LCA") para abrir o prontuário.</div>
-          <button class="btn btn-primary" style="margin-top:16px;" onclick="abrirNovoTrat()">+ Nova ocorrência</button>
+          <button class="btn btn-primary" style="margin-top:16px;" id="btnPrimeiraOcorrencia" onclick="abrirNovoTrat()">+ Nova ocorrência</button>
         </div>
       </div>
     </div>
@@ -323,6 +323,11 @@
     const REGIAO_ICO = Object.fromEntries(Object.entries(BodyMap.REGIOES).map(([k, v]) => [k, v.ico]));
 
     let SO_CLINICO = false; // perfil fisioterapeuta: só os pacientes dele, sem os outros módulos
+    /* recepção e impersonação do superadmin: leem a ocorrência sem a avaliação e não leem
+       evolução nem anexo (403, desenho §3.2); também não abrem, editam nem dão alta em
+       ocorrência. A tela fica com os dados pessoais e a lista de ocorrências. */
+    let SEM_PRONTUARIO = false;
+    const esc = PF.esc;
 
     async function boot() {
       const [pacs, fisios, eu] = await Promise.all([
@@ -330,13 +335,18 @@
       ]);
       PACS = pacs; FISIOS = fisios;
       SO_CLINICO = eu.perfil === 'fisio';
+      SEM_PRONTUARIO = eu.perfil === 'recepcao' || eu.impersonando === true;
+      if (SEM_PRONTUARIO) {
+        document.querySelectorAll('#pTabs [data-clinico]').forEach(t => { t.style.display = 'none'; });
+        ['btnImprimir', 'btnPrimeiraOcorrencia'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+      }
       if (SO_CLINICO) {
         /* ele não tem o módulo Pacientes: cadastra pela agenda, junto com a sessão */
         document.getElementById('vazio').innerHTML =
           '<div class="empty">Nenhum paciente seu por aqui ainda.<br><br>'
           + '<a class="btn btn-primary" href="agenda.html">+ Agendar a primeira sessão</a></div>';
       }
-      const fisioOpts = FISIOS.filter(f => f.ativo).map(f => `<option value="${f.id}">${f.nome}</option>`).join('');
+      const fisioOpts = FISIOS.filter(f => f.ativo).map(f => `<option value="${f.id}">${esc(f.nome)}</option>`).join('');
       document.getElementById('evFisio').innerHTML = fisioOpts;
       document.getElementById('tFisio').innerHTML = fisioOpts;
       if (!PACS.length) {
@@ -357,8 +367,8 @@
         .filter(p => p.nome.toLowerCase().includes(q.toLowerCase()))
         .map((p, i) => `
           <div class="pat-item${p.id === sel ? ' active' : ''}" onclick="selPac('${p.id}')">
-            <span class="avatar-sm" style="background:${CORES[i % 6]};">${App.iniciais(p.nome)}</span>
-            <div><div class="pt-name">${p.nome}</div><div class="pt-sub">${p.queixa || STATUS_TXT[p.status]}${p.sessoes_total ? ' · ' + p.sessoes_feitas + '/' + p.sessoes_total : ''}</div></div>
+            <span class="avatar-sm" style="background:${CORES[i % 6]};">${esc(App.iniciais(p.nome))}</span>
+            <div><div class="pt-name">${esc(p.nome)}</div><div class="pt-sub">${esc(p.queixa || STATUS_TXT[p.status])}${p.sessoes_total ? ' · ' + p.sessoes_feitas + '/' + p.sessoes_total : ''}</div></div>
           </div>`).join('') || '<div class="empty">Nenhum paciente encontrado.</div>';
     }
 
@@ -423,10 +433,10 @@
       bar.innerHTML = TRATS.map(t => `
         <button class="trat-chip${t.id === tratSel ? ' active' : ''}${t.status === 'concluido' ? ' done' : ''}" onclick="selTrat('${t.id}')">
           ${REGIAO_ICO[t.regiao] || '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#estetoscopio"></use></svg>'}
-          <span>${t.titulo}<div class="tc-sub">${PF.fmtData(t.inicio.slice(0,10))}${t.status === 'concluido' ? ' → alta ' + PF.fmtData((t.alta || '').slice(0,10)) : ' · em andamento'}</div></span>
+          <span>${esc(t.titulo)}<div class="tc-sub">${PF.fmtData(t.inicio.slice(0,10))}${t.status === 'concluido' ? ' → alta ' + PF.fmtData((t.alta || '').slice(0,10)) : ' · em andamento'}</div></span>
         </button>`).join('') +
-        `<button class="trat-chip" style="border-style:dashed;" onclick="abrirNovoTrat()">＋ Nova ocorrência</button>` +
-        (tratSel && (TRATS.find(t => t.id === tratSel) || {}).status === 'ativo'
+        (SEM_PRONTUARIO ? '' : `<button class="trat-chip" style="border-style:dashed;" onclick="abrirNovoTrat()">＋ Nova ocorrência</button>`) +
+        (!SEM_PRONTUARIO && tratSel && (TRATS.find(t => t.id === tratSel) || {}).status === 'ativo'
           ? `<button class="btn btn-soft btn-sm" style="margin-left:auto;" onclick="darAlta()"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#verificado"></use></svg> Dar alta nesta ocorrência</button>` : '');
     }
 
@@ -450,7 +460,8 @@
       fpTelefone.value = pac.telefone || '';
       fpEmail.value = pac.email || '';
       fpNascimento.value = pac.nascimento ? String(pac.nascimento).slice(0, 10) : '';
-      fpSexo.value = pac.sexo || '';
+      // o cadastro antigo guardava F/M; a API guarda Feminino/Masculino/Outro
+      fpSexo.value = ({ F: 'Feminino', M: 'Masculino' })[pac.sexo] || pac.sexo || '';
       avDiagClinico.value = a.diag_clinico || '';
       avDiagFisio.value = a.diag_fisio || a.diagnostico || '';
       avQueixa.value = a.queixa || a.historia || t.descricao || '';
@@ -462,10 +473,10 @@
       avConduta.value = a.conduta || a.plano || '';
       const descEl = document.getElementById('tratDescricao');
       descEl.style.display = t.descricao ? '' : 'none';
-      descEl.innerHTML = t.descricao ? `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#documento"></use></svg> ${t.descricao.replace(/\n/g, '<br>')}` : '';
+      descEl.innerHTML = t.descricao ? `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#documento"></use></svg> ${esc(t.descricao).replace(/\n/g, '<br>')}` : '';
       document.getElementById('linkAgendar').href = `agenda.html?p=${sel}&t=${tratSel}`;
       await carregarSessoes(); // primeiro: evoluções e o select do SOAP dependem das sessões
-      await Promise.all([carregarEvolucoes(), carregarAnexos()]);
+      if (!SEM_PRONTUARIO) await Promise.all([carregarEvolucoes(), carregarAnexos()]);
     }
 
     const fmtSessao = s => `${PF.fmtData(s.data.slice(0,10))} ${s.hora.slice(0,5)}`;
@@ -478,7 +489,7 @@
       const ST = { agendada: 'agendada', realizada: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#check"></use></svg> realizada', falta: 'falta', cancelada: 'cancelada' };
       const ordenadas = [...sess].sort((a, b) => (b.data + b.hora).localeCompare(a.data + a.hora));
       evSessao.innerHTML = '<option value="">— Sem vínculo com sessão —</option>' +
-        ordenadas.map(s => `<option value="${s.id}">${fmtSessao(s)} · ${s.tipo} · ${ST[s.status] || s.status}</option>`).join('');
+        ordenadas.map(s => `<option value="${s.id}">${fmtSessao(s)} · ${esc(s.tipo)} · ${ST[s.status] || esc(s.status)}</option>`).join('');
       const realizadas = ordenadas.filter(s => s.status === 'realizada');
       if (urlSess && sess.some(s => s.id === urlSess)) { evSessao.value = urlSess; urlSess = null; }
       else if (realizadas.length) evSessao.value = realizadas[0].id;
@@ -499,8 +510,8 @@
           return `<tr>
             <td>${PF.fmtData(s.data.slice(0,10))}</td>
             <td>${s.hora.slice(0,5)}</td>
-            <td>${s.tipo}</td>
-            <td>${f ? f.nome : '—'}</td>
+            <td>${esc(s.tipo)}</td>
+            <td>${f ? esc(f.nome) : '—'}</td>
             <td>${BADGE[s.status] || s.status}</td>
           </tr>`;
         }).join('') ||
@@ -545,7 +556,7 @@
       document.getElementById('tAnexosLista').innerHTML = arquivosNovaOcorrencia.map((f, i) => {
         const kb = f.size > 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.round(f.size / 1024) + ' KB';
         return `<span class="chip" style="font-size:.74rem;cursor:default;">
-          ${f.type === 'application/pdf' ? '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#documento"></use></svg>' : '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#imagem"></use></svg>'} ${f.name} <span style="font-weight:400;color:var(--text-soft);">${kb}</span>
+          ${f.type === 'application/pdf' ? '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#documento"></use></svg>' : '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#imagem"></use></svg>'} ${esc(f.name)} <span style="font-weight:400;color:var(--text-soft);">${kb}</span>
           <button style="background:none;border:none;color:var(--text-soft);cursor:pointer;padding:0 0 0 4px;" title="Remover" onclick="removerAnexoModal(${i})"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#fechar"></use></svg></button>
         </span>`;
       }).join('');
@@ -589,7 +600,10 @@
             const b64 = await lerBase64(f);
             await PF.post('anexos', { paciente_id: sel, tratamento_id: t.id, nome: f.name, mime: f.type, dados: b64 });
             enviados++;
-          } catch (err) { App.toast(`Falha ao enviar ${f.name}: ${err.message}`, 'error'); }
+          } catch (err) {
+            App.toast(`Falha ao enviar ${f.name}: ${err.message}`, 'error');
+            if (err.codigo === 'COTA_DE_ANEXOS') break; // os próximos também não cabem
+          }
         }
         App.closeModal('mTrat');
         App.toast(`Ocorrência aberta${enviados ? ` com ${enviados} anexo(s)` : ''}! Registre a avaliação inicial.`);
@@ -620,14 +634,14 @@
         const se = e.sessao_id ? SESS_TRAT.find(x => x.id === e.sessao_id) : null;
         return `<div class="soap-block">
           <div class="sp-head">
-            <span class="sp-date">${PF.fmtData(e.data.slice(0,10))}${f ? ' · ' + f.nome : ''}${se ? ` · <span class="badge blue" style="font-size:.62rem;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg> sessão ${fmtSessao(se)}</span>` : ''}</span>
+            <span class="sp-date">${PF.fmtData(e.data.slice(0,10))}${f ? ' · ' + esc(f.nome) : ''}${se ? ` · <span class="badge blue" style="font-size:.62rem;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg> sessão ${fmtSessao(se)}</span>` : ''}</span>
             <span>${e.eva != null ? `<span class="badge ${e.eva <= 3 ? 'green' : e.eva <= 6 ? 'amber' : 'red'}">EVA ${e.eva}</span>` : ''}
             <button style="background:none;border:none;color:var(--text-soft);font-size:.8rem;" title="Excluir" onclick="excluirEv('${e.id}')"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#fechar"></use></svg></button></span>
           </div>
-          ${e.s ? `<div class="sp-row"><b>S</b> ${e.s}</div>` : ''}
-          ${e.o ? `<div class="sp-row"><b>O</b> ${e.o}</div>` : ''}
-          ${e.a ? `<div class="sp-row"><b>A</b> ${e.a}</div>` : ''}
-          ${e.p ? `<div class="sp-row"><b>P</b> ${e.p}</div>` : ''}
+          ${e.s ? `<div class="sp-row"><b>S</b> ${esc(e.s)}</div>` : ''}
+          ${e.o ? `<div class="sp-row"><b>O</b> ${esc(e.o)}</div>` : ''}
+          ${e.a ? `<div class="sp-row"><b>A</b> ${esc(e.a)}</div>` : ''}
+          ${e.p ? `<div class="sp-row"><b>P</b> ${esc(e.p)}</div>` : ''}
         </div>`;
       }).join('') || '<div class="empty">Nenhuma evolução nesta ocorrência ainda.</div>';
     }
@@ -652,10 +666,15 @@
       btn.disabled = false;
     }
 
+    /* a exclusão é lógica e pode levar o motivo (DELETE /api/evolucoes/:id, `motivo` no corpo) */
     async function excluirEv(id) {
-      if (!confirm('Excluir esta evolução?')) return;
-      try { await PF.del('evolucoes', id); await carregarEvolucoes(); App.toast('Evolução excluída'); }
-      catch (e) { App.toast(e.message, 'error'); }
+      const motivo = prompt('Excluir esta evolução?\n\nSe quiser, escreva o motivo (fica registrado junto da exclusão):', '');
+      if (motivo === null) return;
+      try {
+        await PF.api('/api/evolucoes/' + id, { method: 'DELETE', body: motivo.trim() ? { motivo: motivo.trim().slice(0, 300) } : {} });
+        await carregarEvolucoes();
+        App.toast('Evolução excluída');
+      } catch (e) { App.toast(e.message, 'error'); }
     }
 
     /* ---------- Avaliação da ocorrência ---------- */
@@ -670,7 +689,8 @@
         const atualizado = await PF.put('pacientes', sel, dados);
         const i = PACS.findIndex(x => x.id === sel);
         if (i >= 0) PACS[i] = { ...PACS[i], ...atualizado };
-        renderPacientes();
+        renderList(document.getElementById('patSearch').value);
+        document.getElementById('pHeadNome').textContent = (PACS[i] || dados).nome;
         App.toast('Dados pessoais salvos!');
       } catch (e) { App.toast(e.message, 'error'); }
     }
@@ -691,26 +711,45 @@
       } catch (e) { App.toast(e.message, 'error'); }
     }
 
-    /* ---------- Anexos (por paciente) ---------- */
-    const urlAnexo = id => `/api/anexos/${id}/arquivo?t=${encodeURIComponent(PF.token())}`
-      + (PF.clinica() ? '&c=' + encodeURIComponent(PF.clinica()) : ''); // paciente de outra clínica onde atende
+    /* ---------- Anexos (por paciente) ----------
+       O arquivo abre pela URL assinada que vem em GET /api/anexos (`url`, vale 5 minutos;
+       desenho §8.1 item 1, R10): a URL de cada anexo fica guardada quando a lista carrega,
+       e a lista é recarregada antes de abrir um arquivo se já passou de 4 minutos. */
+    const URL_ANEXO = {};
+    let ANEXOS = [], URL_ANEXO_EM = 0, URL_ANEXO_PAC = null;
+    const PRAZO_URL_ANEXO_MS = 4 * 60 * 1000;
+    const urlAnexo = id => URL_ANEXO[id];
+    function guardarUrlsDosAnexos(anexos, pacienteId) {
+      anexos.forEach(a => { URL_ANEXO[a.id] = a.url; });
+      URL_ANEXO_EM = Date.now(); URL_ANEXO_PAC = pacienteId;
+    }
+    const urlsEmDia = () => URL_ANEXO_PAC === sel && Date.now() - URL_ANEXO_EM < PRAZO_URL_ANEXO_MS;
+    async function renovarUrlsDosAnexos() {
+      if (urlsEmDia()) return;
+      const pac = sel;
+      guardarUrlsDosAnexos(await PF.get('anexos', { paciente_id: pac }), pac);
+    }
 
     async function carregarAnexos() {
-      const anexos = await PF.get('anexos', { paciente_id: sel });
+      const pac = sel;
+      const anexos = await PF.get('anexos', { paciente_id: pac });
+      if (pac !== sel) return; // trocou de paciente enquanto a lista vinha
+      ANEXOS = anexos;
+      guardarUrlsDosAnexos(anexos, pac);
       document.getElementById('anexosGrid').innerHTML = anexos.map(a => {
         const ehImg = a.mime.startsWith('image/');
         const kb = a.tamanho > 1048576 ? (a.tamanho / 1048576).toFixed(1) + ' MB' : Math.round(a.tamanho / 1024) + ' KB';
         return `<div class="card" style="overflow:hidden;box-shadow:var(--shadow);">
           <div style="height:120px;background:var(--bg);display:grid;place-items:center;cursor:pointer;overflow:hidden;"
-               onclick="${ehImg ? `verFoto('${a.id}','${a.nome.replace(/'/g, '')}')` : `window.open(urlAnexo('${a.id}'),'_blank')`}">
+               onclick="${ehImg ? `verFoto('${a.id}')` : `abrirAnexo('${a.id}')`}">
             ${ehImg
-              ? `<img src="${urlAnexo(a.id)}" style="width:100%;height:100%;object-fit:cover;" alt="${a.nome}" loading="lazy">`
+              ? `<img src="${PF.urlSegura(urlAnexo(a.id))}" style="width:100%;height:100%;object-fit:cover;" alt="${esc(a.nome)}" loading="lazy">`
               : `<span style="font-size:2.2rem;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#documento"></use></svg></span>`}
           </div>
           <div style="padding:10px 12px;">
-            <div style="font-size:.78rem;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${a.nome}">${a.nome}</div>
+            <div style="font-size:.78rem;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(a.nome)}">${esc(a.nome)}</div>
             ${a.tratamento_id && TRATS.find(t => t.id === a.tratamento_id)
-              ? `<div style="margin-top:3px;"><span class="badge ${a.tratamento_id === tratSel ? 'primary' : 'gray'}" style="font-size:.62rem;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#estetoscopio"></use></svg> ${TRATS.find(t => t.id === a.tratamento_id).titulo.slice(0, 26)}</span></div>` : ''}
+              ? `<div style="margin-top:3px;"><span class="badge ${a.tratamento_id === tratSel ? 'primary' : 'gray'}" style="font-size:.62rem;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#estetoscopio"></use></svg> ${esc(TRATS.find(t => t.id === a.tratamento_id).titulo.slice(0, 26))}</span></div>` : ''}
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
               <span style="font-size:.68rem;color:var(--text-soft);">${PF.fmtData(a.criado_em.slice(0,10))} · ${kb}</span>
               <button style="background:none;border:none;color:var(--text-soft);font-size:.8rem;cursor:pointer;" title="Excluir" onclick="excluirAnexo('${a.id}')"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#lixeira"></use></svg></button>
@@ -720,10 +759,25 @@
       }).join('') || '<div class="empty" style="grid-column:1/-1;">Nenhum anexo. Envie fotos de avaliação ou exames.</div>';
     }
 
-    function verFoto(id, nome) {
-      document.getElementById('fotoNome').textContent = nome;
-      document.getElementById('fotoImg').src = urlAnexo(id);
+    async function verFoto(id) {
+      const a = ANEXOS.find(x => x.id === id);
+      document.getElementById('fotoNome').textContent = a ? a.nome : '';
+      const img = document.getElementById('fotoImg');
+      img.removeAttribute('src');
       App.openModal('mFoto');
+      try { await renovarUrlsDosAnexos(); img.src = PF.urlSegura(urlAnexo(id), ''); }
+      catch (e) { App.toast(e.message, 'error'); }
+    }
+
+    function abrirAnexo(id) {
+      // dentro do prazo: abre já, no próprio clique (sem o bloqueio de pop-up)
+      if (urlsEmDia()) { window.open(PF.urlSegura(urlAnexo(id)), '_blank', 'noopener'); return; }
+      // vencida: a aba abre no clique e vai para a URL nova quando a lista volta
+      const aba = window.open('', '_blank');
+      renovarUrlsDosAnexos().then(() => {
+        const u = PF.urlSegura(urlAnexo(id));
+        if (aba) { aba.opener = null; aba.location.href = u; } else window.open(u, '_blank', 'noopener');
+      }).catch(e => { if (aba) aba.close(); App.toast(e.message, 'error'); });
     }
 
     async function excluirAnexo(id) {
@@ -748,9 +802,14 @@
             r.onerror = rej;
             r.readAsDataURL(f);
           });
+          // `dados` vai sem o prefixo data:…;base64, (o split acima tira)
           await PF.post('anexos', { paciente_id: sel, tratamento_id: tratSel, nome: f.name, mime: f.type, dados: b64 });
           ok++;
-        } catch (err) { App.toast(err.message, 'error'); }
+        } catch (err) {
+          // 409 COTA_DE_ANEXOS e 413 (grande demais) chegam com a frase da API
+          App.toast(err.message.startsWith(f.name) ? err.message : `${f.name}: ${err.message}`, 'error');
+          if (err.codigo === 'COTA_DE_ANEXOS') break; // os próximos também não cabem
+        }
       }
       st.style.display = 'none';
       e.target.value = '';
@@ -852,18 +911,24 @@
           PF.get('evolucoes', { paciente_id: sel, tratamento_id: tratSel }),
           PF.get('anexos', { paciente_id: sel }),
         ]);
+        guardarUrlsDosAnexos(anexos, sel); // as fotos da impressão usam as URLs novas
         const p = PACS.find(x => x.id === sel);
         const c = CLINICA_CACHE;
         const fisioNome = id => (FISIOS.find(f => f.id === id) || {}).nome || '—';
         const idade = PF.idade(p.nascimento);
-        const esc = s => (s || '').replace(/</g, '&lt;').replace(/\n/g, '<br>');
+        // no documento, esc() também troca as quebras de linha por <br>
+        const esc = s => PF.esc(s).replace(/\n/g, '<br>');
         const fotos = anexos.filter(a => a.tratamento_id === tratSel && a.mime.startsWith('image/'));
         const pdfs = anexos.filter(a => a.tratamento_id === tratSel && a.mime === 'application/pdf');
         const av = t.avaliacao || {};
         const agora = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
         const secao = (titulo, corpo) => corpo ? `<div class="sec"><h2>${titulo}</h2>${corpo}</div>` : '';
-        const campo = (l, v) => v ? `<p class="campo"><b>${l}:</b> ${esc(v)}</p>` : '';
+        // campo(rótulo, html): o valor chega escapado (esc)
+        const campo = (l, v) => v ? `<p class="campo"><b>${l}:</b> ${v}</p>` : '';
+        const temAnamnese = !!(av.diag_clinico || av.diag_fisio || av.queixa || av.hma || av.hmp || av.exame
+          || av.sinais_vitais || av.observacoes || av.historia || av.diagnostico);
+        const temConduta = !!(av.conduta || av.plano);
 
         const html = `<!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="UTF-8"><title>Prontuário — ${esc(p.nome)}</title>
@@ -902,7 +967,7 @@
   <div class="cab">
     <div>
       <h1>${esc(c.nome)}</h1>
-      <div class="sub">${[c.endereco, c.telefone, c.cnpj ? 'CNPJ ' + c.cnpj : null].filter(Boolean).map(esc).join(' · ')}</div>
+      <div class="sub">${esc([c.endereco, c.telefone, c.cnpj ? 'CNPJ ' + c.cnpj : null].filter(Boolean).join(' · '))}</div>
       ${c.resp_tecnico ? `<div class="sub">Responsável técnico: ${esc(c.resp_tecnico)}</div>` : ''}
     </div>
     <div class="doc"><b>Prontuário Fisioterapêutico</b>Emitido em ${agora}</div>
@@ -910,51 +975,49 @@
 
   <div class="sec"><h2>Dados Pessoais</h2>
     <div class="box grid2">
-      ${campo('Nome', p.nome)}
+      ${campo('Nome', esc(p.nome))}
       ${campo('Nascimento', p.nascimento ? PF.fmtData(p.nascimento.slice(0,10)) + (idade ? ` (${idade} anos)` : '') : null)}
-      ${campo('Sexo', { F: 'Feminino', M: 'Masculino' }[p.sexo] || p.sexo)}
-      ${campo('CPF', p.cpf)}
-      ${campo('Telefone', p.telefone)}
-      ${campo('E-mail', p.email)}
-      ${campo('Endereço', p.endereco)}
-      ${campo('Convênio', p.convenio || 'Particular')}
+      ${campo('Sexo', esc({ F: 'Feminino', M: 'Masculino' }[p.sexo] || p.sexo))}
+      ${campo('CPF', esc(p.cpf))}
+      ${campo('Telefone', esc(p.telefone))}
+      ${campo('E-mail', esc(p.email))}
+      ${campo('Endereço', esc(p.endereco))}
+      ${campo('Convênio', esc(p.convenio || 'Particular'))}
     </div>
   </div>
 
   <div class="sec"><h2>Ocorrência / Tratamento</h2>
     <div class="box">
       <div class="grid2">
-        ${campo('Título', t.titulo)}
-        ${campo('Região', (BodyMap.REGIOES[t.regiao] || {}).label || t.regiao)}
+        ${campo('Título', esc(t.titulo))}
+        ${campo('Região', esc((BodyMap.REGIOES[t.regiao] || {}).label || t.regiao))}
         ${campo('Início', PF.fmtData(t.inicio.slice(0,10)))}
         ${campo('Situação', t.status === 'concluido' ? 'Concluída — alta em ' + PF.fmtData((t.alta || '').slice(0,10)) : 'Em andamento')}
-        ${campo('Fisioterapeuta responsável', t.fisio_id ? fisioNome(t.fisio_id) : null)}
+        ${campo('Fisioterapeuta responsável', t.fisio_id ? esc(fisioNome(t.fisio_id)) : null)}
       </div>
       ${t.descricao ? `<p style="margin-top:6px;"><b>Descrição:</b> ${esc(t.descricao)}</p>` : ''}
     </div>
   </div>
 
-  ${secao('Ficha de Avaliação · Anamnese',
-    (av.diag_clinico || av.diag_fisio || av.queixa || av.hma || av.hmp || av.exame || av.sinais_vitais || av.observacoes
-     || av.historia || av.diagnostico) ? `<div class="box">
-    ${campo('Diagnóstico clínico', av.diag_clinico)}
-    ${campo('Diagnóstico fisioterapêutico', av.diag_fisio || av.diagnostico)}
-    ${campo('Queixa principal', av.queixa || av.historia)}
-    ${campo('HMA — história da moléstia atual', av.hma)}
-    ${campo('HMP — história da moléstia pregressa', av.hmp)}
-    ${campo('Exame físico', av.exame)}
-    ${campo('Sinais vitais', av.sinais_vitais)}
-    ${campo('Observações', av.observacoes)}
+  ${secao('Ficha de Avaliação · Anamnese', temAnamnese ? `<div class="box">
+    ${campo('Diagnóstico clínico', esc(av.diag_clinico))}
+    ${campo('Diagnóstico fisioterapêutico', esc(av.diag_fisio || av.diagnostico))}
+    ${campo('Queixa principal', esc(av.queixa || av.historia))}
+    ${campo('HMA — história da moléstia atual', esc(av.hma))}
+    ${campo('HMP — história da moléstia pregressa', esc(av.hmp))}
+    ${campo('Exame físico', esc(av.exame))}
+    ${campo('Sinais vitais', esc(av.sinais_vitais))}
+    ${campo('Observações', esc(av.observacoes))}
   </div>` : '')}
 
-  ${secao('Conduta Fisioterapêutica', (av.conduta || av.plano) ? `<div class="box">
-    ${campo('Conduta, plano e metas', av.conduta || av.plano)}
+  ${secao('Conduta Fisioterapêutica', temConduta ? `<div class="box">
+    ${campo('Conduta, plano e metas', esc(av.conduta || av.plano))}
   </div>` : '')}
 
   ${secao(`Evoluções (${evs.length})`, evs.slice().reverse().map(e => {
     const se = e.sessao_id ? SESS_TRAT.find(x => x.id === e.sessao_id) : null;
     return `<div class="ev">
-      <div class="ev-head">${PF.fmtData(e.data.slice(0,10))} · ${fisioNome(e.fisio_id)}${se ? ' · sessão de ' + fmtSessao(se) : ''}${e.eva != null ? ' · EVA ' + e.eva : ''}</div>
+      <div class="ev-head">${PF.fmtData(e.data.slice(0,10))} · ${esc(fisioNome(e.fisio_id))}${se ? ' · sessão de ' + fmtSessao(se) : ''}${e.eva != null ? ' · EVA ' + e.eva : ''}</div>
       <div class="soap">
         ${e.s ? `<p><b>S:</b> ${esc(e.s)}</p>` : ''}${e.o ? `<p><b>O:</b> ${esc(e.o)}</p>` : ''}
         ${e.a ? `<p><b>A:</b> ${esc(e.a)}</p>` : ''}${e.p ? `<p><b>P:</b> ${esc(e.p)}</p>` : ''}
@@ -964,11 +1027,11 @@
 
   ${secao(`Sessões (${SESS_TRAT.length})`, SESS_TRAT.length ? `<table><thead><tr><th>Data</th><th>Hora</th><th>Tipo</th><th>Fisioterapeuta</th><th>Situação</th></tr></thead><tbody>
     ${SESS_TRAT.slice().sort((a,b) => (a.data + a.hora).localeCompare(b.data + b.hora)).map(s =>
-      `<tr><td>${PF.fmtData(s.data.slice(0,10))}</td><td>${s.hora.slice(0,5)}</td><td>${esc(s.tipo)}</td><td>${fisioNome(s.fisio_id)}</td><td>${{agendada:'Agendada',realizada:'Realizada',falta:'Falta',cancelada:'Cancelada'}[s.status] || s.status}</td></tr>`).join('')}
+      `<tr><td>${PF.fmtData(s.data.slice(0,10))}</td><td>${s.hora.slice(0,5)}</td><td>${esc(s.tipo)}</td><td>${esc(fisioNome(s.fisio_id))}</td><td>${{agendada:'Agendada',realizada:'Realizada',falta:'Falta',cancelada:'Cancelada'}[s.status] || s.status}</td></tr>`).join('')}
   </tbody></table>` : '')}
 
   ${secao('Imagens e Exames', (fotos.length || pdfs.length) ? `
-    ${fotos.length ? `<div class="fotos">${fotos.map(a => `<figure><img src="${urlAnexo(a.id)}"><figcaption>${esc(a.nome)} · ${PF.fmtData(a.criado_em.slice(0,10))}</figcaption></figure>`).join('')}</div>` : ''}
+    ${fotos.length ? `<div class="fotos">${fotos.map(a => `<figure><img src="${PF.urlSegura(urlAnexo(a.id))}"><figcaption>${esc(a.nome)} · ${PF.fmtData(a.criado_em.slice(0,10))}</figcaption></figure>`).join('')}</div>` : ''}
     ${pdfs.length ? `<p style="margin-top:6px;font-size:11px;"><b>Documentos anexados (PDF):</b> ${pdfs.map(a => esc(a.nome)).join(' · ')}</p>` : ''}` : '')}
 
   <div class="rodape">

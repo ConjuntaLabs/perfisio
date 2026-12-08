@@ -26,14 +26,16 @@ import { SLUGS_DOS_POSTS } from './blog.mjs';
 /** As páginas da raiz, sem o `.html` (desenho §4.7.2) */
 export const PAGINAS_DA_RAIZ = [
   'index', 'login', 'cadastro', 'verificar-email', 'planos', 'cursos', 'curso', 'vagas', 'vaga',
-  'inscricao', 'candidatura', 'loja', 'produto', 'fale-com-a-mari', 'fisio', 'perfil-curto',
+  'inscricao', 'candidatura', 'loja', 'produto', 'fisio', 'perfil-curto',
   'clinica', 'cidade', 'blog', 'site-para-fisioterapeutas', ...SLUGS_DOS_POSTS,
-  // novas (desenho §8.1, item 9): entram na lista antes de existir; até lá, 404
+  // as do `main`: a apresentação ao vivo (era fale-com-a-mari), o diretório de clínicas e o painel de quem apresenta
+  'apresentacao', 'clinicas', 'clinica-mapa', 'meus-resultados',
+  // as novas do desenho §8.1, item 9
   'nova-senha', 'descadastro',
 ];
 
 /** As páginas da lista que ainda não existem no repositório (o teste aceita a falta só destas) */
-export const PAGINAS_A_CRIAR = ['nova-senha', 'descadastro'];
+export const PAGINAS_A_CRIAR = [];
 
 /** O tipo de cada extensão publicada. Extensão fora daqui não é servida */
 export const TIPOS = {

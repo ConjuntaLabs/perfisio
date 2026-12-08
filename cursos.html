@@ -122,9 +122,11 @@
   </footer>
 
   <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/api.js"></script>
   <script>
-    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const ICO = n => `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#${n}"></use></svg>`;
+    const esc = PF.esc;
+    // o ícone do curso vem da API (c.icone): entra escapado no atributo
+    const ICO = n => `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#${esc(n)}"></use></svg>`;
     const moeda = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 });
     const dia = iso => new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
 
@@ -132,7 +134,7 @@
     const grid = document.getElementById('grid');
 
     function quando(c) {
-      if (!c.encontros.length) return 'Datas a combinar';
+      if (!(c.encontros || []).length) return 'Datas a combinar';
       const d = c.encontros.map(e => e.data).sort();
       const um = d[0] === d[d.length - 1];
       return um ? dia(d[0]) : `${dia(d[0])} a ${dia(d[d.length - 1])} · ${d.length} encontros`;
@@ -164,7 +166,7 @@
         const restam = c.vagas ? Math.max(c.vagas - c.inscritos, 0) : null;
         return `
         <article class="cur-card">
-          <a class="cur-topo" style="--c:${esc(c.cor)}" href="/curso/${esc(c.slug)}">
+          <a class="cur-topo" style="--c:${PF.corSegura(c.cor)}" href="/curso/${encodeURIComponent(c.slug)}">
             ${ICO(c.icone || 'ideia')}
             <span>
               <span class="cur-quando">${esc(quando(c))}</span>
@@ -180,8 +182,8 @@
             <div class="cur-onde" style="margin-top:10px;">${ICO('hospital')} ${esc(c.clinica_nome)}${c.fisio_nome ? ' · ' + esc(c.fisio_nome) : ''}</div>
             <div class="cur-pe">
               <span class="cur-preco">${c.preco ? moeda(c.preco) : 'Gratuito'}</span>
-              ${restam !== null && restam <= 5 ? `<span class="cur-vagas">${restam ? `últimas ${restam} vagas` : 'vagas esgotadas'}</span>` : ''}
-              <a class="btn btn-primary btn-sm" href="/curso/${esc(c.slug)}">Ver curso</a>
+              ${restam !== null && restam <= 5 ? `<span class="cur-vagas">${restam ? `últimas ${esc(restam)} vagas` : 'vagas esgotadas'}</span>` : ''}
+              <a class="btn btn-primary btn-sm" href="/curso/${encodeURIComponent(c.slug)}">Ver curso</a>
             </div>
           </div>
         </article>`;

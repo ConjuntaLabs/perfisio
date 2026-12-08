@@ -26,7 +26,7 @@
     .corpo { padding: 22px 26px 26px; }
     .linha-status { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
     .codigo { background: var(--bg); border: 1px dashed var(--line); border-radius: 9px; padding: 7px 13px;
-      font-weight: 800; color: var(--ink); letter-spacing: 1px; font-size: .9rem; }
+      font-weight: 800; color: var(--ink); letter-spacing: 1px; font-size: .9rem; word-break: break-all; max-width: 100%; }
     .pendente-aviso { background: var(--amber-soft); color: var(--amber); border-radius: 12px; padding: 13px 15px;
       font-size: .85rem; font-weight: 600; line-height: 1.6; margin-top: 18px; }
 
@@ -60,12 +60,15 @@
   <div class="wrap">
     <div class="topo-marca"><a href="/"><img src="/assets/img/logo-perfisio.svg" alt="PerFisio"></a></div>
     <div id="conteudo"><div class="cartao"><div class="erro-box">Carregando sua inscrição...</div></div></div>
+    <!-- a resposta "vou / não vou" pede a verificação anti-robô (fica fora do cartão, que é redesenhado) -->
+    <div class="captcha" id="pCaptcha" style="margin:14px auto 0;min-height:0;display:none;width:max-content;max-width:100%;"></div>
     <div class="rodape">Inscrição organizada pelo <a href="/cursos">PerFisio</a></div>
   </div>
 
   <script src="/assets/js/app.js"></script>
+  <script src="/assets/js/api.js"></script>
   <script>
-    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const esc = PF.esc;
     const ICO = n => `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#${n}"></use></svg>`;
     const moeda = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 });
     const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -91,7 +94,7 @@
 
       caixa.innerHTML = `
         <div class="cartao">
-          <div class="capa" style="--c:${esc(i.cor)}">
+          <div class="capa" style="--c:${PF.corSegura(i.cor)}">
             <div class="etiqueta">Sua inscrição</div>
             <h1>${esc(i.titulo)}</h1>
             <div class="sub">
@@ -102,7 +105,7 @@
           </div>
           <div class="corpo">
             <div class="linha-status">
-              <span class="badge ${cor}">${texto}</span>
+              <span class="badge ${cor}">${esc(texto)}</span>
               <span class="codigo">${esc(i.codigo)}</span>
               <span style="font-size:.84rem;color:var(--text-soft);margin-left:auto;">
                 ${esc(i.nome)}${i.valor ? ' · ' + moeda(i.valor) : ' · gratuito'}</span>
@@ -114,13 +117,13 @@
 
             ${i.modalidade === 'online' && i.link_online && i.status === 'confirmada'
               ? `<p class="ajuda" style="margin-top:18px;">${ICO('link')}
-                   <a href="${esc(i.link_online)}" target="_blank" rel="noopener" style="color:var(--primary-dark);font-weight:700;">Link da sala online</a></p>`
+                   <a href="${PF.urlSegura(i.link_online)}" target="_blank" rel="noopener" style="color:var(--primary-dark);font-weight:700;">Link da sala online</a></p>`
               : ''}
 
             <h2>Encontros</h2>
             <p class="ajuda">Avise se você vai — a organização se programa com isso. Depois do encontro,
               a presença confirmada pela clínica aparece aqui.</p>
-            ${i.encontros.length ? i.encontros.map(e => {
+            ${(i.encontros || []).length ? i.encontros.map(e => {
               const d = new Date(e.data + 'T12:00:00');
               const p = presencaDe(e.id);
               const fechado = passou(e.data) || i.status === 'cancelada';
@@ -144,6 +147,9 @@
         </div>`;
 
       caixa.querySelectorAll('[data-encontro]').forEach(b => b.addEventListener('click', () => responder(b)));
+      const comResposta = !!caixa.querySelector('[data-encontro]');
+      document.getElementById('pCaptcha').style.display = comResposta ? '' : 'none';
+      if (comResposta) App.captcha.preparar('pCaptcha');
     }
 
     async function responder(botao) {
@@ -153,9 +159,10 @@
       const valor = atual === vai ? null : vai;   // clicar de novo desfaz a resposta
       caixa.querySelectorAll(`[data-encontro="${encontro}"]`).forEach(b => { b.disabled = true; });
       try {
+        const captcha = await App.captcha('pCaptcha');
         await (await fetch(`/api/public/inscricao/${encodeURIComponent(CODIGO)}/presenca`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ encontro_id: encontro, vai: valor }),
+          body: JSON.stringify({ encontro_id: encontro, vai: valor, captcha }),
         }).then(async r => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || 'Não consegui salvar'); return r; }));
         const p = (INS.presencas || []).find(x => x.encontro_id === encontro);
         if (p) p.confirmada = valor;

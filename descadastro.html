@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Descadastro — PerFisio</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="/assets/img/simbolo-perfisio.svg">
+  <link rel="stylesheet" href="/assets/css/app.css">
+  <!-- tamanho dos ícones não pode depender do CSS externo: se ele demorar,
+       falhar ou vier velho do cache, o <svg> cresce para 300x150 -->
+  <style>.i{width:1.15em;height:1.15em;fill:currentColor;vertical-align:-.22em;flex:none}</style>
+  <style>
+    body { background: var(--bg); display: grid; place-items: center; min-height: 100vh; padding: 24px; }
+    .box { background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow-lg);
+      max-width: 470px; width: 100%; padding: 40px 36px; text-align: center; }
+    .box img.logo { height: 30px; width: auto; margin-bottom: 26px; }
+    .ico { font-size: 2.8rem; line-height: 1; }
+    .box h1 { font-size: 1.4rem; font-weight: 900; color: var(--ink); letter-spacing: -.5px; margin: 14px 0 8px; }
+    .box p { font-size: .93rem; color: var(--text); line-height: 1.7; }
+    .box .email { font-weight: 800; color: var(--ink); word-break: break-all; }
+    .box .btn { margin-top: 24px; }
+    .erro-box { background: var(--red-soft); color: var(--red); border-radius: 9px; padding: 10px 14px; font-size: .85rem;
+      font-weight: 600; margin-top: 16px; display: none; line-height: 1.55; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <img class="logo" src="/assets/img/logo-perfisio.svg" alt="PerFisio">
+    <div class="ico" id="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#email"></use></svg></div>
+    <h1 id="titulo">Parar de receber estes e-mails?</h1>
+    <p id="texto">O e-mail <span class="email" id="email"></span> deixa de receber as campanhas desta clínica.
+      Os avisos das suas sessões e reservas continuam chegando.</p>
+    <button class="btn btn-primary" id="btnConfirmar" type="button" onclick="confirmar()">Confirmar descadastro</button>
+    <div class="erro-box" id="erroBox"></div>
+  </div>
+
+  <script src="/assets/js/api.js"></script>
+  <script>
+    /* O link do rodapé das campanhas traz c (a clínica), e (o e-mail) e h (a
+       assinatura). Nada é enviado ao abrir a página: os leitores de e-mail e os
+       antivírus abrem os links sozinhos. Só o botão confirma. */
+    const q = new URLSearchParams(location.search);
+    const DADOS = { c: q.get('c') || '', e: q.get('e') || '', h: q.get('h') || '' };
+    const $ = id => document.getElementById(id);
+
+    function tela(ico, titulo, texto) {
+      $('ico').innerHTML = `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#${ico}"></use></svg>`; // esc: nome de ícone fixo
+      $('titulo').textContent = titulo;
+      $('texto').textContent = texto;
+      document.title = titulo + ' — PerFisio';
+    }
+
+    if (!DADOS.c || !DADOS.e || !DADOS.h) {
+      tela('aviso', 'Link incompleto',
+        'Este endereço chegou cortado. Abra de novo o link "descadastrar" no fim do e-mail, ou copie o endereço inteiro para o navegador.');
+      $('btnConfirmar').style.display = 'none';
+    } else {
+      $('email').textContent = DADOS.e;
+    }
+
+    async function confirmar() {
+      const btn = $('btnConfirmar');
+      btn.disabled = true; btn.textContent = 'Confirmando…';
+      $('erroBox').style.display = 'none';
+      try {
+        await PF.api('/api/public/descadastro', { method: 'POST', body: DADOS });
+        tela('confirmado', 'Descadastro feito',
+          `Pronto: ${DADOS.e} não recebe mais as campanhas desta clínica. Se mudar de ideia, é só falar com a clínica.`);
+        btn.style.display = 'none';
+      } catch (e) {
+        // 400/422: o link não confere (a mesma resposta para tudo); 429: muitas tentativas
+        $('erroBox').textContent = e.message;
+        $('erroBox').style.display = 'block';
+        btn.disabled = false; btn.textContent = 'Confirmar descadastro';
+      }
+    }
+  </script>
+</body>
+</html>
