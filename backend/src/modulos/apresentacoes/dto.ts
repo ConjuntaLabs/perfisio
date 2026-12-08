@@ -66,6 +66,10 @@ export class ConversaDto {
   @CampoTexto('a origem', { maximo: 60, semMarcacao: true })
   origem?: string | null;
 
+  /** A ficha do diretório de onde a clínica marcou (e35e05a): o slug de /clinicas/<slug>; a que não existe é ignorada */
+  @CampoTexto('a ficha do diretório', { maximo: 80 })
+  clinica_mapa?: string | null;
+
   @CampoToken({ opcional: true })
   captcha?: string;
 }

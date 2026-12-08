@@ -1,6 +1,7 @@
-import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
+import { type CanActivate, type ExecutionContext, Inject, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
+import { CONFIG, type Config } from '../../config/config.js';
 import { ContextoService, type ContextoRequisicao, type TipoConta } from '../contexto/contexto.js';
 import { ErroDeNegocio } from '../erros/erro-de-negocio.js';
 import { ACESSO, PLANO, SEM_IMPERSONACAO, type PlanoDaClinica, type RegraDeAcesso } from './decoradores.js';
@@ -73,6 +74,7 @@ export class AcessoGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly contexto: ContextoService,
     private readonly sessoes: SessoesService,
+    @Inject(CONFIG) private readonly config: Pick<Config, 'CONTA_EXIGE_EMAIL_VERIFICADO'>,
   ) {}
 
   async canActivate(execucao: ExecutionContext): Promise<boolean> {
@@ -120,7 +122,8 @@ export class AcessoGuard implements CanActivate {
     const token = bearerDe(requisicao);
     if (!token) throw naoAutenticado();
     const { sessao } = await this.sessoes.conferir(token, 'conta');
-    if (verificada && !sessao.emailVerificado) throw emailNaoVerificado();
+    // CONTA_EXIGE_EMAIL_VERIFICADO=0 desliga a exigência (docs/desenho.md, 10, item 5, à espera do produto)
+    if (verificada && this.config.CONTA_EXIGE_EMAIL_VERIFICADO && !sessao.emailVerificado) throw emailNaoVerificado();
     this.contexto.definir({ usuarioId: sessao.donoId, tipoConta: 'conta', sessaoId: sessao.sessaoId });
   }
 

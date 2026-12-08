@@ -9,6 +9,7 @@ import { LIMITE_DO_CORPO_COM_FOTO } from './infra/arquivos/imagem-em-base64.js';
 import { OrigensConfiaveis } from './infra/cors/origens-confiaveis.js';
 import { idDaRequisicao } from './infra/logs/logs.js';
 import { LIMITE_DO_CORPO_DO_ANEXO } from './modulos/clinico/anexos.service.js';
+import { DominiosNoCors } from './modulos/publico/dominios-no-cors.js';
 
 /** O prefixo de todas as rotas: o front chama `/api/...` com caminho relativo. */
 export const PREFIXO_DA_API = 'api';
@@ -86,19 +87,29 @@ export function configurarApp(app: NestExpressApplication, config: Config): void
   app.useBodyParser('json', { limit: '1mb' });
 
   const origens = app.get(OrigensConfiaveis);
+  // Os domínios próprios das clínicas (P7): o domínio ativo de uma clínica no ar, lido do banco
+  const dominios = app.get(DominiosNoCors, { strict: false });
   app.enableCors((requisicao: Request, responder: (erro: Error | null, opcoes: CorsOptions) => void) => {
     // Sem Origin = não é navegador (curl, outro servidor): CORS não se aplica.
     // O front servido no mesmo host da API (o /api atrás do mesmo domínio)
     // nem chega aqui com Origin de fora.
     const origem = requisicao.headers.origin;
-    responder(null, {
-      origin: origem !== undefined && origens.permite(origem) ? origem : false,
+    const opcoes = (permitida: boolean): CorsOptions => ({
+      origin: permitida && origem !== undefined ? origem : false,
       credentials: false,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: HEADERS_PERMITIDOS,
       exposedHeaders: ['X-Request-Id', 'ETag'],
       maxAge: 86_400,
     });
+    if (origem === undefined || origens.permite(origem)) {
+      responder(null, opcoes(origem !== undefined));
+      return;
+    }
+    dominios.permite(origem).then(
+      (permitida) => responder(null, opcoes(permitida)),
+      () => responder(null, opcoes(false)),
+    );
   });
 
   app.setGlobalPrefix(PREFIXO_DA_API);

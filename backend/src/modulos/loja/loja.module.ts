@@ -21,5 +21,7 @@ import { ProdutosService } from './produtos.service.js';
   imports: [StripeModule, NotificacoesModule],
   controllers: [LojaPublicaController, LojaController, AdminProdutosController, AdminPedidosController],
   providers: [ProdutosService, PedidosService],
+  // O SEO do produto (P7) lê o mesmo produto da vitrine
+  exports: [ProdutosService],
 })
 export class LojaModule {}

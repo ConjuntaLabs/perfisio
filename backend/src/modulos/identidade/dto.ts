@@ -40,6 +40,10 @@ export class CadastroDto {
   /** De quem veio (P6): o ?ref guardado no navegador, o slug de quem apresentou (assets/js/indicacao.js do `main`) */
   @CampoTexto('a indicação', { maximo: 60 })
   ref?: string | null;
+
+  /** A ficha do diretório que esta clínica assume (P7): o código do claim (?claim=CLI-…, do `main`) */
+  @CampoTexto('o código do claim', { maximo: 80 })
+  claim?: string | null;
 }
 
 export class EntrarDto {
@@ -61,6 +65,10 @@ export class GoogleDto {
   /** De quem veio a clínica nova (P6): o ?ref guardado no navegador */
   @CampoTexto('a indicação', { maximo: 60 })
   ref?: string | null;
+
+  /** A ficha do diretório que a clínica nova assume (P7): o código do claim */
+  @CampoTexto('o código do claim', { maximo: 80 })
+  claim?: string | null;
 }
 
 export class GoogleDaContaDto {

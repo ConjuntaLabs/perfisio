@@ -29,5 +29,7 @@ import { InscricoesService } from './inscricoes.service.js';
     CursosDaContaController,
   ],
   providers: [CursosService, InscricoesService],
+  // O SEO do curso (P7) lê o mesmo curso público
+  exports: [InscricoesService],
 })
 export class CursosModule {}

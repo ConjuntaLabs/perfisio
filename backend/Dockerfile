@@ -51,6 +51,9 @@ COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/migrations ./migrations
+# O diretório de clínicas (/clinicas), que o comando importar-clinicas-mapa lê
+# (node dist/src/comandos/importar-clinicas-mapa.js, por docker exec)
+COPY --from=build /app/dados ./dados
 # A subida e os scripts de operação do banco (papéis, privilégios), para o
 # operador copiar ao container do Postgres sem precisar do repositório
 COPY --from=build /app/scripts/iniciar.sh ./scripts/iniciar.sh

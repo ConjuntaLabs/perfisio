@@ -37,6 +37,10 @@ export interface Agendamentos {
   fisio_id: string;
   hora: string;
   id: Generated<string>;
+  /**
+   * Quando o lembrete do dia anterior saiu para a conta da reserva (rotina lembretes-de-sessao).
+   */
+  lembrete_enviado_em: Timestamp | null;
   obs: string | null;
   origem: Generated<string>;
   paciente_id: string | null;
@@ -117,6 +121,16 @@ export interface Auditoria {
   request_id: Generated<string | null>;
   sessao_id: Generated<string | null>;
   usuario_id: Generated<string | null>;
+}
+
+export interface Avaliacoes {
+  atualizado_em: Generated<Timestamp>;
+  comentario: string | null;
+  conta_id: string;
+  criado_em: Generated<Timestamp>;
+  fisio_id: string;
+  id: Generated<string>;
+  nota: number;
 }
 
 export interface CampanhaEnvios {
@@ -209,6 +223,54 @@ export interface Clinicas {
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
   telefone: string | null;
+}
+
+export interface ClinicasMapa {
+  atualizado_em: Generated<Timestamp>;
+  bairro: string | null;
+  categoria: string | null;
+  cep: string | null;
+  cidade: string | null;
+  clinica_id: string | null;
+  criado_em: Generated<Timestamp>;
+  endereco: string | null;
+  id: Generated<string>;
+  lat: Numeric | null;
+  lng: Numeric | null;
+  nome: string;
+  place_id: string;
+  rua: string | null;
+  site: string | null;
+  slug: string;
+  status: Generated<string>;
+  telefone: string | null;
+  tipo: Generated<string>;
+  uf: string | null;
+}
+
+export interface ClinicasMapaClaims {
+  atualizado_em: Generated<Timestamp>;
+  cargo: string | null;
+  clinica_id: string | null;
+  clinica_mapa_id: string;
+  codigo_cifrado: string;
+  codigo_hash: string;
+  criado_em: Generated<Timestamp>;
+  email: string;
+  id: Generated<string>;
+  nome: string;
+  obs: string | null;
+  telefone: string;
+  usado_em: Timestamp | null;
+}
+
+export interface ClinicasMapaFunil {
+  atualizado_em: Generated<Timestamp>;
+  clinica_mapa_id: string;
+  criado_em: Generated<Timestamp>;
+  funil: Generated<string>;
+  obs: string | null;
+  responsavel_id: string | null;
 }
 
 export interface ComissoesIndicacao {
@@ -315,6 +377,10 @@ export interface Demos {
   apresentador_id: string;
   atualizado_em: Generated<Timestamp>;
   cidade: string | null;
+  /**
+   * A ficha do diretório de onde a conversa foi marcada (o CRM mostra).
+   */
+  clinica_mapa_id: string | null;
   codigo: string;
   crefito: string | null;
   criado_em: Generated<Timestamp>;
@@ -708,6 +774,18 @@ export interface RegistrosAcesso {
   usuario_id: string | null;
 }
 
+export interface Reservas {
+  atualizado_em: Generated<Timestamp>;
+  clinica_id: string;
+  codigo_cifrado: string;
+  codigo_hash: string;
+  conta_id: string;
+  criado_em: Generated<Timestamp>;
+  fisio_id: string;
+  id: Generated<string>;
+  paciente_id: string;
+}
+
 export interface Sessoes {
   agente: string | null;
   atualizado_em: Generated<Timestamp>;
@@ -824,10 +902,14 @@ export interface DB {
   apresentadores: Apresentadores;
   arquivos_a_remover: ArquivosARemover;
   auditoria: Auditoria;
+  avaliacoes: Avaliacoes;
   campanha_envios: CampanhaEnvios;
   campanhas: Campanhas;
   candidaturas: Candidaturas;
   clinicas: Clinicas;
+  clinicas_mapa: ClinicasMapa;
+  clinicas_mapa_claims: ClinicasMapaClaims;
+  clinicas_mapa_funil: ClinicasMapaFunil;
   comissoes_indicacao: ComissoesIndicacao;
   contas: Contas;
   convenios: Convenios;
@@ -860,6 +942,7 @@ export interface DB {
   produtos: Produtos;
   prontuario_historico: ProntuarioHistorico;
   registros_acesso: RegistrosAcesso;
+  reservas: Reservas;
   sessoes: Sessoes;
   stripe_eventos: StripeEventos;
   tokens_uso_unico: TokensUsoUnico;

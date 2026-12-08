@@ -26,5 +26,7 @@ import { VagasService } from './vagas.service.js';
     CandidaturasDaContaController,
   ],
   providers: [VagasService, CandidaturasService],
+  // O SEO da vaga (P7) lê a mesma vaga pública
+  exports: [CandidaturasService],
 })
 export class VagasModule {}

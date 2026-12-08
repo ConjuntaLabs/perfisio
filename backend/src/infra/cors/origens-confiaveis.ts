@@ -8,7 +8,8 @@ import { CONFIG, origemDe, type Config } from '../../config/config.js';
  * um endereço de fora nunca recebe token nem código.
  *
  * Os domínios próprios das clínicas (o site da clínica no domínio dela)
- * entram na parte do público e dos domínios, lidos do banco.
+ * passam no CORS pelo DominiosNoCors da P7 (lidos do banco), e nunca
+ * recebem link de e-mail: o retorno é só o nosso.
  */
 @Injectable()
 export class OrigensConfiaveis {

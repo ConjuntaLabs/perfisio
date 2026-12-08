@@ -56,6 +56,11 @@ export function configDeTeste(urlApp: string, ajustes: Partial<Config> = {}): Co
     CAMPANHAS_POR_DIA: 5,
     LOJA_DESCONTO_FISIO: 5,
     MARI_SLUG: 'mari',
+    MAPBOX_TOKEN: 'pk.token-de-teste',
+    CONTA_EXIGE_EMAIL_VERIFICADO: true,
+    EXIGIR_AGENDA_ONLINE: true,
+    COMERCIAL_EMAIL: 'comercial@perfisio.teste',
+    CLINICAS_MAPA_INDEXAR: false,
     // A Stripe dos testes é a de mentira (test/apoio/stripe.ts), trocada por
     // quem precisa dela; sem chave, o cliente de verdade fica desligado (503)
     STRIPE_SECRET_KEY: '',

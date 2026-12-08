@@ -5,6 +5,7 @@ import { AuditoriaService } from '../../infra/auditoria/auditoria.service.js';
 import type { Trx } from '../../infra/banco/banco.js';
 import { BancoService } from '../../infra/banco/banco.service.js';
 import { duracaoComoTexto, minutosDaDuracao } from '../../infra/campos/valores.js';
+import { CodigosPublicos } from '../../infra/codigos/codigos.js';
 import { ContextoService } from '../../infra/contexto/contexto.js';
 import { ErroDeNegocio } from '../../infra/erros/erro-de-negocio.js';
 import { cortarNoTeto, LINHAS_PARA_O_TETO } from '../../infra/listas/teto.js';
@@ -82,6 +83,8 @@ interface LinhaDaSessao {
   status: string;
   criado_em: Date;
   versao: string;
+  /** O código da reserva do site, cifrado (só a consulta das listas o lê) */
+  reserva_cifrada?: string | null;
 }
 
 /** Quem conta no pacote: a sessão realizada de um paciente */
@@ -137,6 +140,7 @@ export class AgendaService {
     private readonly contexto: ContextoService,
     private readonly auditoria: AuditoriaService,
     private readonly pacotes: PacotesDoPaciente,
+    private readonly codigos: CodigosPublicos,
   ) {}
 
   async listar(filtro: FiltroDeSessoesDto, resposta: Response): Promise<SessaoNaSaida[]> {
@@ -415,6 +419,9 @@ export class AgendaService {
       ])
       .select(sql<string>`to_char(a.hora, 'HH24:MI')`.as('hora'))
       .select(versao(sql.ref('a.atualizado_em')).as('versao'))
+      // A reserva do agendamento online (P7): o código, só para a gestão e a recepção (paraSaida)
+      .leftJoin('reservas as r', (j) => j.onRef('r.clinica_id', '=', 'a.clinica_id').onRef('r.id', '=', 'a.reserva_id'))
+      .select('r.codigo_cifrado as reserva_cifrada')
       .where('a.clinica_id', '=', clinicaId)
       .where('a.excluido_em', 'is', null);
     const fisio = fichaDoFisio(this.contexto.atual());
@@ -566,8 +573,9 @@ export class AgendaService {
       duracao: duracaoComoTexto(l.duracao_min),
       obs: l.obs,
       status: l.status,
-      // A reserva (o agendamento online) chega com a P7; o fisio nunca a recebe
-      reserva: null,
+      // O código da reserva do site (P7): a gestão e a recepção atendem quem liga com ele; o fisio nunca o recebe
+      reserva:
+        l.reserva_cifrada && this.contexto.atual().papel !== 'fisio' ? this.codigos.decifrar(l.reserva_cifrada) : null,
       criado_em: l.criado_em,
       versao: l.versao,
     };

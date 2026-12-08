@@ -8,7 +8,7 @@ import { ReenvioDeCodigo } from './reenvio.js';
 
 // Os códigos públicos (docs/desenho.md, 2.1 e 4, P6, decisão 8): a credencial
 // sem senha que abre o pedido (PED-), a inscrição (CUR-), a candidatura (VAG-)
-// e a reserva (PF-, P7). Prefixo, hífen e 26 caracteres em base32 de Crockford
+// a reserva (PF-, P7) e o pedido de claim do diretório (CLI-, o `main`). Prefixo, hífen e 26 caracteres em base32 de Crockford
 // (130 bits de crypto.randomBytes). No banco, só o SHA-256 do código (a busca)
 // e o código cifrado com a CHAVE_CIFRAGEM (o painel de quem é dono decifra).
 // O código aparece só na resposta 201 de quem criou, no e-mail e no painel.
@@ -17,7 +17,7 @@ import { ReenvioDeCodigo } from './reenvio.js';
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const CORPO = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
-export type PrefixoDoCodigo = 'PED' | 'CUR' | 'VAG' | 'PF';
+export type PrefixoDoCodigo = 'PED' | 'CUR' | 'VAG' | 'PF' | 'CLI';
 
 /** `caracteres` de base32 de Crockford tirados dos bits de `bytes`, do primeiro em diante */
 export function emBase32(bytes: Buffer, caracteres: number): string {

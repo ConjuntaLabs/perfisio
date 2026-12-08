@@ -69,6 +69,15 @@ const PRIVILEGIOS_DE_TABELA: Record<string, string[]> = {
   // P6: a conversa marcada e a comissão não se apagam; só a situação muda
   demos: ['INSERT', 'SELECT'],
   comissoes_indicacao: ['INSERT', 'SELECT'],
+  // P7: a reserva não muda nem se apaga (as sessões dela, sim); a avaliação muda só a nota e o comentário (por
+  // coluna) e a conta a apaga
+  reservas: ['INSERT', 'SELECT'],
+  avaliacoes: ['DELETE', 'INSERT', 'SELECT'],
+  // O diretório do `main`: a ficha muda por coluna (nunca o place_id nem o slug), nunca se apaga; o funil e o
+  // pedido de claim também só por coluna
+  clinicas_mapa: ['INSERT', 'SELECT'],
+  clinicas_mapa_funil: ['INSERT', 'SELECT'],
+  clinicas_mapa_claims: ['INSERT', 'SELECT'],
 };
 
 let banco: BancoDeTeste;
@@ -157,7 +166,8 @@ describe('papel da aplicação (pf_app)', () => {
        where grantee = 'pf_app' and table_schema = 'public'
          and table_name in ('usuarios', 'clinicas', 'sessoes', 'tokens_uso_unico', 'membros_clinica', 'convites_clinica', 'anexos',
                             'campanhas', 'campanha_envios', 'notificacoes', 'stripe_eventos', 'pedidos', 'inscricoes',
-                            'presencas', 'candidaturas', 'demos', 'comissoes_indicacao')
+                            'presencas', 'candidaturas', 'demos', 'comissoes_indicacao', 'avaliacoes', 'clinicas_mapa',
+                            'clinicas_mapa_funil', 'clinicas_mapa_claims')
          and privilege_type in ('INSERT', 'UPDATE')`.execute(banco.dono);
     const de = (tabela: string, privilegio: string) =>
       colunas.rows
@@ -232,6 +242,29 @@ describe('papel da aplicação (pf_app)', () => {
     expect(de('candidaturas', 'UPDATE')).toEqual(['status', 'visto_em']);
     expect(de('demos', 'UPDATE')).toEqual(['status']);
     expect(de('comissoes_indicacao', 'UPDATE')).toEqual(['pago_em', 'status']);
+    // P7: a avaliação muda a nota e o comentário (o perfil e a conta nunca)
+    expect(de('avaliacoes', 'UPDATE')).toEqual(['comentario', 'nota']);
+    // O diretório: a ficha muda os dados da listagem, a situação e a clínica (o place_id e o slug, nunca); o
+    // funil, a etapa, o responsável e a anotação; o pedido de claim, só o uso
+    expect(de('clinicas_mapa', 'UPDATE')).toEqual([
+      'bairro',
+      'categoria',
+      'cep',
+      'cidade',
+      'clinica_id',
+      'endereco',
+      'lat',
+      'lng',
+      'nome',
+      'rua',
+      'site',
+      'status',
+      'telefone',
+      'tipo',
+      'uf',
+    ]);
+    expect(de('clinicas_mapa_funil', 'UPDATE')).toEqual(['funil', 'obs', 'responsavel_id']);
+    expect(de('clinicas_mapa_claims', 'UPDATE')).toEqual(['clinica_id', 'usado_em']);
   });
 
   it('os modelos de e-mail: a aplicação muda só o texto; não cria nem apaga modelo, nem liga o desativado', async () => {

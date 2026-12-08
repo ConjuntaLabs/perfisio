@@ -193,6 +193,15 @@ export class ApresentacoesService implements OnModuleInit {
     }
     await sql`select pg_advisory_xact_lock(hashtext(${`horario:${ap.id}:${dto.data} ${dto.hora}`}))`.execute(db);
     if ((await this.ocupados(ap.id, dto.data, dto.data)).some((o) => o.hora === dto.hora)) throw horarioTomado();
+    // Veio da ficha de uma clínica do diretório (e35e05a)? A conversa fica ligada a ela; a ficha que
+    // não existe (ou está oculta: o escopo público) é ignorada, como no `main`
+    const ficha = dto.clinica_mapa
+      ? await db
+          .selectFrom('clinicas_mapa')
+          .select(['id', 'nome'])
+          .where('slug', '=', dto.clinica_mapa.toLowerCase())
+          .executeTakeFirst()
+      : undefined;
 
     const codigo = referenciaCurta('DEMO');
     await db
@@ -210,13 +219,16 @@ export class ApresentacoesService implements OnModuleInit {
         obs: dto.obs ?? null,
         data: dto.data,
         hora: dto.hora,
-        origem: dto.origem ?? null,
+        origem: dto.origem ?? (ficha ? 'clinicas' : null),
+        clinica_mapa_id: ficha?.id ?? null,
       })
       .execute();
+    // O funil da ficha anda para apresentação, com quem vai apresentar como responsável
+    if (ficha) await sql`select app.registrar_conversa_da_ficha(${ficha.id}::uuid, ${ap.id}::uuid)`.execute(db);
     await this.auditoria.registrar({
       acao: 'conversa.marcar',
       recurso: 'demo',
-      detalhes: { apresentador: ap.slug, data: dto.data, hora: dto.hora },
+      detalhes: { apresentador: ap.slug, data: dto.data, hora: dto.hora, clinica_mapa_id: ficha?.id ?? null },
     });
     const quando = dataPorExtenso(dto.data);
     await this.email.enviarModelo('mari_nova_conversa', ap.email, {

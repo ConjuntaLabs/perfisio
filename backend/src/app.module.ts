@@ -31,6 +31,7 @@ import { SaudeController } from './infra/saude/saude.controller.js';
 import { AdminModule } from './modulos/admin/admin.module.js';
 import { ApresentacoesModule } from './modulos/apresentacoes/apresentacoes.module.js';
 import { ClinicaModule } from './modulos/clinica/clinica.module.js';
+import { ClinicasMapaModule } from './modulos/clinicas-mapa/clinicas-mapa.module.js';
 import { ClinicoModule } from './modulos/clinico/clinico.module.js';
 import { ComercialModule } from './modulos/comercial/comercial.module.js';
 import { CursosModule } from './modulos/cursos/cursos.module.js';
@@ -39,6 +40,7 @@ import { IdentidadeModule } from './modulos/identidade/identidade.module.js';
 import { LojaModule } from './modulos/loja/loja.module.js';
 import { MarketingModule } from './modulos/marketing/marketing.module.js';
 import { NotificacoesModule } from './modulos/notificacoes/notificacoes.module.js';
+import { PublicoModule } from './modulos/publico/publico.module.js';
 import { StripeModule } from './modulos/stripe/stripe.module.js';
 import { VagasModule } from './modulos/vagas/vagas.module.js';
 
@@ -46,7 +48,9 @@ import { VagasModule } from './modulos/vagas/vagas.module.js';
 // "Próximas partes"): a P1, identidade e acesso; a P2, clínica e equipe;
 // a P3, clínico; a P4, comercial e financeiro (comercial, marketing e o sino);
 // a P5, a Stripe e o admin da plataforma; a P6, a loja, os cursos, as vagas e
-// a apresentação ao vivo (a Mari e os apresentadores).
+// a apresentação ao vivo (a Mari e os apresentadores); a P7, o público e o
+// SEO (o diretório, o agendamento online, as avaliações) e o diretório de
+// clínicas do `main` (o claim e o CRM).
 @Module({
   imports: [
     ConfigModule,
@@ -101,6 +105,9 @@ import { VagasModule } from './modulos/vagas/vagas.module.js';
     CursosModule,
     VagasModule,
     ApresentacoesModule,
+    // P7, e o diretório de clínicas do `main` do antigo
+    PublicoModule,
+    ClinicasMapaModule,
   ],
   controllers: [SaudeController],
   providers: [

@@ -62,7 +62,8 @@ describe('GET /api/clinica', () => {
       endereco: null,
       horario: null,
       resp_tecnico: null,
-      perfil: {},
+      // A clínica nasce com a agenda online ligada (a P7: a tela de configurações já a mostrava ligada)
+      perfil: { agenda_online: true },
       ativa: true,
       plano_social: false,
       dominio: null,

@@ -11,8 +11,9 @@ export interface EventosDeGancho {
    * Uma clínica nasceu, com a ficha e a conta do gestor (o cadastro, o
    * Google, o admin). A P2 faz os slugs da clínica e da ficha; a P4, os
    * pacotes de exemplo; a P6, a indicação (de quem veio a clínica: só o
-   * cadastro e o Google mandam `indicacao`). Disparado no escopo da
-   * plataforma.
+   * cadastro e o Google mandam `indicacao`); a P7, a agenda online ligada e a
+   * ficha do diretório assumida (o `claim` do cadastro e do Google).
+   * Disparado no escopo da plataforma.
    */
   'clinica-criada': {
     clinicaId: string;
@@ -20,6 +21,8 @@ export interface EventosDeGancho {
     usuarioId: string;
     /** O e-mail do cadastro e o ?ref guardado no navegador (o slug de quem apresentou) */
     indicacao?: { email: string; ref: string | null };
+    /** O código do pedido de claim do diretório (?claim=CLI-…): a ficha de /clinicas que esta clínica assume (P7) */
+    claim?: string | null;
   };
   /**
    * Uma conta da equipe passou a ter o e-mail verificado (o link, o Google,

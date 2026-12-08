@@ -30,7 +30,11 @@ export type ModeloDeEmail =
   | 'candidatura_recebida'
   | 'codigo_reenviado'
   | 'mari_nova_conversa'
-  | 'mari_confirmacao';
+  | 'mari_confirmacao'
+  // P7: o agendamento online (0071) e o claim do diretório (0076)
+  | 'reserva_confirmada'
+  | 'lembrete_de_sessao'
+  | 'claim_recebido';
 
 export interface OpcoesDeEnvio {
   /**

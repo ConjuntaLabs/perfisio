@@ -83,7 +83,7 @@ const esquema = z
 
     // Origens que podem chamar a API pelo navegador, além das do APP_URL e do
     // SITE_URL (que sempre valem). O front chama com Bearer, sem cookie. Os
-    // domínios próprios das clínicas entram na parte do público e dos domínios.
+    // domínios próprios ativos das clínicas passam também, lidos do banco (P7).
     ORIGENS: lista,
 
     // Quantos proxies confiáveis ficam na frente da API. Em homologação e
@@ -182,6 +182,28 @@ const esquema = z
       .toLowerCase()
       .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'o username de um apresentador (letras, números e hífen)')
       .default('mari'),
+
+    // ---- O público, o SEO e o diretório (P7) ----
+    // O token público do Mapbox (o mapa do diretório), que o front recebe em
+    // GET /api/public/config. Vazio = sem mapa.
+    MAPBOX_TOKEN: z.string().trim().default(''),
+    // A conta de paciente precisa do e-mail verificado para agendar online e
+    // avaliar (docs/desenho.md, 10, item 5: espera a confirmação do produto).
+    // 0 = qualquer conta logada agenda e avalia, como no antigo.
+    CONTA_EXIGE_EMAIL_VERIFICADO: booleano(true),
+    // O agendamento online respeita a opção da clínica (perfil.agenda_online;
+    // docs/desenho.md, 10, item 10: espera a confirmação do produto). As
+    // clínicas novas nascem com a opção ligada (a tela de configurações já a
+    // mostrava ligada). 0 = ninguém confere, como no antigo.
+    EXIGIR_AGENDA_ONLINE: booleano(true),
+    // O e-mail da equipe do comercial: recebe cada pedido de claim do
+    // diretório (/clinicas). Vazio = só o painel do superadmin mostra (o
+    // antigo mandava ao SUPERADMIN_EMAIL, que deixou de existir).
+    COMERCIAL_EMAIL: z.union([z.literal(''), z.email()]).default(''),
+    // O diretório de clínicas (/clinicas) fica fora do índice dos buscadores
+    // (23 mil fichas de terceiros parecidas são o "conteúdo raso" do Google).
+    // 1 = as páginas do diretório entram no índice e no sitemap.
+    CLINICAS_MAPA_INDEXAR: booleano(false),
 
     // ---- Stripe (P5) ----
     // A chave secreta da API (sk_test_… ou sk_live_…; a restrita rk_… também
