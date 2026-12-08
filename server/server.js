@@ -3649,6 +3649,7 @@ async function seedClinicasMapa() {
   const forcar = process.env.REIMPORTAR_CLINICAS_MAPA === '1';
   const tem = await pool.query('SELECT count(*)::int AS n FROM clinicas_mapa');
   await esconderFichasSemNome();
+  await traduzirCategorias();
   if (tem.rows[0].n && !forcar) return;
 
   const bruto = require('node:zlib').gunzipSync(require('node:fs').readFileSync(ARQUIVO_MAPA)).toString('utf8');
@@ -3692,6 +3693,31 @@ async function seedClinicasMapa() {
     gravadas += r.rowCount;
   }
   console.log(`✅ Diretório: ${gravadas} clínicas do mapa importadas`);
+}
+
+/* Umas poucas fichas vieram com a categoria em inglês (a listagem mistura os
+   dois idiomas). Como a categoria aparece no cartão, traduzimos as conhecidas. */
+const CATEGORIA_PT = {
+  'Physical therapy clinic': 'Clínica de fisioterapia',
+  'Physical therapist': 'Fisioterapeuta',
+  'Pilates studio': 'Estúdio de pilates',
+  'Rehabilitation center': 'Centro de reabilitação',
+  'Chiropractor': 'Quiropraxia',
+  'Osteopath': 'Osteopatia',
+  'Medical clinic': 'Clínica médica',
+  'Specialized clinic': 'Clínica especializada',
+  'Massage therapist': 'Massoterapia',
+  'Acupuncture clinic': 'Acupuntura',
+  'Sports massage therapist': 'Massagem esportiva',
+  'Physiatrist': 'Fisiatria',
+  'Orthopedic clinic': 'Clínica ortopédica',
+  'Wellness center': 'Centro de bem-estar',
+  'Gym': 'Academia',
+};
+async function traduzirCategorias() {
+  for (const [en, pt] of Object.entries(CATEGORIA_PT)) {
+    await pool.query('UPDATE clinicas_mapa SET categoria = $2 WHERE categoria = $1', [en, pt]);
+  }
 }
 
 /* A listagem traz um punhado de fichas com nome "-", "." ou "0". Elas ficam
