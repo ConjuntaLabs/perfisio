@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clínicas de fisioterapia do Brasil | PerFisio</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="/assets/img/simbolo-perfisio.svg">
+  <link rel="stylesheet" href="/assets/css/app.css">
+  <style>.i{width:1.15em;height:1.15em;fill:currentColor;vertical-align:-.22em;flex:none}
+    .lp-header .logo{display:flex;align-items:center;overflow:hidden}
+    .lp-header .logo img,.lp-header .logo .marca{height:26px;width:auto;display:block}
+    @media (max-width:760px){.lp-header .logo img,.lp-header .logo .marca{height:19px}}
+    .lp-header .logo img{opacity:0;animation:logoReserva .4s .6s forwards}
+    html.logo-ok .lp-header .logo img{opacity:1;animation:none}
+    @keyframes logoReserva{to{opacity:1}}
+    @media (prefers-reduced-motion:reduce){.lp-header .logo img{opacity:1;animation:none}}</style>
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <style>
+    .cl-hero { padding: 54px 6vw 8px; text-align: center; background: linear-gradient(180deg, #F0FAF7 0%, #fff 100%); }
+    .cl-hero .kicker { font-size: .76rem; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase; color: var(--primary-dark); }
+    .cl-hero h1 { font-size: clamp(1.9rem, 4.6vw, 2.9rem); font-weight: 900; color: var(--ink); letter-spacing: -1.3px; margin-top: 12px; line-height: 1.15; }
+    .cl-hero h1 em { color: var(--primary); font-style: normal; }
+    .cl-hero p { color: var(--text-soft); font-size: 1.02rem; margin: 16px auto 0; max-width: 640px; line-height: 1.75; }
+
+    .cl-wrap { max-width: 1140px; margin: 0 auto; padding: 0 6vw 10px; }
+    .cl-filtros { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 28px 0 8px; }
+    .cl-filtros select { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font-family: inherit;
+      font-size: .84rem; font-weight: 600; color: var(--text); background: #fff; max-width: 220px; }
+    .cl-busca { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--line);
+      border-radius: 10px; padding: 8px 12px; color: var(--text-soft); margin-left: auto; }
+    .cl-busca input { border: none; outline: none; background: none; font-family: inherit; font-size: .86rem; width: 230px; color: var(--text); }
+    .cl-conta { font-size: .84rem; color: var(--text-soft); margin: 6px 0 18px; }
+    .cl-conta b { color: var(--ink); }
+
+    .cl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+    .cl-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px;
+      box-shadow: var(--shadow); display: flex; flex-direction: column; transition: transform .15s, box-shadow .15s; }
+    .cl-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+    .cl-topo { display: flex; gap: 12px; align-items: flex-start; }
+    .cl-selo { width: 38px; height: 38px; border-radius: 10px; flex: none; display: grid; place-items: center;
+      background: var(--primary-soft); color: var(--primary-dark); }
+    .cl-selo .i { width: 18px; height: 18px; }
+    .cl-card h2 { font-size: .98rem; font-weight: 800; color: var(--ink); line-height: 1.35; }
+    .cl-card h2 a { color: inherit; }
+    .cl-cat { font-size: .74rem; color: var(--text-soft); margin-top: 2px; }
+    .cl-dados { font-size: .82rem; color: var(--text-soft); line-height: 1.7; margin-top: 12px; }
+    .cl-dados div { display: flex; gap: 8px; align-items: flex-start; }
+    .cl-dados .i { color: var(--primary); margin-top: 3px; }
+    .cl-pe { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+    .cl-pe .btn { margin-left: auto; }
+    .cl-ja { font-size: .74rem; font-weight: 700; color: var(--green); display: inline-flex; align-items: center; gap: 5px; }
+
+    .cl-paginas { display: flex; gap: 8px; justify-content: center; align-items: center; margin: 28px 0 10px; flex-wrap: wrap; }
+    .cl-paginas button { border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 8px 14px;
+      font-family: inherit; font-size: .85rem; font-weight: 600; color: var(--text); cursor: pointer; }
+    .cl-paginas button:disabled { opacity: .45; cursor: default; }
+    .cl-paginas span { font-size: .84rem; color: var(--text-soft); }
+
+    .cl-vazio { grid-column: 1/-1; text-align: center; padding: 50px 20px; color: var(--text-soft);
+      border: 1px dashed var(--line); border-radius: 18px; background: #fff; }
+    .cl-cta { background: var(--ink); color: #fff; border-radius: 20px; padding: 34px; margin: 42px 0 0;
+      display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
+    .cl-cta h3 { font-size: 1.25rem; font-weight: 800; letter-spacing: -.4px; }
+    .cl-cta p { color: #9FB4B1; font-size: .92rem; line-height: 1.7; margin-top: 8px; max-width: 580px; }
+    @media (max-width: 680px) { .cl-busca { margin-left: 0; width: 100%; } .cl-busca input { width: 100%; } }
+  </style>
+</head>
+<body>
+  <header class="lp-header lp-loja">
+    <a class="logo" href="/"><img src="/assets/img/logo-perfisio.svg" alt="PerFisio" width="152" height="26"></a>
+    <nav>
+      <a href="/#profissionais">Encontrar fisioterapeuta</a>
+      <a href="/site-para-fisioterapeutas">Para fisioterapeutas</a>
+      <a href="/vagas">Vagas</a>
+      <a href="/cursos">Cursos</a>
+      <a href="/loja">Loja</a>
+      <a href="/login.html" class="btn btn-ghost btn-sm">Entrar</a>
+      <a href="/cadastro" class="btn btn-primary btn-sm">Criar perfil grátis</a>
+    </nav>
+  </header>
+
+  <section class="cl-hero">
+    <div class="kicker">Clínicas do Brasil</div>
+    <h1>Sua clínica provavelmente <em>já está aqui</em></h1>
+    <p>Reunimos as clínicas de fisioterapia, estúdios de pilates e fisioterapeutas do país.
+      Ache a sua, confira os dados e assuma a ficha — em dois minutos ela vira sua conta no PerFisio,
+      com agenda, prontuário e perfil público.</p>
+  </section>
+
+  <div class="cl-wrap">
+    <div class="cl-filtros">
+      <select id="uf"><option value="">Todos os estados</option></select>
+      <select id="cidade"><option value="">Todas as cidades</option></select>
+      <select id="tipo">
+        <option value="">Clínicas e profissionais</option>
+        <option value="clinica">Clínicas de fisioterapia</option>
+        <option value="profissional">Fisioterapeutas</option>
+        <option value="pilates">Estúdios de pilates</option>
+        <option value="quiropraxia">Quiropraxia</option>
+        <option value="osteopatia">Osteopatia</option>
+      </select>
+      <label class="cl-busca">
+        <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#busca"></use></svg>
+        <input type="search" id="busca" placeholder="Nome da clínica, bairro ou cidade">
+      </label>
+    </div>
+    <div class="cl-conta" id="conta"></div>
+
+    <div class="cl-grid" id="grid"><div class="cl-vazio">Carregando clínicas...</div></div>
+
+    <div class="cl-paginas" id="paginas"></div>
+
+    <div class="cl-cta">
+      <div style="flex:1;min-width:280px;">
+        <h3>Não achou a sua clínica?</h3>
+        <p>A lista é um retrato do que está publicado por aí — e pode faltar gente. Criar o perfil do zero
+          leva o mesmo tempo, é grátis e já coloca você no diretório de quem procura fisioterapeuta.</p>
+      </div>
+      <a class="btn btn-primary" href="/cadastro" style="padding:12px 24px;">Criar perfil grátis</a>
+      <a class="btn btn-ghost" href="/fale-com-a-mari" style="padding:12px 24px;background:transparent;color:#fff;border-color:rgba(255,255,255,.3);">Falar com alguém antes</a>
+    </div>
+  </div>
+
+  <footer class="lp-footer">
+    <b style="color:var(--ink);">PerFisio</b> © 2026 — Conectando pacientes e fisioterapeutas ·
+    <a href="/">Início</a> · <a href="/clinicas">Clínicas</a> · <a href="/vagas">Vagas</a> ·
+    <a href="/cursos">Cursos</a> · <a href="/loja">Loja</a> · <a href="/planos.html">Planos</a>
+  </footer>
+
+  <script src="/assets/js/app.js"></script>
+  <script>
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const ICO = n => `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#${n}"></use></svg>`;
+    const ICONE_TIPO = { clinica: 'hospital', profissional: 'estetoscopio', pilates: 'pilates',
+      quiropraxia: 'postura', osteopatia: 'osso', outro: 'saude' };
+    /* DDD de verdade (um 0800 não é "(80) 0..."): só formata quando o começo
+       é um código de área que existe */
+    const DDDS = new Set(('11 12 13 14 15 16 17 18 19 21 22 24 27 28 31 32 33 34 35 37 38 41 42 43 44 45 46 '
+      + '47 48 49 51 53 54 55 61 62 63 64 65 66 67 68 69 71 73 74 75 77 79 81 82 83 84 85 86 87 88 89 '
+      + '91 92 93 94 95 96 97 98 99').split(' '));
+    const telBonito = t => {
+      const d = String(t || '').replace(/\D/g, '');
+      if ((d.length === 10 || d.length === 11) && DDDS.has(d.slice(0, 2))) {
+        const corte = d.length === 11 ? 7 : 6;
+        return `(${d.slice(0, 2)}) ${d.slice(2, corte)}-${d.slice(corte)}`;
+      }
+      if (d.startsWith('0800') || d.startsWith('0300')) return `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}`.trim();
+      return d || String(t || '');
+    };
+
+    const grid = document.getElementById('grid');
+    const estado = { uf: '', cidade: '', tipo: '', q: '', pagina: 1 };
+    let buscando = null;
+
+    function cartao(c) {
+      const zap = String(c.telefone || '').replace(/\D/g, '');
+      return `
+        <article class="cl-card">
+          <div class="cl-topo">
+            <span class="cl-selo">${ICO(ICONE_TIPO[c.tipo] || 'hospital')}</span>
+            <div style="min-width:0;">
+              <h2><a href="/clinicas/${esc(c.slug)}">${esc(c.nome)}</a></h2>
+              <div class="cl-cat">${esc(c.categoria || '')}</div>
+            </div>
+          </div>
+          <div class="cl-dados">
+            <div>${ICO('local')} <span>${esc([c.bairro, c.cidade].filter(Boolean).join(', ') || c.endereco || '')}</span></div>
+            ${zap ? `<div>${ICO('telefone')} <span>${esc(telBonito(c.telefone))}</span></div>` : ''}
+          </div>
+          <div class="cl-pe">
+            ${c.status === 'claimada'
+              ? `<span class="cl-ja">${ICO('confirmado')} já está no PerFisio</span>`
+              : `<a class="btn btn-primary btn-sm" href="/clinicas/${esc(c.slug)}">É a minha clínica</a>`}
+          </div>
+        </article>`;
+    }
+
+    async function carregar() {
+      const q = new URLSearchParams();
+      for (const [k, v] of Object.entries(estado)) if (v && k !== 'pagina') q.set(k, v);
+      q.set('pagina', estado.pagina);
+      // a lista é grande: quem digita rápido não dispara uma busca por tecla
+      const meu = {}; buscando = meu;
+      try {
+        const d = await (await fetch('/api/public/clinicas-mapa?' + q)).json();
+        if (buscando !== meu) return;
+        document.getElementById('conta').innerHTML = d.total
+          ? `<b>${d.total.toLocaleString('pt-BR')}</b> ${d.total === 1 ? 'clínica' : 'clínicas'}${estado.q || estado.uf || estado.cidade || estado.tipo ? ' com esse filtro' : ' no diretório'}`
+          : '';
+        grid.innerHTML = d.clinicas.length ? d.clinicas.map(cartao).join('') : `
+          <div class="cl-vazio">
+            ${ICO('busca')}
+            <h3 style="font-size:1.02rem;font-weight:800;color:var(--ink);margin:10px 0 6px;">Nada com esse filtro</h3>
+            <p style="font-size:.9rem;line-height:1.7;max-width:420px;margin:0 auto 16px;">
+              Tente outro estado ou procure pelo nome. Se a sua clínica não estiver na lista, dá para criar o perfil do zero.</p>
+            <a class="btn btn-soft" href="/cadastro">Criar perfil grátis</a>
+          </div>`;
+        paginacao(d);
+      } catch (e) {
+        grid.innerHTML = '<div class="cl-vazio">Não consegui carregar as clínicas agora. Recarregue em instantes.</div>';
+      }
+    }
+
+    function paginacao(d) {
+      const box = document.getElementById('paginas');
+      if (d.paginas <= 1) { box.innerHTML = ''; return; }
+      box.innerHTML = `
+        <button ${d.pagina <= 1 ? 'disabled' : ''} onclick="irPagina(${d.pagina - 1})">← Anterior</button>
+        <span>página ${d.pagina} de ${d.paginas.toLocaleString('pt-BR')}</span>
+        <button ${d.pagina >= d.paginas ? 'disabled' : ''} onclick="irPagina(${d.pagina + 1})">Próxima →</button>`;
+    }
+
+    function irPagina(n) {
+      estado.pagina = n;
+      carregar();
+      document.querySelector('.cl-filtros').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function filtros() {
+      const d = await (await fetch('/api/public/clinicas-mapa/filtros' + (estado.uf ? '?uf=' + estado.uf : ''))).json();
+      const selUf = document.getElementById('uf');
+      if (selUf.options.length <= 1) {
+        d.ufs.forEach(u => selUf.add(new Option(`${u.uf} (${u.n.toLocaleString('pt-BR')})`, u.uf)));
+        selUf.value = estado.uf;
+      }
+      const selCidade = document.getElementById('cidade');
+      selCidade.innerHTML = '<option value="">Todas as cidades</option>';
+      d.cidades.forEach(c => selCidade.add(new Option(`${c.cidade.split('/')[0]} (${c.n})`, c.cidade)));
+      selCidade.disabled = !d.cidades.length;
+      selCidade.value = estado.cidade;
+    }
+
+    document.getElementById('uf').addEventListener('change', async e => {
+      estado.uf = e.target.value; estado.cidade = ''; estado.pagina = 1;
+      await filtros(); carregar();
+    });
+    document.getElementById('cidade').addEventListener('change', e => {
+      estado.cidade = e.target.value; estado.pagina = 1; carregar();
+    });
+    document.getElementById('tipo').addEventListener('change', e => {
+      estado.tipo = e.target.value; estado.pagina = 1; carregar();
+    });
+    let timer = null;
+    document.getElementById('busca').addEventListener('input', e => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { estado.q = e.target.value.trim(); estado.pagina = 1; carregar(); }, 350);
+    });
+
+    (async function abrir() {
+      const q = new URLSearchParams(location.search);
+      if (q.get('uf')) estado.uf = q.get('uf').toUpperCase();
+      if (q.get('q')) { estado.q = q.get('q'); document.getElementById('busca').value = estado.q; }
+      await filtros();
+      carregar();
+    })();
+  </script>
+  <script src="/assets/js/indicacao.js?v=1"></script>
+  <script src="/assets/js/logo.js?v=4"></script>
+  <script src="/assets/js/menu.js?v=3"></script>
+</body>
+</html>

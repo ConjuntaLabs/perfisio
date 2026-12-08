@@ -200,6 +200,7 @@
   <script src="assets/js/app.js"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/localidade.js"></script>
+  <script src="assets/js/indicacao.js?v=1"></script>
   <script>
     /* ===== onboarding em 4 passos =====
        A conta nasce no passo 1 (e-mail/senha ou Google); os passos seguintes só completam
@@ -227,6 +228,31 @@
       window.scrollTo({ top: 0 });
     }
 
+    /* ---------- veio de /clinicas: a ficha já preenche o cadastro ----------
+       O código chega em ?claim=CLI-XXXXXX; o servidor devolve o que já se sabe
+       da clínica e, no fim, liga a conta nova àquela ficha. */
+    const CLAIM = { codigo: new URLSearchParams(location.search).get('claim') || null };
+    (async function prepararClaim() {
+      if (!CLAIM.codigo) return;
+      let ficha;
+      try { ficha = await (await fetch('/api/public/claim/' + encodeURIComponent(CLAIM.codigo))).json(); }
+      catch (e) { return; }
+      if (!ficha || ficha.erro) { CLAIM.codigo = null; return; }
+      const botaoClinica = document.querySelector('.tipo[data-tipo="clinica"]');
+      if (botaoClinica) botaoClinica.click();
+      const v = (id, valor) => { const el = document.getElementById(id); if (el && valor && !el.value) el.value = valor; };
+      v('cClinica', ficha.nome);
+      v('cNome', ficha.claim_nome);
+      v('cEmail', ficha.claim_email);
+      const aviso = document.createElement('div');
+      aviso.style.cssText = 'background:var(--primary-soft);color:var(--primary-dark);border-radius:12px;'
+        + 'padding:12px 14px;font-size:.86rem;line-height:1.6;font-weight:600;margin-bottom:14px;';
+      aviso.textContent = `Você está assumindo a ficha de ${ficha.nome}`
+        + (ficha.cidade ? ` (${String(ficha.cidade).replace('/', ' - ')})` : '') + '.';
+      const campo = document.getElementById('campoClinica');
+      if (campo && campo.parentNode) campo.parentNode.insertBefore(aviso, campo);
+    })();
+
     /* ---------- passo 1: a conta ---------- */
     document.querySelectorAll('.tipo').forEach(b => b.addEventListener('click', () => {
       document.querySelectorAll('.tipo').forEach(x => x.classList.remove('on'));
@@ -245,6 +271,8 @@
         const r = await PF.api('/api/auth/register', { method: 'POST', body: {
           clinica: tipo === 'clinica' ? (cClinica.value.trim() || nome) : nome,
           nome, email, senha: cSenha.value,
+          ref: Indicacao.atual(),   // quem apresentou o PerFisio para esta pessoa
+          claim: CLAIM.codigo,      // veio de "é a minha clínica" em /clinicas
         } });
         PF.setClinica(null); PF.setSession(r.token, r.usuario);
         await depoisDaConta();
@@ -433,6 +461,8 @@
         const r = await PF.api('/api/auth/google', { method: 'POST', body: {
           credential: resposta.credential,
           clinica: tipo === 'clinica' ? cClinica.value.trim() : '',
+          ref: Indicacao.atual(),
+          claim: CLAIM.codigo,
         } });
         PF.setClinica(null); PF.setSession(r.token, r.usuario);
         if (!r.novo && r.usuario.perfil === 'fisio') { location.href = 'app/agenda.html'; return; }
