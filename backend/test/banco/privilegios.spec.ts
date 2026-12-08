@@ -55,6 +55,8 @@ const PRIVILEGIOS_DE_TABELA: Record<string, string[]> = {
   descadastros: ['INSERT', 'SELECT'],
   // P4: a notificação só vira lida (por coluna); a rotina apaga as antigas
   notificacoes: ['DELETE', 'INSERT', 'SELECT'],
+  // P5: o evento da Stripe nunca se apaga; o UPDATE é por coluna (só o resultado)
+  stripe_eventos: ['INSERT', 'SELECT'],
 };
 
 let banco: BancoDeTeste;
@@ -142,7 +144,7 @@ describe('papel da aplicação (pf_app)', () => {
         from information_schema.column_privileges
        where grantee = 'pf_app' and table_schema = 'public'
          and table_name in ('usuarios', 'clinicas', 'sessoes', 'tokens_uso_unico', 'membros_clinica', 'convites_clinica', 'anexos',
-                            'campanhas', 'campanha_envios', 'notificacoes')
+                            'campanhas', 'campanha_envios', 'notificacoes', 'stripe_eventos')
          and privilege_type in ('INSERT', 'UPDATE')`.execute(banco.dono);
     const de = (tabela: string, privilegio: string) =>
       colunas.rows
@@ -155,23 +157,36 @@ describe('papel da aplicação (pf_app)', () => {
     for (const coluna of ['superadmin', 'criado_por_clinica_id', 'id']) {
       expect(de('usuarios', 'UPDATE')).not.toContain(coluna);
     }
-    // P2: o cadastro, o perfil, o logo, o domínio e o slug; nunca os planos (só a plataforma, na P5), nem o estado
+    // P2: o cadastro, o perfil, o logo, o domínio e o slug. P5: os planos, a assinatura e o estado, que os
+    // gatilhos planos_da_plataforma, assinatura_da_plataforma e estado_da_plataforma deixam só à plataforma
     expect(de('clinicas', 'UPDATE')).toEqual([
+      'assinatura_fim',
+      'assinatura_status',
+      'ativa',
+      'cancelamento_pendente_em',
       'cnpj',
       'dominio',
       'dominio_status',
       'dominio_verificado_em',
       'email',
       'endereco',
+      'excluida_em',
       'horario',
+      'licencas',
       'logo_chave',
       'logo_tipo',
       'nome',
       'perfil',
+      'plano_cursos',
+      'plano_social',
       'resp_tecnico',
       'slug',
+      'stripe_customer_id',
+      'stripe_subscription_id',
       'telefone',
     ]);
+    // P5: o evento da Stripe só ganha o resultado; o id, o tipo e o carimbo nunca mudam
+    expect(de('stripe_eventos', 'UPDATE')).toEqual(['detalhes', 'processado_em', 'resultado']);
     expect(de('convites_clinica', 'UPDATE')).toEqual(['respondido_em', 'status', 'usuario_id']);
     expect(de('sessoes', 'UPDATE')).toEqual(['expira_em', 'motivo_revogacao', 'revogada_em', 'ultimo_uso_em']);
     expect(de('tokens_uso_unico', 'UPDATE')).toEqual(['usado_em']);

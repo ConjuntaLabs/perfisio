@@ -47,3 +47,18 @@ export function emailNaoVerificado(): ErroDeNegocio {
     HttpStatus.FORBIDDEN,
   );
 }
+
+/** A rota de um add-on que a clínica não contratou (`sem_plano_cursos` fica em minúsculas: o front compara) */
+export function semPlano(plano: 'social' | 'cursos'): ErroDeNegocio {
+  return plano === 'cursos'
+    ? new ErroDeNegocio(
+        'sem_plano_cursos',
+        'O módulo de cursos não está contratado. Contrate em Assinatura.',
+        HttpStatus.FORBIDDEN,
+      )
+    : new ErroDeNegocio(
+        'SEM_PLANO_SOCIAL',
+        'O plano de redes sociais não está contratado. Contrate em Assinatura.',
+        HttpStatus.FORBIDDEN,
+      );
+}

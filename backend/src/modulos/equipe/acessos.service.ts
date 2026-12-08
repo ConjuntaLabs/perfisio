@@ -51,6 +51,8 @@ export interface NovaConta {
   papel: Papel;
   /** A ficha desta clínica que passa a ser da pessoa (e do vínculo) */
   fichaId: string | null;
+  /** Quem criou o vínculo: a clínica (o padrão) ou a plataforma (o admin, P5) */
+  origem?: 'criado_pela_clinica' | 'plataforma';
 }
 
 /** GET /api/usuarios (= antigo L1 §3.3) */
@@ -122,8 +124,14 @@ export class AcessosService {
       .execute();
   }
 
-  /** POST /api/usuarios: a conta nova, com o papel; o fisio sem ficha ganha uma. */
-  async criarUsuario(dto: CriarUsuarioDto): Promise<{
+  /**
+   * POST /api/usuarios: a conta nova, com o papel; o fisio sem ficha ganha
+   * uma. O admin (P5) cria pela mesma regra, com a origem `plataforma`.
+   */
+  async criarUsuario(
+    dto: CriarUsuarioDto,
+    origem: 'criado_pela_clinica' | 'plataforma' = 'criado_pela_clinica',
+  ): Promise<{
     id: string;
     nome: string;
     email: string;
@@ -149,6 +157,7 @@ export class AcessosService {
       senha,
       papel: dto.perfil,
       fichaId,
+      origem,
     });
     return {
       id: usuarioId,
@@ -217,7 +226,7 @@ export class AcessosService {
         usuario_id: usuarioId,
         papel: nova.papel,
         fisio_id: nova.fichaId,
-        origem: 'criado_pela_clinica',
+        origem: nova.origem ?? 'criado_pela_clinica',
       })
       .execute();
     await this.auditoria.registrar({
@@ -230,7 +239,7 @@ export class AcessosService {
       acao: 'membro.criar',
       recurso: 'membro',
       recursoId: usuarioId,
-      detalhes: { papel: nova.papel, ficha_id: nova.fichaId, origem: 'criado_pela_clinica' },
+      detalhes: { papel: nova.papel, ficha_id: nova.fichaId, origem: nova.origem ?? 'criado_pela_clinica' },
     });
     if (nova.senha) return { usuarioId, conviteEnviado: false };
     await this.mandarCriarSenha(usuarioId, nova.nome, nova.email);

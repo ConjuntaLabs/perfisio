@@ -22,6 +22,12 @@ const booleano = (padrao: boolean) =>
 
 const urlDoPostgres = z.url({ protocol: /^postgres(ql)?$/ });
 
+// Os meios de pagamento que o Checkout avulso da Stripe aceita aqui (P5, P6)
+const METODOS_AVULSOS: readonly string[] = ['card', 'pix', 'boleto'];
+// A chave da API da Stripe: secreta (sk_) ou restrita (rk_), de teste ou live
+const CHAVE_DA_STRIPE = /^(sk|rk)_(test|live)_\S+$/;
+const CHAVE_LIVE_DA_STRIPE = /^(sk|rk)_live_/;
+
 // Host que só existe na máquina: num link de e-mail ou numa URL assinada,
 // ele não abre para ninguém
 const HOST_LOCAL = /^(localhost|127(\.\d{1,3}){3}|0\.0\.0\.0|\[::1?\])$|\.localhost$/i;
@@ -163,6 +169,33 @@ const esquema = z
     // a confirmação do produto (docs/desenho.md, 10, item 20).
     CAMPANHAS_POR_DIA: z.coerce.number().int().min(1).max(1000).default(5),
 
+    // ---- Stripe (P5) ----
+    // A chave secreta da API (sk_test_… ou sk_live_…; a restrita rk_… também
+    // serve). Vazia = a Stripe desligada: as rotas de pagamento respondem 503
+    // (o desenvolvimento e a homologação sem conta na Stripe). Obrigatória e
+    // live só no AMBIENTE=producao.
+    STRIPE_SECRET_KEY: z.string().trim().default(''),
+    // O segredo do endpoint do webhook (whsec_…), que assina cada evento. Sem
+    // ele, o webhook responde 503: não há caminho sem assinatura (R3).
+    // Obrigatório só no AMBIENTE=producao.
+    STRIPE_WEBHOOK_SECRET: z.string().trim().default(''),
+    // Os meios de pagamento do Checkout avulso (a loja e os cursos, P6); a
+    // assinatura usa cartão
+    STRIPE_METODOS_AVULSOS: z
+      .string()
+      .default('card,pix,boleto')
+      .transform((valor) =>
+        valor
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean),
+      )
+      .refine((metodos) => metodos.length > 0, 'pelo menos um de card, pix, boleto')
+      .refine(
+        (metodos) => metodos.every((m) => METODOS_AVULSOS.includes(m)),
+        `só ${['card', 'pix', 'boleto'].join(', ')}`,
+      ),
+
     // Rotinas agendadas (expurgos). Com várias instâncias, cada rodada roda
     // numa só (trava do Postgres). Desligar só para depurar.
     ROTINAS_LIGADAS: booleano(true),
@@ -212,8 +245,35 @@ const esquema = z
     if (config.NODE_ENV !== 'production' && config.AMBIENTE !== 'desenvolvimento') {
       problema('AMBIENTE', `${config.AMBIENTE} só com NODE_ENV=production`);
     }
+    // A Stripe (P5): a chave e o segredo no formato da Stripe; a chave live
+    // cobra de verdade, então só na produção (a homologação e o
+    // desenvolvimento usam a de teste)
+    if (config.STRIPE_SECRET_KEY) {
+      if (!CHAVE_DA_STRIPE.test(config.STRIPE_SECRET_KEY)) {
+        problema('STRIPE_SECRET_KEY', 'a chave da API da Stripe (sk_test_…, sk_live_…, rk_test_… ou rk_live_…)');
+      } else if (CHAVE_LIVE_DA_STRIPE.test(config.STRIPE_SECRET_KEY) && config.AMBIENTE !== 'producao') {
+        problema('STRIPE_SECRET_KEY', 'a chave live só na produção; aqui, a de teste (sk_test_…)');
+      }
+    }
+    if (config.STRIPE_WEBHOOK_SECRET && !/^whsec_\S+$/.test(config.STRIPE_WEBHOOK_SECRET)) {
+      problema('STRIPE_WEBHOOK_SECRET', 'o segredo do endpoint do webhook (whsec_…)');
+    }
 
     if (config.NODE_ENV !== 'production') return;
+
+    // Na produção, sem a chave nada se cobra e sem o segredo o webhook não
+    // confere a assinatura de nada (R3): a API não sobe (decisão 7), e só com
+    // a chave live. Na homologação, que ainda não tem conta na Stripe, os dois
+    // podem ficar vazios: os pagamentos e o webhook respondem 503, como no
+    // desenvolvimento.
+    if (config.AMBIENTE === 'producao') {
+      for (const chave of ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'] as const) {
+        if (!config[chave]) problema(chave, 'obrigatório em produção');
+      }
+      if (config.STRIPE_SECRET_KEY && !CHAVE_LIVE_DA_STRIPE.test(config.STRIPE_SECRET_KEY)) {
+        problema('STRIPE_SECRET_KEY', 'na produção, a chave live (sk_live_… ou rk_live_…)');
+      }
+    }
 
     // O que passaria em produção com o padrão do desenvolvimento e quebraria calado lá dentro
     if (!config.ARQUIVOS_PUBLICO_URL.startsWith('https://')) {

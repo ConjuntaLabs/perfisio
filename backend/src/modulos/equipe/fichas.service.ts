@@ -166,6 +166,23 @@ export class FichasService {
     const ficha = await this.travarViva(fichaId);
     const { usuarioId, fisioId } = this.contexto.atual();
     if (ficha.id === fisioId || (ficha.usuario_id !== null && ficha.usuario_id === usuarioId)) throw propriaFicha();
+    const { continuaEm } = await this.excluirTravada(ficha);
+    return { ok: true, continua_em: continuaEm };
+  }
+
+  /**
+   * DELETE /api/admin/fisios/:id (P5): a mesma exclusão lógica, pela
+   * plataforma, com a clínica da ficha no contexto. Devolve o nome e se o
+   * login de fisio desta ficha saiu.
+   */
+  async excluirPelaPlataforma(fichaId: string): Promise<{ nome: string; vinculoRemovido: boolean }> {
+    const ficha = await this.travarViva(fichaId);
+    const { vinculoRemovido } = await this.excluirTravada(ficha);
+    return { nome: ficha.nome, vinculoRemovido };
+  }
+
+  /** A exclusão da ficha já travada: o perfil passa à herdeira, o vínculo de fisio sai */
+  private async excluirTravada(ficha: LinhaDaFicha): Promise<{ continuaEm: number; vinculoRemovido: boolean }> {
     const db = this.banco.db();
 
     const outras = ficha.usuario_id ? await this.outrasFichasDa(ficha.usuario_id, ficha.id) : [];
@@ -208,7 +225,7 @@ export class FichasService {
         detalhes: { ficha_id: ficha.id, motivo: 'ficha_excluida' },
       });
     }
-    return { ok: true, continua_em: outras.length };
+    return { continuaEm: outras.length, vinculoRemovido: vinculo?.papel === 'fisio' };
   }
 
   /** GET /api/fisios/slug-disponivel (S:1632): o formato, os reservados e o de outra pessoa. */

@@ -43,5 +43,7 @@ import { SlugsService } from './slugs.service.js';
     ConvitesService,
     GanchosDaEquipe,
   ],
+  // O admin da plataforma (P5) cria, altera e exclui fichas e contas com as mesmas regras
+  exports: [FichasService, CriacaoDeFicha, SlugsService, AcessosService],
 })
 export class EquipeModule {}

@@ -1,7 +1,7 @@
 import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface.js';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { json, type NextFunction, type Request, type Response } from 'express';
+import { json, raw, type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import type { Config } from './config/config.js';
@@ -50,6 +50,13 @@ export const CORPOS_COM_ARQUIVO: ReadonlyArray<{ caminhos: string[]; limite: str
 ];
 
 /**
+ * O webhook da Stripe (P5): o corpo cru, em bytes (Buffer em `req.body`),
+ * lido antes de qualquer parser de JSON. A assinatura é o HMAC dos bytes que
+ * chegaram; o JSON relido e reescrito já não confere (R3).
+ */
+export const CORPO_CRU = { caminhos: [`/${PREFIXO_DA_API}/stripe/webhook`], limite: '1mb' };
+
+/**
  * Tudo o que vale para a aplicação inteira e não cabe em módulo. Usado
  * pelo main.ts e pelos testes de ponta a ponta, para os testes rodarem a
  * mesma configuração da produção.
@@ -74,6 +81,7 @@ export function configurarApp(app: NestExpressApplication, config: Config): void
     resposta.setHeader('Cache-Control', 'no-store');
     next();
   });
+  app.use(CORPO_CRU.caminhos, raw({ type: () => true, limit: CORPO_CRU.limite }));
   for (const { caminhos, limite } of CORPOS_COM_ARQUIVO) app.use(caminhos, json({ limit: limite }));
   app.useBodyParser('json', { limit: '1mb' });
 

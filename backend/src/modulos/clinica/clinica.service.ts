@@ -28,6 +28,8 @@ const COLUNAS = [
   'plano_social',
   'dominio',
   'dominio_status',
+  'assinatura_status',
+  'licencas',
   'criado_em',
   'logo_chave',
 ] as const satisfies ReadonlyArray<keyof Clinicas>;
@@ -50,7 +52,7 @@ export interface ClinicaNaResposta {
   plano_social: boolean;
   dominio: string | null;
   dominio_status: string;
-  /** As colunas da assinatura chegam com a P5; até lá, os valores de quem não assina */
+  /** O espelho da assinatura na Stripe (P5): gratuito, active, trialing, past_due ou cancelado */
   assinatura_status: string;
   licencas: number;
   criado_em: Date;
@@ -218,8 +220,8 @@ export class ClinicaService {
       plano_social: c.plano_social,
       dominio: c.dominio,
       dominio_status: c.dominio_status,
-      assinatura_status: 'gratuito',
-      licencas: 0,
+      assinatura_status: c.assinatura_status,
+      licencas: c.licencas,
       criado_em: c.criado_em,
       tem_logo: c.logo_chave !== null,
       logo_url: c.logo_chave ? this.publico.urlPublica(c.logo_chave) : null,

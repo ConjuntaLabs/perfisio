@@ -36,8 +36,8 @@ function CampoInstagram(): PropertyDecorator {
   );
 }
 
-/** As colunas da ficha que a clínica edita (TABLES.fisios, S:3704), sem o nome */
-class CamposDaFicha {
+/** As colunas da ficha que a clínica edita (TABLES.fisios, S:3704), sem o nome; o admin (P5) usa as mesmas */
+export class CamposDaFicha {
   @CampoTexto('o CREFITO', { maximo: 30, semMarcacao: true })
   crefito?: string | null;
 

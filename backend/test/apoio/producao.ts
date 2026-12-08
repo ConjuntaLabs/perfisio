@@ -20,6 +20,9 @@ export const VARIAVEIS_DE_PRODUCAO = {
   DOMINIO_ALVO: 'app.perfisio.com.br',
   ORIGENS: 'https://perfisio.com.br',
   SMTP_URL: 'smtp://usuario:senha@smtp.exemplo.com.br:587?requireTLS=true',
+  // A Stripe (P5): valores de mentira, só com a forma dos de produção
+  STRIPE_SECRET_KEY: 'sk_live_exemplo',
+  STRIPE_WEBHOOK_SECRET: 'whsec_exemplo',
   VERSAO: '0.1.0+1',
   COMMIT: '0123456789abcdef0123456789abcdef01234567',
 } as const;

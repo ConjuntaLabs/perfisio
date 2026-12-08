@@ -3,13 +3,14 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { ContextoService, type ContextoRequisicao, type TipoConta } from '../contexto/contexto.js';
 import { ErroDeNegocio } from '../erros/erro-de-negocio.js';
-import { ACESSO, SEM_IMPERSONACAO, type RegraDeAcesso } from './decoradores.js';
+import { ACESSO, PLANO, SEM_IMPERSONACAO, type PlanoDaClinica, type RegraDeAcesso } from './decoradores.js';
 import {
   clinicaDesativada,
   emailNaoVerificado,
   naImpersonacao,
   naoAutenticado,
   semPermissao,
+  semPlano,
   semVinculo,
   sessaoEncerrada,
 } from './erros.js';
@@ -58,7 +59,7 @@ function clinicaDoAcesso(acesso: AcessoAClinica): Partial<ContextoRequisicao> {
  * 4. a impersonação só vale nas rotas de clínica e da própria conta, sempre
  *    na clínica dela, e nunca nas @DaPlataforma e @SemImpersonacao;
  * 5. a clínica: o X-Clinica ou a padrão, pelo vínculo (app.acesso_a_clinica);
- * 6. o papel, numa lista de permitidos;
+ * 6. o papel, numa lista de permitidos, e o add-on da rota (@ComPlano);
  * 7. o contexto, que a transação leva ao Postgres.
  *
  * Os guards rodam antes dos interceptors: o contexto já está no lugar
@@ -93,7 +94,8 @@ export class AcessoGuard implements CanActivate {
         return true;
       default: {
         const semImpersonacao = this.reflector.getAllAndOverride<boolean | undefined>(SEM_IMPERSONACAO, alvos);
-        await this.daEquipe(requisicao, regra, semImpersonacao === true);
+        const plano = this.reflector.getAllAndOverride<PlanoDaClinica | undefined>(PLANO, alvos);
+        await this.daEquipe(requisicao, regra, semImpersonacao === true, plano);
         return true;
       }
     }
@@ -126,6 +128,7 @@ export class AcessoGuard implements CanActivate {
     requisicao: Request,
     regra: Extract<RegraDeAcesso, { tipo: 'usuario' | 'clinica' | 'plataforma' }>,
     semImpersonacao: boolean,
+    plano?: PlanoDaClinica,
   ): Promise<void> {
     const token = bearerDe(requisicao);
     if (!token) throw naoAutenticado();
@@ -172,6 +175,7 @@ export class AcessoGuard implements CanActivate {
     if (!acesso) throw semVinculo();
     if (problema) throw problema;
     if (regra.papeis.length > 0 && !regra.papeis.includes(acesso.papel)) throw semPermissao();
+    if (plano && !(plano === 'cursos' ? acesso.planoCursos : acesso.planoSocial)) throw semPlano(plano);
     this.contexto.definir({ ...base, ...clinicaDoAcesso(acesso) });
   }
 

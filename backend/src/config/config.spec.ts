@@ -62,7 +62,9 @@ describe('configuração do desenvolvimento', () => {
     );
     const { AMBIENTE: _a, ...semAmbiente } = PRODUCAO;
     expect(() => lerConfig(semAmbiente)).toThrow(/AMBIENTE/);
-    expect(lerConfig({ ...PRODUCAO, AMBIENTE: 'homologacao' }).AMBIENTE).toBe('homologacao');
+    expect(lerConfig({ ...PRODUCAO, AMBIENTE: 'homologacao', STRIPE_SECRET_KEY: 'sk_test_exemplo' }).AMBIENTE).toBe(
+      'homologacao',
+    );
   });
 });
 
@@ -167,7 +169,12 @@ describe('configuração de produção', () => {
     );
     // A homologação aceita os domínios de teste
     expect(
-      lerConfig({ ...PRODUCAO, AMBIENTE: 'homologacao', DOMINIOS_DE_TESTE: '-hml.perfisio.com.br' }).DOMINIOS_DE_TESTE,
+      lerConfig({
+        ...PRODUCAO,
+        AMBIENTE: 'homologacao',
+        STRIPE_SECRET_KEY: 'sk_test_exemplo',
+        DOMINIOS_DE_TESTE: '-hml.perfisio.com.br',
+      }).DOMINIOS_DE_TESTE,
     ).toEqual(['-hml.perfisio.com.br']);
     expect(lerConfig({ ...PRODUCAO, DOMINIO_ALVO: ' App.PerFisio.com.br ' }).DOMINIO_ALVO).toBe('app.perfisio.com.br');
   });
@@ -214,5 +221,70 @@ describe('EMAIL_SO_PARA', () => {
     expect(destinoPermitido('outra@exemplo.invalid', lista)).toBe(true);
     expect(destinoPermitido('paciente.real@gmail.com', lista)).toBe(false);
     expect(destinoPermitido('alguem@naoexemplo.invalid.com', lista)).toBe(false);
+  });
+});
+
+// A Stripe (P5, R3): sem a chave e o segredo, a produção não sobe; a chave
+// live só na produção (a homologação cobraria cartão de verdade)
+describe('configuração da Stripe', () => {
+  it('fora de produção, desligada por padrão (as rotas de pagamento dão 503), com os meios avulsos padrão', () => {
+    expect(lerConfig({ ...BASE })).toMatchObject({
+      STRIPE_SECRET_KEY: '',
+      STRIPE_WEBHOOK_SECRET: '',
+      STRIPE_METODOS_AVULSOS: ['card', 'pix', 'boleto'],
+    });
+    expect(lerConfig({ ...BASE, STRIPE_SECRET_KEY: 'sk_test_abc', STRIPE_WEBHOOK_SECRET: 'whsec_abc' })).toMatchObject({
+      STRIPE_SECRET_KEY: 'sk_test_abc',
+      STRIPE_WEBHOOK_SECRET: 'whsec_abc',
+    });
+  });
+
+  it('em produção, sem STRIPE_SECRET_KEY ou sem STRIPE_WEBHOOK_SECRET, a API não sobe', () => {
+    const { STRIPE_SECRET_KEY: _k, STRIPE_WEBHOOK_SECRET: _w, ...sem } = PRODUCAO;
+    expect(() => lerConfig(sem)).toThrow(/STRIPE_SECRET_KEY: obrigatório em produção/);
+    expect(() => lerConfig(sem)).toThrow(/STRIPE_WEBHOOK_SECRET: obrigatório em produção/);
+    const { STRIPE_WEBHOOK_SECRET: _s, ...semSegredo } = PRODUCAO;
+    expect(() => lerConfig(semSegredo)).toThrow(/STRIPE_WEBHOOK_SECRET: obrigatório em produção/);
+  });
+
+  it('a homologação sem conta na Stripe sobe sem a chave e sem o segredo (os pagamentos e o webhook dão 503)', () => {
+    const { STRIPE_SECRET_KEY: _k, STRIPE_WEBHOOK_SECRET: _w, ...sem } = PRODUCAO;
+    expect(lerConfig({ ...sem, AMBIENTE: 'homologacao' })).toMatchObject({
+      AMBIENTE: 'homologacao',
+      STRIPE_SECRET_KEY: '',
+      STRIPE_WEBHOOK_SECRET: '',
+    });
+    // Com a conta de teste, os dois valem; o formato continua conferido
+    expect(
+      lerConfig({ ...sem, AMBIENTE: 'homologacao', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_x' })
+        .STRIPE_WEBHOOK_SECRET,
+    ).toBe('whsec_x');
+    expect(() => lerConfig({ ...sem, AMBIENTE: 'homologacao', STRIPE_WEBHOOK_SECRET: 'segredo' })).toThrow(
+      /STRIPE_WEBHOOK_SECRET: o segredo do endpoint/,
+    );
+  });
+
+  it('a chave live só na produção; a produção só com a live; formatos fora do da Stripe são recusados', () => {
+    expect(() => lerConfig({ ...PRODUCAO, STRIPE_SECRET_KEY: 'sk_test_abc' })).toThrow(
+      /STRIPE_SECRET_KEY: na produção, a chave live/,
+    );
+    expect(() => lerConfig({ ...PRODUCAO, AMBIENTE: 'homologacao' })).toThrow(
+      /STRIPE_SECRET_KEY: a chave live só na produção/,
+    );
+    expect(() => lerConfig({ ...BASE, STRIPE_SECRET_KEY: 'sk_live_abc' })).toThrow(/a chave live só na produção/);
+    expect(lerConfig({ ...PRODUCAO, STRIPE_SECRET_KEY: 'rk_live_abc' }).STRIPE_SECRET_KEY).toBe('rk_live_abc');
+    expect(() => lerConfig({ ...BASE, STRIPE_SECRET_KEY: 'pk_test_abc' })).toThrow(/STRIPE_SECRET_KEY: a chave da API/);
+    expect(() => lerConfig({ ...BASE, STRIPE_WEBHOOK_SECRET: 'segredo' })).toThrow(
+      /STRIPE_WEBHOOK_SECRET: o segredo do endpoint/,
+    );
+  });
+
+  it('STRIPE_METODOS_AVULSOS: só card, pix e boleto, pelo menos um', () => {
+    expect(lerConfig({ ...BASE, STRIPE_METODOS_AVULSOS: ' card , pix ' }).STRIPE_METODOS_AVULSOS).toEqual([
+      'card',
+      'pix',
+    ]);
+    expect(() => lerConfig({ ...BASE, STRIPE_METODOS_AVULSOS: 'card,paypal' })).toThrow(/STRIPE_METODOS_AVULSOS/);
+    expect(() => lerConfig({ ...BASE, STRIPE_METODOS_AVULSOS: ' , ' })).toThrow(/STRIPE_METODOS_AVULSOS/);
   });
 });

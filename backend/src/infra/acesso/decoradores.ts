@@ -4,6 +4,10 @@ import type { Papel, TipoConta } from '../contexto/contexto.js';
 /** A regra de acesso de cada rota: uma só, lida pelo AcessoGuard (docs/desenho.md, 3.1). */
 export const ACESSO = 'acesso:regra';
 export const SEM_IMPERSONACAO = 'acesso:sem-impersonacao';
+export const PLANO = 'acesso:plano';
+
+/** Os add-ons da clínica (clinicas.plano_social, plano_cursos), que a P5 mantém pela Stripe e pelo superadmin */
+export type PlanoDaClinica = 'social' | 'cursos';
 
 export type RegraDeAcesso =
   /** Sem login; `escopoPublico`: a transação roda no escopo 'publico' */
@@ -75,3 +79,11 @@ export const DaPlataforma = () => SetMetadata(ACESSO, { tipo: 'plataforma' } sat
  * NAO_NA_IMPERSONACAO (trocar senha, mexer em acesso, assinatura).
  */
 export const SemImpersonacao = () => SetMetadata(SEM_IMPERSONACAO, true);
+
+/**
+ * Junto com @DaClinica: a clínica ativa precisa ter o add-on contratado
+ * (lido a cada requisição, em app.acesso_a_clinica). Sem ele, 403
+ * `sem_plano_cursos` (o código que o front compara literalmente) ou
+ * `SEM_PLANO_SOCIAL`. Para as rotas dos cursos (P6).
+ */
+export const ComPlano = (plano: PlanoDaClinica) => SetMetadata(PLANO, plano);

@@ -122,8 +122,14 @@ export interface Campanhas {
 }
 
 export interface Clinicas {
+  assinatura_fim: Timestamp | null;
+  assinatura_status: Generated<string>;
   ativa: Generated<boolean>;
   atualizado_em: Generated<Timestamp>;
+  /**
+   * A clínica foi excluída e o cancelamento da assinatura na Stripe ainda não confirmou: a rotina assinaturas tenta de novo.
+   */
+  cancelamento_pendente_em: Timestamp | null;
   cnpj: string | null;
   criado_em: Generated<Timestamp>;
   dominio: string | null;
@@ -134,6 +140,7 @@ export interface Clinicas {
   excluida_em: Timestamp | null;
   horario: string | null;
   id: Generated<string>;
+  licencas: Generated<number>;
   logo_chave: string | null;
   logo_tipo: string | null;
   nome: string;
@@ -142,6 +149,8 @@ export interface Clinicas {
   plano_social: Generated<boolean>;
   resp_tecnico: string | null;
   slug: string | null;
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
   telefone: string | null;
 }
 
@@ -483,6 +492,17 @@ export interface Sessoes {
   usuario_id: string | null;
 }
 
+export interface StripeEventos {
+  atualizado_em: Generated<Timestamp>;
+  criado_na_stripe: Timestamp;
+  detalhes: Generated<Json>;
+  id: string;
+  processado_em: Timestamp | null;
+  recebido_em: Generated<Timestamp>;
+  resultado: string | null;
+  tipo: string;
+}
+
 export interface TokensUsoUnico {
   atualizado_em: Generated<Timestamp>;
   conta_id: string | null;
@@ -563,6 +583,7 @@ export interface DB {
   prontuario_historico: ProntuarioHistorico;
   registros_acesso: RegistrosAcesso;
   sessoes: Sessoes;
+  stripe_eventos: StripeEventos;
   tokens_uso_unico: TokensUsoUnico;
   tratamentos: Tratamentos;
   usuarios: Usuarios;

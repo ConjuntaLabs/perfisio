@@ -18,6 +18,8 @@ export const ORIGEM_DO_APP = 'http://app.teste';
 /** Uma origem a mais da lista ORIGENS */
 export const ORIGEM_PUBLICA = 'http://localhost:3201';
 export const CAPTCHA_VALIDO = 'captcha-de-teste-ok';
+/** O segredo do webhook da Stripe nos testes: os eventos de teste são assinados com ele (test/apoio/stripe.ts) */
+export const SEGREDO_DO_WEBHOOK_DE_TESTE = 'whsec_segredo_de_teste';
 /** O GOOGLE_CLIENT_ID dos testes: o `aud` dos ID tokens do JWKS falso (test/apoio/google.ts) */
 export const CLIENTE_GOOGLE_DE_TESTE = 'cliente-de-teste.apps.googleusercontent.com';
 
@@ -52,6 +54,11 @@ export function configDeTeste(urlApp: string, ajustes: Partial<Config> = {}): Co
     IMPERSONACAO_MINUTOS: 60,
     COTA_ANEXOS_MB: 5120,
     CAMPANHAS_POR_DIA: 5,
+    // A Stripe dos testes é a de mentira (test/apoio/stripe.ts), trocada por
+    // quem precisa dela; sem chave, o cliente de verdade fica desligado (503)
+    STRIPE_SECRET_KEY: '',
+    STRIPE_WEBHOOK_SECRET: SEGREDO_DO_WEBHOOK_DE_TESTE,
+    STRIPE_METODOS_AVULSOS: ['card', 'pix', 'boleto'],
     // os testes chamam a rotina na hora (RotinasService.executarAgora)
     ROTINAS_LIGADAS: false,
     // Os testes de HTTP usam o armazenamento em memória; o adaptador S3 tem

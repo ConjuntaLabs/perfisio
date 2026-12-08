@@ -4,7 +4,7 @@
 -- Não edite à mão; o teste de sincronia falha se ficar diferente do que
 -- as migrations dão a um banco recém-migrado.
 --
--- ultima-migracao: 0043_notificacoes
+-- ultima-migracao: 0050_assinatura_e_stripe
 -- ============================================================
 \set ON_ERROR_STOP on
 begin;
@@ -44,6 +44,7 @@ REVOKE ALL ON FUNCTION app.revogar_sessoes_de(p_usuario uuid, p_motivo text) FRO
 GRANT ALL ON FUNCTION app.revogar_sessoes_de(p_usuario uuid, p_motivo text) TO pf_app;
 REVOKE ALL ON FUNCTION app.sessao_do_token(p_hash text) FROM PUBLIC;
 GRANT ALL ON FUNCTION app.sessao_do_token(p_hash text) TO pf_app;
+REVOKE ALL ON FUNCTION app.so_a_plataforma_muda() FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.tocar_sessao(p_sessao uuid, p_agora timestamp with time zone, p_dias integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION app.tocar_sessao(p_sessao uuid, p_agora timestamp with time zone, p_dias integer) TO pf_app;
 REVOKE ALL ON FUNCTION app.token_de_email(p_hash text) FROM PUBLIC;
@@ -73,6 +74,8 @@ GRANT UPDATE(status) ON TABLE public.campanhas TO pf_app;
 GRANT SELECT,INSERT ON TABLE public.clinicas TO pf_app;
 GRANT UPDATE(nome) ON TABLE public.clinicas TO pf_app;
 GRANT UPDATE(email) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(ativa) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(excluida_em) ON TABLE public.clinicas TO pf_app;
 GRANT UPDATE(cnpj) ON TABLE public.clinicas TO pf_app;
 GRANT UPDATE(telefone) ON TABLE public.clinicas TO pf_app;
 GRANT UPDATE(endereco) ON TABLE public.clinicas TO pf_app;
@@ -82,9 +85,17 @@ GRANT UPDATE(perfil) ON TABLE public.clinicas TO pf_app;
 GRANT UPDATE(slug) ON TABLE public.clinicas TO pf_app;
 GRANT UPDATE(logo_chave) ON TABLE public.clinicas TO pf_app;
 GRANT UPDATE(logo_tipo) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(plano_social) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(plano_cursos) ON TABLE public.clinicas TO pf_app;
 GRANT UPDATE(dominio) ON TABLE public.clinicas TO pf_app;
 GRANT UPDATE(dominio_status) ON TABLE public.clinicas TO pf_app;
 GRANT UPDATE(dominio_verificado_em) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(stripe_customer_id) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(stripe_subscription_id) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(assinatura_status) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(licencas) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(assinatura_fim) ON TABLE public.clinicas TO pf_app;
+GRANT UPDATE(cancelamento_pendente_em) ON TABLE public.clinicas TO pf_app;
 GRANT SELECT,INSERT,UPDATE ON TABLE public.contas TO pf_app;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.convenios TO pf_app;
 GRANT SELECT,INSERT ON TABLE public.convites_clinica TO pf_app;
@@ -126,6 +137,10 @@ GRANT UPDATE(ultimo_uso_em) ON TABLE public.sessoes TO pf_app;
 GRANT UPDATE(expira_em) ON TABLE public.sessoes TO pf_app;
 GRANT UPDATE(revogada_em) ON TABLE public.sessoes TO pf_app;
 GRANT UPDATE(motivo_revogacao) ON TABLE public.sessoes TO pf_app;
+GRANT SELECT,INSERT ON TABLE public.stripe_eventos TO pf_app;
+GRANT UPDATE(processado_em) ON TABLE public.stripe_eventos TO pf_app;
+GRANT UPDATE(resultado) ON TABLE public.stripe_eventos TO pf_app;
+GRANT UPDATE(detalhes) ON TABLE public.stripe_eventos TO pf_app;
 GRANT SELECT,INSERT,DELETE ON TABLE public.tokens_uso_unico TO pf_app;
 GRANT UPDATE(usado_em) ON TABLE public.tokens_uso_unico TO pf_app;
 GRANT SELECT,INSERT,UPDATE ON TABLE public.tratamentos TO pf_app;
