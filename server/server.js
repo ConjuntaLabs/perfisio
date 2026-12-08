@@ -453,6 +453,30 @@ CREATE TABLE IF NOT EXISTS candidaturas (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS candidaturas_vaga_email_uniq ON candidaturas (vaga_id, lower(email));
 CREATE INDEX IF NOT EXISTS candidaturas_vaga_idx ON candidaturas (vaga_id, criado_em DESC);
+-- CLÍNICAS DO MAPA: diretório de clínicas que ainda NÃO são do PerFisio,
+-- importado de uma listagem pública do Google Maps. Serve ao onboarding: a
+-- clínica acha a própria ficha em /clinicas, clica em "é a minha clínica" e
+-- entra no sistema com nome, telefone e endereço já preenchidos.
+CREATE TABLE IF NOT EXISTS clinicas_mapa (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  place_id text NOT NULL UNIQUE,            -- chave do Google: reimportar atualiza, não duplica
+  slug text NOT NULL UNIQUE,
+  nome text NOT NULL,
+  tipo text NOT NULL DEFAULT 'clinica',     -- clinica | profissional | pilates | quiropraxia | osteopatia | outro
+  categoria text,
+  endereco text, rua text, bairro text, cidade text, uf text, cep text,
+  telefone text, site text,
+  lat numeric, lng numeric,
+  status text NOT NULL DEFAULT 'nova',      -- nova | claim_pendente | claimada | oculta
+  clinica_id uuid REFERENCES clinicas(id) ON DELETE SET NULL,
+  claim_codigo text UNIQUE, claim_nome text, claim_email text, claim_telefone text,
+  claim_cargo text, claim_obs text, claim_em timestamptz,
+  criado_em timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS clinicas_mapa_cidade_idx ON clinicas_mapa (cidade, nome);
+CREATE INDEX IF NOT EXISTS clinicas_mapa_uf_idx ON clinicas_mapa (uf, cidade);
+CREATE INDEX IF NOT EXISTS clinicas_mapa_status_idx ON clinicas_mapa (status, criado_em DESC);
+CREATE INDEX IF NOT EXISTS clinicas_mapa_nome_idx ON clinicas_mapa (lower(nome));
 -- apresentações do PerFisio na agenda da Mari (página /fale-com-a-mari)
 CREATE TABLE IF NOT EXISTS demos (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1258,6 +1282,8 @@ app.post('/api/auth/register', async (req, res) => {
     await client.query('COMMIT');
     // de quem veio esta clínica: o ?ref guardado no navegador, ou a conversa que ela marcou
     await marcarIndicacao(c.id, email.toLowerCase(), (req.body || {}).ref);
+    // veio de "é a minha clínica": liga a conta nova à ficha do diretório
+    await fecharClaim(c.id, (req.body || {}).claim);
     await preencherSlugs();
     // manda o e-mail de confirmação (a conta já entra, mas fica pendente de verificação)
     const envio = await criarEnvioVerificacao(u.id, u.email, u.nome, urlBase(req)).catch(e => {
@@ -1327,6 +1353,7 @@ app.post('/api/auth/google', async (req, res) => {
     await client.query('COMMIT');
     // de quem veio esta clínica: o ?ref guardado no navegador, ou a conversa que ela marcou
     await marcarIndicacao(c.id, u.email, (req.body || {}).ref);
+    await fecharClaim(c.id, (req.body || {}).claim);
     await preencherSlugs();
     res.json({ novo: true, token: sign(u), usuario: { ...u, clinica_nome: nomeClinica, email_verificado: true } });
   } catch (e) {
@@ -3592,6 +3619,257 @@ app.get('/api/conta/candidaturas', authConta, async (req, res) => {
   res.json(r.rows);
 });
 
+/* ============ CLÍNICAS DO MAPA (diretório + claim) ============
+   19 mil clínicas, estúdios e fisioterapeutas do Brasil levantados de uma
+   listagem pública do Google Maps. Elas não têm conta no PerFisio: a ficha
+   existe para a própria clínica se reconhecer em /clinicas, clicar em "é a
+   minha clínica" e entrar com os dados já preenchidos.
+
+   Nada aqui é conta de verdade — a tabela `clinicas` continua sendo só de
+   quem usa o sistema. Quando o claim vira cadastro, as duas se ligam. */
+const ARQUIVO_MAPA = path.join(__dirname, 'dados', 'clinicas-mapa.csv.gz');
+const TIPOS_MAPA = ['clinica', 'profissional', 'pilates', 'quiropraxia', 'osteopatia', 'outro'];
+const STATUS_MAPA = ['nova', 'claim_pendente', 'claimada', 'oculta'];
+/* O diretório é um retrato de dados de terceiros, e 19 mil fichas parecidas
+   são exatamente o que o Google chama de conteúdo raso. Então ele fica fora
+   do índice por padrão: a página serve para a clínica se achar pelo link que
+   a gente manda. Para abrir ao buscador um dia: CLINICAS_MAPA_INDEXAR=1. */
+const MAPA_INDEXAVEL = process.env.CLINICAS_MAPA_INDEXAR === '1';
+
+const MAPA_COLS = `m.id, m.place_id, m.slug, m.nome, m.tipo, m.categoria, m.endereco, m.rua, m.bairro,
+  m.cidade, m.uf, m.cep, m.telefone, m.site, m.lat::float8 AS lat, m.lng::float8 AS lng,
+  m.status, m.clinica_id, m.criado_em`;
+
+/* ---- importação ----
+   Roda no boot e é idempotente: a chave é o place_id, então subir de novo
+   atualiza o que mudou em vez de duplicar. Com a tabela já cheia não faz
+   nada, a menos que REIMPORTAR_CLINICAS_MAPA=1. */
+async function seedClinicasMapa() {
+  if (!require('node:fs').existsSync(ARQUIVO_MAPA)) return;
+  const forcar = process.env.REIMPORTAR_CLINICAS_MAPA === '1';
+  const tem = await pool.query('SELECT count(*)::int AS n FROM clinicas_mapa');
+  if (tem.rows[0].n && !forcar) return;
+
+  const bruto = require('node:zlib').gunzipSync(require('node:fs').readFileSync(ARQUIVO_MAPA)).toString('utf8');
+  const linhas = analisarCsv(bruto);
+  if (!linhas.length) return;
+
+  // slug único por nome + cidade; o que repetir ganha sufixo
+  const usados = new Set((await pool.query('SELECT slug FROM clinicas_mapa')).rows.map(r => r.slug));
+  const registros = [];
+  for (const l of linhas) {
+    if (!l.place_id || !l.nome) continue;
+    let slug = slugificar(`${l.nome} ${String(l.cidade || '').replace('/', ' ')}`).slice(0, 70) || 'clinica';
+    if (usados.has(slug)) {
+      let i = 2;
+      while (usados.has(`${slug}-${i}`)) i++;
+      slug = `${slug}-${i}`;
+    }
+    usados.add(slug);
+    registros.push([l.place_id, slug, l.nome, TIPOS_MAPA.includes(l.tipo) ? l.tipo : 'outro',
+      l.categoria || null, l.endereco || null, l.rua || null, l.bairro || null, l.cidade || null,
+      (l.uf || '').toUpperCase() || null, l.cep || null, l.telefone || null, l.site || null,
+      Number(l.lat) || null, Number(l.lng) || null]);
+  }
+
+  const COLUNAS = 15;
+  let gravadas = 0;
+  for (let i = 0; i < registros.length; i += 500) {
+    const lote = registros.slice(i, i + 500);
+    const valores = lote.map((_, j) =>
+      `(${Array.from({ length: COLUNAS }, (_, k) => '$' + (j * COLUNAS + k + 1)).join(',')})`).join(',');
+    const r = await pool.query(`
+      INSERT INTO clinicas_mapa (place_id, slug, nome, tipo, categoria, endereco, rua, bairro, cidade, uf,
+        cep, telefone, site, lat, lng)
+      VALUES ${valores}
+      ON CONFLICT (place_id) DO UPDATE SET
+        nome = EXCLUDED.nome, tipo = EXCLUDED.tipo, categoria = EXCLUDED.categoria,
+        endereco = EXCLUDED.endereco, rua = EXCLUDED.rua, bairro = EXCLUDED.bairro,
+        cidade = EXCLUDED.cidade, uf = EXCLUDED.uf, cep = EXCLUDED.cep,
+        telefone = EXCLUDED.telefone, site = EXCLUDED.site, lat = EXCLUDED.lat, lng = EXCLUDED.lng`,
+      lote.flat());
+    gravadas += r.rowCount;
+  }
+  console.log(`✅ Diretório: ${gravadas} clínicas do mapa importadas`);
+}
+
+// CSV simples (o arquivo é nosso, gerado na importação): aspas duplas e vírgula
+function analisarCsv(texto) {
+  const linhas = [];
+  let campo = '', atual = [], entreAspas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (entreAspas) {
+      if (c === '"' && texto[i + 1] === '"') { campo += '"'; i++; }
+      else if (c === '"') entreAspas = false;
+      else campo += c;
+    } else if (c === '"') entreAspas = true;
+    else if (c === ',') { atual.push(campo); campo = ''; }
+    else if (c === '\n') { atual.push(campo); linhas.push(atual); atual = []; campo = ''; }
+    else if (c !== '\r') campo += c;
+  }
+  if (campo || atual.length) { atual.push(campo); linhas.push(atual); }
+  const cabecalho = linhas.shift() || [];
+  return linhas.filter(l => l.length === cabecalho.length)
+    .map(l => Object.fromEntries(cabecalho.map((c, i) => [c, l[i]])));
+}
+
+/* ---- quadro público ---- */
+app.get('/api/public/clinicas-mapa', async (req, res) => {
+  const where = [`m.status <> 'oculta'`]; const vals = [];
+  if (req.query.uf && /^[A-Za-z]{2}$/.test(req.query.uf)) {
+    vals.push(String(req.query.uf).toUpperCase()); where.push(`m.uf = $${vals.length}`);
+  }
+  if (req.query.cidade) { vals.push(String(req.query.cidade)); where.push(`m.cidade = $${vals.length}`); }
+  if (TIPOS_MAPA.includes(req.query.tipo)) { vals.push(req.query.tipo); where.push(`m.tipo = $${vals.length}`); }
+  if (req.query.q) {
+    vals.push('%' + String(req.query.q).trim() + '%');
+    where.push(`(m.nome ILIKE $${vals.length} OR m.bairro ILIKE $${vals.length} OR m.cidade ILIKE $${vals.length})`);
+  }
+  const filtro = where.join(' AND ');
+  const porPagina = 24;
+  const pagina = Math.max(parseInt(req.query.pagina, 10) || 1, 1);
+  vals.push(porPagina, (pagina - 1) * porPagina);
+
+  const [lista, total] = await Promise.all([
+    pool.query(`SELECT ${MAPA_COLS} FROM clinicas_mapa m WHERE ${filtro}
+                ORDER BY (m.status = 'claimada'), m.nome LIMIT $${vals.length - 1} OFFSET $${vals.length}`, vals),
+    pool.query(`SELECT count(*)::int AS n FROM clinicas_mapa m WHERE ${filtro}`, vals.slice(0, -2)),
+  ]);
+  res.json({
+    clinicas: lista.rows, total: total.rows[0].n, pagina, por_pagina: porPagina,
+    paginas: Math.ceil(total.rows[0].n / porPagina),
+  });
+});
+
+// os filtros da página: estados com quantidade e, dentro de um estado, as cidades
+app.get('/api/public/clinicas-mapa/filtros', async (req, res) => {
+  const ufs = await pool.query(`
+    SELECT uf, count(*)::int AS n FROM clinicas_mapa WHERE status <> 'oculta' AND coalesce(uf,'') <> ''
+    GROUP BY uf ORDER BY uf`);
+  let cidades = { rows: [] };
+  if (req.query.uf && /^[A-Za-z]{2}$/.test(req.query.uf)) {
+    cidades = await pool.query(`
+      SELECT cidade, count(*)::int AS n FROM clinicas_mapa
+      WHERE status <> 'oculta' AND uf = $1 GROUP BY cidade ORDER BY n DESC, cidade LIMIT 400`,
+      [String(req.query.uf).toUpperCase()]);
+  }
+  res.json({ ufs: ufs.rows, cidades: cidades.rows });
+});
+
+app.get('/api/public/clinicas-mapa/:slug', async (req, res) => {
+  const r = await pool.query(`SELECT ${MAPA_COLS} FROM clinicas_mapa m WHERE m.slug = $1 AND m.status <> 'oculta'`,
+    [req.params.slug]);
+  if (!r.rowCount) return res.status(404).json({ erro: 'Clínica não encontrada' });
+  res.json(r.rows[0]);
+});
+
+/* ---- o claim: "é a minha clínica" ----
+   Não cria conta sozinho. Guarda quem pediu, avisa o PerFisio e devolve um
+   código que leva ao cadastro com tudo preenchido — é lá, com e-mail
+   verificado, que a clínica vira cliente de verdade. */
+app.post('/api/public/clinicas-mapa/:slug/claim', async (req, res) => {
+  const b = req.body || {};
+  const r = await pool.query(
+    `SELECT id, nome, cidade, status, claim_codigo FROM clinicas_mapa WHERE slug = $1 AND status <> 'oculta'`,
+    [req.params.slug]);
+  if (!r.rowCount) return res.status(404).json({ erro: 'Clínica não encontrada' });
+  const ficha = r.rows[0];
+  if (ficha.status === 'claimada') {
+    return res.status(409).json({ erro: 'Esta clínica já está no PerFisio. Entre com a sua conta.' });
+  }
+
+  const nome = String(b.nome || '').trim();
+  const email = String(b.email || '').trim().toLowerCase();
+  const telefone = String(b.telefone || '').trim();
+  if (nome.length < 3) return res.status(400).json({ erro: 'Informe seu nome completo' });
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) return res.status(400).json({ erro: 'Informe um e-mail válido' });
+  if (!/^\d{10,13}$/.test(telefone.replace(/\D/g, ''))) return res.status(400).json({ erro: 'Informe um WhatsApp com DDD' });
+
+  const codigo = ficha.claim_codigo || 'CLI-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+  await pool.query(`
+    UPDATE clinicas_mapa SET status = CASE WHEN status = 'claimada' THEN status ELSE 'claim_pendente' END,
+      claim_codigo = $2, claim_nome = $3, claim_email = $4, claim_telefone = $5, claim_cargo = $6,
+      claim_obs = $7, claim_em = now()
+    WHERE id = $1`,
+    [ficha.id, codigo, nome, email, telefone, String(b.cargo || '').trim() || null,
+      String(b.obs || '').trim() || null]);
+
+  const paraEquipe = (process.env.SUPERADMIN_EMAIL || '').toLowerCase();
+  if (paraEquipe) {
+    await enviarEmail({
+      para: paraEquipe,
+      assunto: `Claim: ${ficha.nome}${ficha.cidade ? ' · ' + ficha.cidade : ''}`,
+      html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#26343A;line-height:1.6;">
+        <p><b>${esc(nome)}</b> quer assumir a ficha de <b>${esc(ficha.nome)}</b>${ficha.cidade ? ` (${esc(ficha.cidade)})` : ''}.</p>
+        <p>E-mail: ${esc(email)}<br>WhatsApp: ${esc(telefone)}<br>
+           ${b.cargo ? `Cargo: ${esc(String(b.cargo))}<br>` : ''}Código: ${esc(codigo)}</p>
+        ${b.obs ? `<p><i>${esc(String(b.obs))}</i></p>` : ''}</div>`,
+    }).catch(e => console.error('aviso de claim falhou:', e.message));
+  }
+  res.status(201).json({ codigo, cadastro: `/cadastro?claim=${codigo}` });
+});
+
+// o cadastro lê isto para já vir preenchido
+app.get('/api/public/claim/:codigo', async (req, res) => {
+  const r = await pool.query(`
+    SELECT nome, cidade, telefone, endereco, site, claim_nome, claim_email, claim_telefone, status
+    FROM clinicas_mapa WHERE upper(claim_codigo) = upper($1)`, [req.params.codigo]);
+  if (!r.rowCount) return res.status(404).json({ erro: 'Código não encontrado' });
+  res.json(r.rows[0]);
+});
+
+/* liga a clínica recém-criada à ficha do mapa (chamado no cadastro) */
+async function fecharClaim(clinicaId, codigo) {
+  if (!codigo) return null;
+  try {
+    const r = await pool.query(`
+      UPDATE clinicas_mapa SET status = 'claimada', clinica_id = $2
+      WHERE upper(claim_codigo) = upper($1) AND status <> 'claimada'
+      RETURNING id, nome, telefone, endereco, cidade`, [String(codigo), clinicaId]);
+    if (!r.rowCount) return null;
+    const ficha = r.rows[0];
+    // o que já se sabia da clínica entra na conta nova, sem ninguém redigitar
+    await pool.query(
+      `UPDATE clinicas SET telefone = coalesce(telefone, $2), endereco = coalesce(endereco, $3) WHERE id = $1`,
+      [clinicaId, ficha.telefone, ficha.endereco]);
+    return ficha;
+  } catch (e) {
+    console.error('claim não fechado:', e.message);   // nunca derruba um cadastro
+    return null;
+  }
+}
+
+/* ---- superadmin ---- */
+app.get('/api/admin/clinicas-mapa', superauth, async (req, res) => {
+  const where = []; const vals = [];
+  if (STATUS_MAPA.includes(req.query.status)) { vals.push(req.query.status); where.push(`m.status = $${vals.length}`); }
+  if (req.query.q) {
+    vals.push('%' + String(req.query.q).trim() + '%');
+    where.push(`(m.nome ILIKE $${vals.length} OR m.cidade ILIKE $${vals.length} OR m.claim_email ILIKE $${vals.length})`);
+  }
+  const filtro = where.length ? 'WHERE ' + where.join(' AND ') : '';
+  vals.push(Math.min(parseInt(req.query.limite, 10) || 100, 500));
+  const lista = await pool.query(`
+    SELECT ${MAPA_COLS}, m.claim_codigo, m.claim_nome, m.claim_email, m.claim_telefone, m.claim_cargo,
+           m.claim_obs, m.claim_em, c.nome AS clinica_nome
+    FROM clinicas_mapa m LEFT JOIN clinicas c ON c.id = m.clinica_id
+    ${filtro} ORDER BY (m.status = 'claim_pendente') DESC, m.claim_em DESC NULLS LAST, m.nome
+    LIMIT $${vals.length}`, vals);
+  const numeros = await pool.query(`SELECT status, count(*)::int AS n FROM clinicas_mapa GROUP BY status`);
+  const porUf = await pool.query(`
+    SELECT uf, count(*)::int AS n FROM clinicas_mapa WHERE coalesce(uf,'') <> '' GROUP BY uf ORDER BY n DESC LIMIT 10`);
+  res.json({ clinicas: lista.rows, numeros: numeros.rows, por_uf: porUf.rows });
+});
+
+app.put('/api/admin/clinicas-mapa/:id', superauth, async (req, res) => {
+  const status = String((req.body || {}).status || '');
+  if (!STATUS_MAPA.includes(status)) return res.status(400).json({ erro: 'Situação inválida' });
+  const r = await pool.query('UPDATE clinicas_mapa SET status=$2 WHERE id=$1 RETURNING id, status', [req.params.id, status]);
+  if (!r.rowCount) return res.status(404).json({ erro: 'Ficha não encontrada' });
+  res.json(r.rows[0]);
+});
+
 /* ============ APRESENTAÇÃO AO VIVO E INDICAÇÃO ============
    A página da Mari virou molde. Cada pessoa do comercial — fisioterapeuta ou
    não — tem a sua página em /fale-com/<slug>, com a sua agenda, a sua fala e o
@@ -5034,13 +5312,14 @@ const POSTS = [
 
 /* o WordPress usava barra no fim; manda pra URL canônica sem barra
    (senão os links relativos da página quebram e o Google vê duas URLs) */
-const ROTAS_CONTEUDO = new Set(['/site-para-fisioterapeutas', '/blog', '/loja', '/fale-com-a-mari', '/cursos', '/vagas', ...POSTS.map(p => `/blog/${p.slug}`)]);
+const ROTAS_CONTEUDO = new Set(['/site-para-fisioterapeutas', '/blog', '/loja', '/fale-com-a-mari', '/cursos', '/vagas', '/clinicas', ...POSTS.map(p => `/blog/${p.slug}`)]);
 app.get(/^\/[a-z0-9-]+(\/[a-z0-9-]+)?\/$/, (req, res, next) => {
   const semBarra = req.path.slice(0, -1);
   // as páginas de produto são dinâmicas: /loja/{slug}/ também vai para a URL sem barra
   const conhecida = ROTAS_CONTEUDO.has(semBarra) || semBarra.startsWith('/loja/')
     || semBarra.startsWith('/curso/') || semBarra.startsWith('/inscricao/')
-    || semBarra.startsWith('/vaga/') || semBarra.startsWith('/candidatura/');
+    || semBarra.startsWith('/vaga/') || semBarra.startsWith('/candidatura/')
+    || semBarra.startsWith('/clinicas/') || semBarra.startsWith('/fale-com/');
   return conhecida ? res.redirect(301, semBarra) : next();
 });
 
@@ -5196,6 +5475,41 @@ app.get('/inscricao/:codigo', async (req, res, next) => {
       descricao: 'Acompanhe sua inscrição, veja as datas e confirme presença em cada encontro.',
       url: urlPublica(req, `/inscricao/${req.params.codigo}`),
       dados: { codigo: String(req.params.codigo || '').trim() },
+    });
+  } catch (e) { next(e); }
+});
+
+/* ---------- CLÍNICAS DO MAPA ---------- */
+app.get('/clinicas', async (req, res, next) => {
+  try {
+    if (!MAPA_INDEXAVEL) res.setHeader('X-Robots-Tag', 'noindex, follow');
+    await servirSeo(res, 'clinicas.html', {
+      titulo: 'Clínicas de fisioterapia do Brasil — encontre a sua e assuma a ficha | PerFisio',
+      descricao: 'Levantamos as clínicas de fisioterapia, estúdios de pilates e fisioterapeutas do Brasil. '
+        + 'Ache a sua, confira os dados e assuma a ficha para começar a usar o PerFisio.',
+      url: urlPublica(req, '/clinicas'),
+      jsonld: {
+        '@context': 'https://schema.org', '@type': 'CollectionPage', inLanguage: 'pt-BR',
+        name: 'Clínicas de fisioterapia do Brasil', url: urlPublica(req, '/clinicas'),
+      },
+    });
+  } catch (e) { next(e); }
+});
+
+app.get('/clinicas/:slug', async (req, res, next) => {
+  try {
+    const r = await pool.query(
+      `SELECT ${MAPA_COLS} FROM clinicas_mapa m WHERE m.slug = $1 AND m.status <> 'oculta'`, [req.params.slug]);
+    if (!r.rowCount) return next();
+    const c = r.rows[0];
+    if (!MAPA_INDEXAVEL) res.setHeader('X-Robots-Tag', 'noindex, follow');
+    const onde = c.cidade ? cidadeTitulo(c.cidade) : 'Brasil';
+    await servirSeo(res, 'clinica-mapa.html', {
+      titulo: `${c.nome} — ${onde} | PerFisio`,
+      descricao: `${c.nome}${c.categoria ? ', ' + c.categoria.toLowerCase() : ''} em ${onde}. `
+        + 'É a sua clínica? Assuma a ficha e comece a usar o PerFisio.',
+      url: urlPublica(req, `/clinicas/${c.slug}`), tipo: 'profile',
+      dados: { clinica: c },
     });
   } catch (e) { next(e); }
 });
@@ -5613,6 +5927,7 @@ async function seedSuperadmin() {
     await seedSuperadmin();
     await seedLoja();
     await seedApresentadores();
+    await seedClinicasMapa();
     console.log('✅ Schema verificado/migrado');
   }
   app.listen(PORT, () => console.log(`PerFisio rodando na porta ${PORT}`));

@@ -26,6 +26,7 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 # o servidor serve a raiz do repo (server/..): páginas .html, app/, admin/, assets/
 COPY package.json ./
+# server/dados/clinicas-mapa.csv.gz vai junto: é dele que sai o diretório
 COPY server ./server
 COPY *.html ./
 COPY app ./app

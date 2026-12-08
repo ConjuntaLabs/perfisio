@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clínica — PerFisio</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="/assets/img/simbolo-perfisio.svg">
+  <link rel="stylesheet" href="/assets/css/app.css">
+  <style>.i{width:1.15em;height:1.15em;fill:currentColor;vertical-align:-.22em;flex:none}
+    .lp-header .logo{display:flex;align-items:center;overflow:hidden}
+    .lp-header .logo img,.lp-header .logo .marca{height:26px;width:auto;display:block}
+    @media (max-width:760px){.lp-header .logo img,.lp-header .logo .marca{height:19px}}
+    .lp-header .logo img{opacity:0;animation:logoReserva .4s .6s forwards}
+    html.logo-ok .lp-header .logo img{opacity:1;animation:none}
+    @keyframes logoReserva{to{opacity:1}}
+    @media (prefers-reduced-motion:reduce){.lp-header .logo img{opacity:1;animation:none}}</style>
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <style>
+    .cm-topo { background: linear-gradient(180deg, #F0FAF7 0%, #fff 100%); padding: 32px 6vw 0; }
+    .cm-topo .dentro { max-width: 1020px; margin: 0 auto; }
+    .cm-volta { font-size: .82rem; color: var(--text-soft); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+    .cm-volta:hover { color: var(--primary-dark); }
+    .cm-cab { display: flex; gap: 18px; align-items: flex-start; margin-top: 16px; }
+    .cm-selo { width: 54px; height: 54px; border-radius: 14px; flex: none; display: grid; place-items: center;
+      background: var(--primary-soft); color: var(--primary-dark); }
+    .cm-selo .i { width: 25px; height: 25px; }
+    .cm-cab h1 { font-size: clamp(1.45rem, 3.2vw, 2.1rem); font-weight: 900; color: var(--ink); letter-spacing: -.9px; line-height: 1.22; }
+    .cm-sub { font-size: .9rem; color: var(--text-soft); margin-top: 6px; }
+    .cm-marcas { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 14px; }
+    .cm-marca { font-size: .74rem; font-weight: 700; padding: 5px 12px; border-radius: 99px; background: #fff;
+      color: var(--text-soft); border: 1px solid var(--line); }
+
+    .cm-corpo { max-width: 1020px; margin: 0 auto; padding: 28px 6vw 60px;
+      display: grid; grid-template-columns: 1fr 380px; gap: 32px; align-items: start; }
+    .cm-bloco h2 { font-size: 1rem; font-weight: 800; color: var(--ink); margin-bottom: 10px; }
+    .cm-linhas { border-top: 1px solid var(--line); }
+    .cm-linha { display: flex; gap: 12px; align-items: flex-start; padding: 13px 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
+    .cm-linha .i { color: var(--primary); margin-top: 3px; }
+    .cm-linha b { display: block; color: var(--ink); font-weight: 700; }
+    .cm-linha span { color: var(--text-soft); }
+    .cm-linha a { color: var(--primary-dark); font-weight: 600; word-break: break-all; }
+    .cm-nota { font-size: .82rem; color: var(--text-soft); line-height: 1.7; margin-top: 18px;
+      background: var(--bg); border-radius: 12px; padding: 14px 16px; }
+
+    .cm-caixa { position: sticky; top: 92px; background: var(--card); border: 1px solid var(--line);
+      border-radius: 18px; padding: 24px; box-shadow: var(--shadow-lg); }
+    .cm-caixa h2 { font-size: 1.1rem; font-weight: 900; color: var(--ink); letter-spacing: -.4px; }
+    .cm-caixa .ajuda { font-size: .86rem; color: var(--text-soft); line-height: 1.65; margin-top: 8px; }
+    .cm-lista { list-style: none; padding: 0; margin: 16px 0; }
+    .cm-lista li { display: flex; gap: 9px; align-items: flex-start; font-size: .86rem; color: var(--text); margin: 8px 0; line-height: 1.5; }
+    .cm-lista .i { color: var(--primary); margin-top: 3px; width: 16px; height: 16px; }
+    .form-claim { display: grid; gap: 11px; margin-top: 6px; }
+    .form-claim label { font-size: .8rem; font-weight: 700; color: var(--ink); display: block; margin-bottom: 5px; }
+    .form-claim input, .form-claim textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px;
+      padding: 11px 13px; font-family: inherit; font-size: .9rem; color: var(--text); background: #fff; }
+    .form-claim input:focus, .form-claim textarea:focus { outline: none; border-color: var(--primary); }
+    .form-claim textarea { min-height: 70px; resize: vertical; }
+    .form-claim .btn { width: 100%; justify-content: center; padding: 13px; }
+    .cm-aviso { font-size: .76rem; color: var(--text-soft); line-height: 1.6; margin-top: 10px; text-align: center; }
+
+    .cm-pronto { text-align: center; }
+    .cm-pronto .i { width: 40px; height: 40px; color: var(--green); }
+    .cm-pronto h3 { font-size: 1.05rem; font-weight: 800; color: var(--ink); margin: 10px 0 6px; }
+    .cm-pronto p { font-size: .87rem; color: var(--text-soft); line-height: 1.65; }
+    .cm-codigo { display: inline-block; background: var(--bg); border: 1px dashed var(--line); border-radius: 10px;
+      padding: 9px 16px; font-weight: 800; letter-spacing: 1.5px; color: var(--ink); margin: 13px 0; }
+    @media (max-width: 900px) { .cm-corpo { grid-template-columns: 1fr; } .cm-caixa { position: static; } }
+  </style>
+</head>
+<body>
+  <header class="lp-header lp-loja">
+    <a class="logo" href="/"><img src="/assets/img/logo-perfisio.svg" alt="PerFisio" width="152" height="26"></a>
+    <nav>
+      <a href="/#profissionais">Encontrar fisioterapeuta</a>
+      <a href="/site-para-fisioterapeutas">Para fisioterapeutas</a>
+      <a href="/clinicas" style="color:var(--ink);">Clínicas</a>
+      <a href="/vagas">Vagas</a>
+      <a href="/cursos">Cursos</a>
+      <a href="/login.html" class="btn btn-ghost btn-sm">Entrar</a>
+      <a href="/cadastro" class="btn btn-primary btn-sm">Criar perfil grátis</a>
+    </nav>
+  </header>
+
+  <div id="pagina">
+    <section class="cm-topo"><div class="dentro" style="padding-bottom:30px;">Carregando a clínica...</div></section>
+  </div>
+
+  <footer class="lp-footer">
+    <b style="color:var(--ink);">PerFisio</b> © 2026 — Conectando pacientes e fisioterapeutas ·
+    <a href="/">Início</a> · <a href="/clinicas">Clínicas</a> · <a href="/vagas">Vagas</a> ·
+    <a href="/cursos">Cursos</a> · <a href="/loja">Loja</a>
+  </footer>
+
+  <script src="/assets/js/app.js"></script>
+  <script>
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const ICO = n => `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#${n}"></use></svg>`;
+    const ICONE_TIPO = { clinica: 'hospital', profissional: 'estetoscopio', pilates: 'pilates',
+      quiropraxia: 'postura', osteopatia: 'osso', outro: 'saude' };
+    const SLUG = (window.__PF && window.__PF.clinica && window.__PF.clinica.slug)
+      || location.pathname.split('/').filter(Boolean).pop();
+    const pagina = document.getElementById('pagina');
+    let C = (window.__PF && window.__PF.clinica) || null;
+
+    /* DDD de verdade (um 0800 não é "(80) 0..."): só formata quando o começo
+       é um código de área que existe */
+    const DDDS = new Set(('11 12 13 14 15 16 17 18 19 21 22 24 27 28 31 32 33 34 35 37 38 41 42 43 44 45 46 '
+      + '47 48 49 51 53 54 55 61 62 63 64 65 66 67 68 69 71 73 74 75 77 79 81 82 83 84 85 86 87 88 89 '
+      + '91 92 93 94 95 96 97 98 99').split(' '));
+    const telBonito = t => {
+      const d = String(t || '').replace(/\D/g, '');
+      if ((d.length === 10 || d.length === 11) && DDDS.has(d.slice(0, 2))) {
+        const corte = d.length === 11 ? 7 : 6;
+        return `(${d.slice(0, 2)}) ${d.slice(2, corte)}-${d.slice(corte)}`;
+      }
+      if (d.startsWith('0800') || d.startsWith('0300')) return `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}`.trim();
+      return d || String(t || '');
+    };
+
+    function desenhar() {
+      const cidade = (C.cidade || '').replace('/', ' - ');
+      document.title = `${C.nome} — ${cidade || 'Brasil'} | PerFisio`;
+      const mapa = C.lat && C.lng
+        ? `https://www.google.com/maps/search/?api=1&query=${C.lat},${C.lng}&query_place_id=${encodeURIComponent(C.place_id)}`
+        : null;
+
+      pagina.innerHTML = `
+        <section class="cm-topo">
+          <div class="dentro">
+            <a class="cm-volta" href="/clinicas">${ICO('voltar')} Todas as clínicas</a>
+            <div class="cm-cab">
+              <span class="cm-selo">${ICO(ICONE_TIPO[C.tipo] || 'hospital')}</span>
+              <div>
+                <h1>${esc(C.nome)}</h1>
+                <div class="cm-sub">${esc(C.categoria || '')}${cidade ? ' · ' + esc(cidade) : ''}</div>
+                <div class="cm-marcas">
+                  ${C.bairro ? `<span class="cm-marca">${esc(C.bairro)}</span>` : ''}
+                  ${C.status === 'claimada'
+                    ? '<span class="cm-marca" style="background:var(--green-soft);color:var(--green);border-color:transparent;">já está no PerFisio</span>'
+                    : '<span class="cm-marca">ficha ainda não assumida</span>'}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div class="cm-corpo">
+          <div>
+            <div class="cm-bloco">
+              <h2>O que temos sobre esta clínica</h2>
+              <div class="cm-linhas">
+                ${C.endereco ? `<div class="cm-linha">${ICO('local')}<span><b>Endereço</b>${esc(C.endereco)}</span></div>` : ''}
+                ${C.telefone ? `<div class="cm-linha">${ICO('telefone')}<span><b>Telefone</b>${esc(telBonito(C.telefone))}</span></div>` : ''}
+                ${C.site ? `<div class="cm-linha">${ICO('globo')}<span><b>Site</b><a href="${esc(C.site)}" target="_blank" rel="noopener nofollow">${esc(C.site)}</a></span></div>` : ''}
+                ${mapa ? `<div class="cm-linha">${ICO('marcador')}<span><b>No mapa</b><a href="${esc(mapa)}" target="_blank" rel="noopener nofollow">ver a localização</a></span></div>` : ''}
+              </div>
+              <p class="cm-nota">${ICO('aviso')} Estes dados vieram de listagens públicas na internet e podem estar
+                desatualizados — inclusive o nome. Quem assume a ficha corrige tudo na hora, e nada aqui é
+                publicado como avaliação ou recomendação do PerFisio.</p>
+            </div>
+          </div>
+
+          <aside class="cm-caixa" id="caixa"></aside>
+        </div>`;
+      desenharCaixa();
+    }
+
+    function desenharCaixa() {
+      const caixa = document.getElementById('caixa');
+      if (C.status === 'claimada') {
+        caixa.innerHTML = `
+          <h2>Esta clínica já está no PerFisio</h2>
+          <p class="ajuda">A ficha foi assumida e virou uma conta do sistema. Se é a sua e você perdeu o acesso,
+            entre com o seu e-mail ou fale com a gente.</p>
+          <a class="btn btn-primary" href="/login.html" style="margin-top:14px;">Entrar na minha conta</a>
+          <p class="cm-aviso"><a href="/fale-com-a-mari" style="color:var(--primary-dark);font-weight:700;">Falar com alguém do PerFisio</a></p>`;
+        return;
+      }
+      caixa.innerHTML = `
+        <h2>É a sua clínica?</h2>
+        <p class="ajuda">Assuma a ficha e ela vira a sua conta no PerFisio — com os dados que já temos
+          preenchidos, sem começar do zero.</p>
+        <ul class="cm-lista">
+          <li>${ICO('check')} Agenda, prontuário eletrônico e financeiro</li>
+          <li>${ICO('check')} Perfil público para quem procura fisioterapeuta na sua região</li>
+          <li>${ICO('check')} Grátis até 10 consultas por mês, sem cartão</li>
+        </ul>
+        <form class="form-claim" id="form">
+          <div><label for="kNome">Seu nome *</label><input type="text" id="kNome" autocomplete="name" required></div>
+          <div><label for="kEmail">E-mail *</label><input type="email" id="kEmail" autocomplete="email" required></div>
+          <div><label for="kTel">WhatsApp *</label><input type="tel" id="kTel" autocomplete="tel" placeholder="(11) 99999-9999" required></div>
+          <div><label for="kCargo">Seu papel na clínica</label><input type="text" id="kCargo" placeholder="Ex.: fisioterapeuta responsável, recepção, sócia"></div>
+          <div><label for="kObs">Algo a corrigir na ficha?</label><textarea id="kObs" placeholder="Nome errado, mudou de endereço, telefone novo..."></textarea></div>
+          <button class="btn btn-primary" type="submit" id="btnClaim">É a minha clínica</button>
+        </form>
+        <p class="cm-aviso">Sem cartão e sem compromisso. A conta só existe depois que você confirmar o e-mail.</p>`;
+      document.getElementById('form').addEventListener('submit', enviar);
+    }
+
+    async function enviar(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnClaim');
+      const val = id => document.getElementById(id).value.trim();
+      btn.disabled = true; btn.textContent = 'Enviando...';
+      try {
+        const r = await fetch(`/api/public/clinicas-mapa/${encodeURIComponent(SLUG)}/claim`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nome: val('kNome'), email: val('kEmail'), telefone: val('kTel'),
+            cargo: val('kCargo'), obs: val('kObs') }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.erro || 'Não consegui registrar o pedido');
+        pronto(d);
+      } catch (erro) {
+        App.toast(erro.message, 'error');
+        btn.disabled = false; btn.textContent = 'É a minha clínica';
+      }
+    }
+
+    function pronto(d) {
+      document.getElementById('caixa').innerHTML = `
+        <div class="cm-pronto">
+          ${ICO('confirmado')}
+          <h3>Ficha reservada para você</h3>
+          <p>Agora é só criar a conta: o nome, o telefone e o endereço da clínica já vão preenchidos.
+             Leva menos de dois minutos.</p>
+          <div class="cm-codigo">${esc(d.codigo)}</div>
+          <a class="btn btn-primary" href="${esc(d.cadastro)}" style="width:100%;justify-content:center;padding:13px;">Criar minha conta agora</a>
+          <p class="cm-aviso">Guardou o código? Dá para voltar depois por
+            <a href="${esc(d.cadastro)}" style="color:var(--primary-dark);font-weight:700;">este link</a>.
+            A equipe do PerFisio também recebeu seu pedido.</p>
+        </div>`;
+    }
+
+    (async function carregar() {
+      if (!C) {
+        try {
+          const r = await fetch('/api/public/clinicas-mapa/' + encodeURIComponent(SLUG));
+          if (!r.ok) throw new Error('não achei');
+          C = await r.json();
+        } catch (e) {
+          pagina.innerHTML = `<section class="cm-topo"><div class="dentro" style="padding:40px 0 60px;text-align:center;">
+            <b style="display:block;color:var(--ink);font-size:1.1rem;margin-bottom:8px;">Clínica não encontrada</b>
+            <span style="color:var(--text-soft);">Ela pode ter saído da lista.
+              <a href="/clinicas" style="color:var(--primary-dark);font-weight:700;">Ver todas as clínicas</a>.</span>
+          </div></section>`;
+          return;
+        }
+      }
+      desenhar();
+    })();
+  </script>
+  <script src="/assets/js/indicacao.js?v=1"></script>
+  <script src="/assets/js/logo.js?v=4"></script>
+  <script src="/assets/js/menu.js?v=3"></script>
+</body>
+</html>
