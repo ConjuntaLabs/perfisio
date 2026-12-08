@@ -33,6 +33,22 @@
     .as-nota { margin-top: 10px; font-size: .78rem; }
     @media (max-width: 1100px) { .as-grade { grid-template-columns: 1fr; } }
 
+    .cr-board { display: grid; grid-template-columns: repeat(5, minmax(210px, 1fr)); gap: 12px; padding: 4px 16px 18px; overflow-x: auto; }
+    .cr-col { background: var(--bg); border-radius: 12px; padding: 10px; min-width: 210px; }
+    .cr-col > h4 { font-size: .76rem; font-weight: 800; text-transform: uppercase; letter-spacing: .6px;
+      color: var(--text-soft); display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+    .cr-col > h4 span { background: #fff; border-radius: 99px; padding: 1px 7px; font-size: .72rem; color: var(--ink); }
+    .cr-card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; margin-bottom: 8px; }
+    .cr-card b { font-size: .84rem; color: var(--ink); display: block; line-height: 1.35; }
+    .cr-card .onde { font-size: .72rem; color: var(--text-soft); margin-top: 2px; }
+    .cr-card .quem { font-size: .76rem; color: var(--text); margin-top: 7px; line-height: 1.5; }
+    .cr-card .reuniao { font-size: .74rem; font-weight: 700; color: var(--primary-dark); margin-top: 7px;
+      display: flex; align-items: center; gap: 5px; }
+    .cr-card .acoes { display: flex; gap: 6px; margin-top: 9px; align-items: center; }
+    .cr-card select { flex: 1; font-size: .74rem; padding: 5px 6px; border: 1px solid var(--line);
+      border-radius: 7px; font-family: inherit; background: #fff; }
+    .cr-card .nota { font-size: .73rem; color: var(--text-soft); font-style: italic; margin-top: 7px; }
+    .cr-vazio { font-size: .76rem; color: var(--text-soft); text-align: center; padding: 14px 6px; }
   </style>
 </head>
 <body>
@@ -68,7 +84,11 @@
         <div class="nav-label">Marketing</div>
         <a class="nav-item" data-sec="social" onclick="irSecao('social')"><span class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#celular"></use></svg></span>Posts · Aprovações</a>
         <a class="nav-item" data-sec="assinatura" onclick="irSecao('assinatura')"><span class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#email"></use></svg></span>Assinatura de e-mail</a>
-        <a class="nav-item" data-sec="demos" onclick="irSecao('demos')"><span class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#camera"></use></svg></span>Conversas da Mari</a>
+        <a class="nav-item" data-sec="demos" onclick="irSecao('demos')"><span class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#camera"></use></svg></span>Conversas marcadas</a>
+        <a class="nav-item" data-sec="crm" onclick="irSecao('crm')"><span class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#alvo"></use></svg></span>CRM comercial</a>
+        <a class="nav-item" data-sec="mapa" onclick="irSecao('mapa')"><span class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#marcador"></use></svg></span>Clínicas do mapa</a>
+        <a class="nav-item" data-sec="apresentadores" onclick="irSecao('apresentadores')"><span class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#aperto"></use></svg></span>Quem apresenta</a>
+        <a class="nav-item" data-sec="comissoes" onclick="irSecao('comissoes')"><span class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#porcento"></use></svg></span>Comissões</a>
         <div class="nav-label">Loja</div>
         <a class="nav-item" data-sec="produtos" onclick="irSecao('produtos')"><span class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#loja"></use></svg></span>Produtos</a>
         <a class="nav-item" data-sec="pedidos" onclick="irSecao('pedidos')"><span class="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#carrinho"></use></svg></span>Pedidos</a>
@@ -93,7 +113,7 @@
           <div class="subtitle" id="secSub">Métricas de toda a plataforma</div>
         </div>
         <div class="spacer"></div>
-        <button class="btn btn-primary btn-sm" onclick="abrirNovaClinica()">+ Nova clínica</button>
+        <button class="btn btn-primary btn-sm" id="btnTopo" onclick="abrirNovaClinica()">+ Nova clínica</button>
       </header>
       <div class="content">
 
@@ -272,8 +292,165 @@
             </div>
             <div class="table-wrap" style="padding-top:8px;">
               <table class="data">
-                <thead><tr><th>Quando</th><th>Fisioterapeuta</th><th>Contato</th><th>Quer ver</th><th>Situação</th></tr></thead>
-                <tbody id="demoRows"><tr><td colspan="5" class="empty">Carregando...</td></tr></tbody>
+                <thead><tr><th>Quando</th><th>Com quem</th><th>Fisioterapeuta</th><th>Contato</th><th>Quer ver</th><th>Situação</th></tr></thead>
+                <tbody id="demoRows"><tr><td colspan="6" class="empty">Carregando...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- CRM COMERCIAL -->
+        <div data-sec-panel="crm" style="display:none;">
+          <div class="stats-grid" style="grid-template-columns:repeat(4,1fr);">
+            <div class="stat-card">
+              <div class="s-top"><span class="s-label">Reuniões marcadas</span><div class="s-ico" style="background:var(--blue-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg></div></div>
+              <div class="s-value" id="crReunioes">—</div><div class="s-delta"><span class="muted" id="crProxima"></span></div>
+            </div>
+            <div class="stat-card">
+              <div class="s-top"><span class="s-label">Apresentações feitas</span><div class="s-ico" style="background:var(--primary-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#camera"></use></svg></div></div>
+              <div class="s-value" id="crFeitas">—</div><div class="s-delta"><span class="muted">conversas já realizadas</span></div>
+            </div>
+            <div class="stat-card">
+              <div class="s-top"><span class="s-label">Clientes fechados</span><div class="s-ico" style="background:var(--green-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#aperto"></use></svg></div></div>
+              <div class="s-value" id="crClientes">—</div><div class="s-delta"><span class="muted" id="crConversao"></span></div>
+            </div>
+            <div class="stat-card">
+              <div class="s-top"><span class="s-label">No funil</span><div class="s-ico" style="background:var(--amber-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#alvo"></use></svg></div></div>
+              <div class="s-value" id="crFunil">—</div><div class="s-delta"><span class="muted">fichas em movimento</span></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Próximas reuniões</h3>
+              <span style="font-size:.78rem;color:var(--text-soft);" id="crAgendaSub"></span>
+            </div>
+            <div class="table-wrap" style="padding-top:8px;">
+              <table class="data">
+                <thead><tr><th>Quando</th><th>Com quem</th><th>Clínica</th><th>Contato</th><th>Situação</th></tr></thead>
+                <tbody id="crAgenda"><tr><td colspan="5" class="empty">Carregando...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:18px;">
+            <div class="card-header">
+              <h3>Funil</h3>
+              <input type="search" id="crBusca" placeholder="Clínica, cidade ou pessoa" style="font-size:.82rem;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-family:inherit;width:220px;">
+            </div>
+            <div style="padding:0 16px 10px;font-size:.82rem;color:var(--text-soft);line-height:1.6;">
+              A ficha anda sozinha quando a clínica pede o claim, marca conversa ou termina o cadastro.
+              O resto é você que move — e cada card guarda uma anotação.
+            </div>
+            <div id="crBoard" class="cr-board"><div class="empty">Carregando...</div></div>
+          </div>
+        </div>
+
+        <!-- CLÍNICAS DO MAPA -->
+        <div data-sec-panel="mapa" style="display:none;">
+          <div class="stats-grid" style="grid-template-columns:repeat(4,1fr);">
+            <div class="stat-card">
+              <div class="s-top"><span class="s-label">No diretório</span><div class="s-ico" style="background:var(--blue-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#marcador"></use></svg></div></div>
+              <div class="s-value" id="mpTotal">—</div><div class="s-delta"><span class="muted" id="mpTotalSub"></span></div>
+            </div>
+            <div class="stat-card">
+              <div class="s-top"><span class="s-label">Pedidos de claim</span><div class="s-ico" style="background:var(--amber-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#mao"></use></svg></div></div>
+              <div class="s-value" id="mpPendentes">—</div><div class="s-delta"><span class="muted">esperando virar conta</span></div>
+            </div>
+            <div class="stat-card">
+              <div class="s-top"><span class="s-label">Viraram cliente</span><div class="s-ico" style="background:var(--green-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#confirmado"></use></svg></div></div>
+              <div class="s-value" id="mpClaimadas">—</div><div class="s-delta"><span class="muted">fichas assumidas</span></div>
+            </div>
+            <div class="stat-card">
+              <div class="s-top"><span class="s-label">Top estado</span><div class="s-ico" style="background:var(--primary-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#local"></use></svg></div></div>
+              <div class="s-value" id="mpUf" style="font-size:1.2rem;">—</div><div class="s-delta"><span class="muted" id="mpUfSub"></span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Diretório e pedidos</h3>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <input type="search" id="mpBusca" placeholder="Nome, cidade ou e-mail" style="font-size:.82rem;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-family:inherit;width:200px;">
+                <select id="mpFiltro" style="font-size:.82rem;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-family:inherit;">
+                  <option value="claim_pendente" selected>Pedidos de claim</option>
+                  <option value="claimada">Assumidas</option>
+                  <option value="nova">Ainda sem dono</option>
+                  <option value="oculta">Ocultas</option>
+                  <option value="">Todas</option>
+                </select>
+                <a class="btn btn-ghost btn-sm" href="/clinicas" target="_blank">
+                  <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#externo"></use></svg> Ver a página</a>
+              </div>
+            </div>
+            <div style="padding:0 16px 10px;font-size:.82rem;color:var(--text-soft);line-height:1.6;">
+              As fichas vêm de listagens públicas e não são contas: viram conta quando alguém assume e completa
+              o cadastro. A página fica fora do índice do Google por padrão — para abrir, defina
+              <code>CLINICAS_MAPA_INDEXAR=1</code> no Dokploy.
+            </div>
+            <div class="table-wrap" style="padding-top:8px;">
+              <table class="data">
+                <thead><tr><th>Clínica</th><th>Onde</th><th>Quem pediu</th><th>Situação</th><th></th></tr></thead>
+                <tbody id="mapaRows"><tr><td colspan="5" class="empty">Carregando...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- QUEM APRESENTA -->
+        <div data-sec-panel="apresentadores" style="display:none;">
+          <div class="card">
+            <div class="card-header">
+              <h3>Quem apresenta o PerFisio</h3>
+              <button class="btn btn-primary btn-sm" onclick="abrirApres()">+ Nova pessoa</button>
+            </div>
+            <div style="padding:0 16px 10px;font-size:.82rem;color:var(--text-soft);line-height:1.6;">
+              Cada pessoa ganha uma página igual à da Mari em <code>/fale-com/&lt;endereço&gt;</code>, com agenda
+              própria. Quem criar conta vindo daquele link fica ligado a ela, e cada mês pago vira comissão.
+              O link privado de acompanhamento é pessoal — mande só para quem apresenta.
+            </div>
+            <div class="table-wrap" style="padding-top:8px;">
+              <table class="data">
+                <thead><tr><th>Pessoa</th><th>Página</th><th>Conversas</th><th>Indicadas</th><th>Comissão</th><th>A pagar</th><th></th></tr></thead>
+                <tbody id="apresRows"><tr><td colspan="7" class="empty">Carregando...</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- COMISSÕES -->
+        <div data-sec-panel="comissoes" style="display:none;">
+          <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);">
+            <div class="stat-card">
+              <div class="s-top"><span class="s-label">A pagar</span><div class="s-ico" style="background:var(--amber-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#ampulheta"></use></svg></div></div>
+              <div class="s-value" id="coAPagar">—</div><div class="s-delta"><span class="muted" id="coAPagarSub"></span></div>
+            </div>
+            <div class="stat-card">
+              <div class="s-top"><span class="s-label">Já pago</span><div class="s-ico" style="background:var(--green-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#dinheiro"></use></svg></div></div>
+              <div class="s-value" id="coPago">—</div><div class="s-delta"><span class="muted" id="coPagoSub"></span></div>
+            </div>
+            <div class="stat-card">
+              <div class="s-top"><span class="s-label">Base do mês</span><div class="s-ico" style="background:var(--blue-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#grafico"></use></svg></div></div>
+              <div class="s-value" id="coBase">—</div><div class="s-delta"><span class="muted">faturado pelas clínicas indicadas</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Comissões</h3>
+              <select id="coFiltro" onchange="carregarComissoes()" style="font-size:.82rem;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-family:inherit;">
+                <option value="">Todas</option>
+                <option value="a_pagar" selected>A pagar</option>
+                <option value="paga">Pagas</option>
+                <option value="cancelada">Canceladas</option>
+              </select>
+            </div>
+            <div style="padding:0 16px 10px;font-size:.82rem;color:var(--text-soft);line-height:1.6;">
+              Cada linha é uma fatura paga na Stripe por uma clínica indicada. A comissão nasce sozinha quando
+              o pagamento entra — aqui você só marca o que já repassou.
+            </div>
+            <div class="table-wrap" style="padding-top:8px;">
+              <table class="data">
+                <thead><tr><th>Quando</th><th>Quem apresentou</th><th>Clínica</th><th style="text-align:right;">Pagou</th><th style="text-align:right;">Comissão</th><th>Situação</th></tr></thead>
+                <tbody id="comissaoRows"><tr><td colspan="6" class="empty">Carregando...</td></tr></tbody>
               </table>
             </div>
           </div>
@@ -338,6 +515,56 @@
   </div>
 
   <!-- MODAL PRODUTO DA LOJA -->
+  <!-- QUEM APRESENTA -->
+  <div class="modal-overlay" id="mApres">
+    <div class="modal wide">
+      <div class="modal-head">
+        <h3 id="apTitulo">Nova pessoa</h3>
+        <button class="close" onclick="App.closeModal('mApres')">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="field"><label>Nome *</label><input type="text" id="apNome" placeholder="Ex.: Mariane"></div>
+          <div class="field"><label>Endereço da página</label><input type="text" id="apSlug" placeholder="mariane">
+            <div style="font-size:.74rem;color:var(--text-soft);margin-top:4px;">perfisio.com.br/fale-com/<b id="apSlugPreview">…</b></div></div>
+          <div class="field"><label>Como falar dela(e)</label>
+            <select id="apArtigo"><option value="a">a Mariane</option><option value="o">o Thiago</option></select></div>
+          <div class="field"><label>Papel (aparece na página)</label><input type="text" id="apPapel" placeholder="fisioterapeuta, consultor comercial..."></div>
+          <div class="field"><label>E-mail *</label><input type="email" id="apEmail" placeholder="recebe o aviso de cada conversa marcada"></div>
+          <div class="field"><label>WhatsApp</label><input type="tel" id="apWhats" placeholder="(53) 99999-9999"></div>
+          <div class="field full">
+            <div class="check-row"><input type="checkbox" id="apFisio"><label for="apFisio" style="margin:0;font-weight:500;">É fisioterapeuta (a página diz "fisioterapeuta, como você")</label></div>
+          </div>
+          <div class="field full"><label>Chamada da página</label>
+            <input type="text" id="apChamada" placeholder="Em branco, a página monta sozinha: “Quem vai te mostrar o PerFisio é a Mariane…”"></div>
+          <div class="field full"><label>Texto de apoio</label><textarea id="apLead" style="min-height:70px;" placeholder="Em branco, usa o texto padrão da apresentação."></textarea></div>
+          <div class="field full"><label>Frase dela(e) (vira citação no cartão)</label><textarea id="apFrase" style="min-height:60px;"></textarea></div>
+          <div class="field"><label>Foto (URL)</label><input type="url" id="apFoto" placeholder="ou solte assets/img/&lt;endereço&gt;.jpg"></div>
+          <div class="field"><label>Vídeo no YouTube (id)</label><input type="text" id="apVideo" placeholder="Ex.: eIho2S0ZahI"></div>
+
+          <div class="field"><label>Duração (min)</label><input type="number" id="apDuracao" min="10" max="180" step="5" value="30"></div>
+          <div class="field"><label>Antecedência (h)</label><input type="number" id="apAntecedencia" min="0" max="72" step="1" value="3"></div>
+          <div class="field"><label>Agenda aberta por (dias)</label><input type="number" id="apJanela" min="1" max="365" step="1" value="60"></div>
+          <div class="field"><label>Dias da semana</label><input type="text" id="apDias" placeholder="1,2,3,4,5" value="1,2,3,4,5">
+            <div style="font-size:.74rem;color:var(--text-soft);margin-top:4px;">0 = domingo … 6 = sábado</div></div>
+          <div class="field full"><label>Horários</label>
+            <textarea id="apHoras" style="min-height:60px;" placeholder="09:00 09:30 10:00 ..."></textarea></div>
+
+          <div class="field"><label>Comissão (%)</label><input type="number" id="apComissao" min="0" max="100" step="0.5" value="20"></div>
+          <div class="field"><label>Por quantos meses</label><input type="number" id="apMeses" min="0" step="1" value="12">
+            <div style="font-size:.74rem;color:var(--text-soft);margin-top:4px;">0 = enquanto a clínica for cliente</div></div>
+          <div class="check-row"><input type="checkbox" id="apAtivo" checked><label for="apAtivo" style="margin:0;font-weight:500;">Página no ar</label></div>
+        </div>
+        <div id="apLinks" style="display:none;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:.84rem;line-height:1.8;">
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" onclick="App.closeModal('mApres')">Cancelar</button>
+        <button class="btn btn-primary" id="btnAp" onclick="salvarApres()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="mProduto">
     <div class="modal wide">
       <div class="modal-head">
@@ -498,7 +725,11 @@
       fisios: ['Profissionais', 'Fisioterapeutas de todas as clínicas'],
       social: ['Posts · Aprovações', 'Conteúdo para as redes das clínicas'],
       assinatura: ['Assinatura de e-mail', 'A mesma cara em toda mensagem que sai da equipe'],
-      demos: ['Conversas da Mari', 'Apresentações marcadas em /fale-com-a-mari'],
+      demos: ['Conversas marcadas', 'Apresentações ao vivo, de todas as páginas'],
+      crm: ['CRM comercial', 'Do primeiro contato ao contrato fechado'],
+      mapa: ['Clínicas do mapa', 'Diretório importado e quem pediu para assumir a ficha'],
+      apresentadores: ['Quem apresenta', 'Cada pessoa tem página, agenda e link próprios'],
+      comissoes: ['Comissões', 'O que cada indicação gerou, mês a mês'],
       produtos: ['Produtos da loja', 'Catálogo único — quem usa o PerFisio tem 5% em todo pedido'],
       pedidos: ['Pedidos da loja', 'Pedidos do site e dos painéis das clínicas'],
     };
@@ -507,6 +738,16 @@
       document.querySelectorAll('[data-sec-panel]').forEach(p => p.style.display = p.dataset.secPanel === sec ? '' : 'none');
       document.getElementById('secTitulo').textContent = SECOES[sec][0];
       document.getElementById('secSub').textContent = SECOES[sec][1];
+      // o botão do topo é o da seção aberta — em "Quem apresenta" ele cria pessoa, não clínica
+      const botao = document.getElementById('btnTopo');
+      const DO_TOPO = {
+        clinicas: ['+ Nova clínica', abrirNovaClinica],
+        apresentadores: ['+ Nova pessoa', () => abrirApres()],
+        produtos: ['+ Produto', () => abrirProduto()],
+      };
+      const acao = DO_TOPO[sec];
+      botao.style.display = acao ? '' : 'none';
+      if (acao) { botao.textContent = acao[0]; botao.onclick = acao[1]; }
     }
 
     function erro(msg) {
@@ -573,7 +814,11 @@
       renderClinicas();
       carregarFisios();
       carregarSocial();
-      carregarDemos().catch(e => console.error('conversas da Mari:', e.message));
+      carregarDemos().catch(e => console.error('conversas marcadas:', e.message));
+      carregarApresentadores().catch(e => console.error('quem apresenta:', e.message));
+      carregarMapa().catch(e => console.error('clínicas do mapa:', e.message));
+      carregarCrm().catch(e => console.error('CRM:', e.message));
+      carregarComissoes().catch(e => console.error('comissões:', e.message));
       carregarProdutos().catch(e => console.error('loja (produtos):', e.message));
       carregarPedidos().catch(e => console.error('loja (pedidos):', e.message));
       const opts = clinicas.filter(c => c.ativa).map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
@@ -1341,6 +1586,299 @@
     /* ---------- conversas da Mari (/fale-com-a-mari) ---------- */
     const ST_DEMO = ['marcada', 'confirmada', 'feita', 'faltou', 'cancelada'];
 
+
+
+
+    /* ================= CRM COMERCIAL ================= */
+    const ETAPAS_CRM = [
+      ['contato', 'Pediu o claim'],
+      ['apresentacao', 'Apresentação'],
+      ['proposta', 'Proposta'],
+      ['cliente', 'Cliente'],
+      ['perdida', 'Não foi'],
+    ];
+    let CRM = null;
+
+    async function carregarCrm() {
+      const q = document.getElementById('crBusca').value.trim();
+      CRM = await PF.api('/api/admin/crm' + (q ? '?q=' + encodeURIComponent(q) : ''));
+      const n = e => (CRM.por_etapa.find(x => x.funil === e) || { n: 0 }).n;
+
+      document.getElementById('crReunioes').textContent = CRM.agenda.length;
+      const prox = CRM.agenda[0];
+      document.getElementById('crProxima').textContent = prox
+        ? `próxima ${PF.fmtData(prox.data)}, ${prox.hora}` : 'nenhuma à frente';
+      document.getElementById('crFeitas').textContent = CRM.feitas;
+      document.getElementById('crClientes').textContent = n('cliente');
+      const emJogo = n('contato') + n('apresentacao') + n('proposta') + n('cliente');
+      document.getElementById('crConversao').textContent = emJogo
+        ? `${Math.round(n('cliente') / emJogo * 100)}% de quem entrou no funil` : '';
+      document.getElementById('crFunil').textContent = n('contato') + n('apresentacao') + n('proposta');
+
+      document.getElementById('crAgendaSub').textContent = CRM.agenda.length
+        ? `${CRM.agenda.length} na agenda` : '';
+      document.getElementById('crAgenda').innerHTML = CRM.agenda.map(d => {
+        const zap = String(d.whatsapp || '').replace(/\D/g, '');
+        return `<tr>
+          <td><b>${PF.fmtData(d.data)}</b> · ${esc(d.hora)}</td>
+          <td style="font-weight:600;">${esc(d.apresentador || '—')}</td>
+          <td>${d.clinica_nome
+            ? `<a href="/clinicas/${esc(d.slug)}" target="_blank" style="color:var(--primary-dark);font-weight:600;">${esc(d.clinica_nome)}</a>
+               <div class="p-sub" style="font-size:.72rem;color:var(--text-soft);">${esc(String(d.cidade || '').replace('/', ' - '))}</div>`
+            : '<span style="color:var(--text-soft);">veio da página de apresentação</span>'}</td>
+          <td style="font-size:.8rem;line-height:1.6;"><b>${esc(d.nome)}</b><br>
+            <a href="mailto:${esc(d.email)}" style="color:var(--primary-dark);">${esc(d.email)}</a>
+            ${zap ? `· <a href="https://wa.me/55${zap}" target="_blank" style="color:var(--primary-dark);">${esc(d.whatsapp)}</a>` : ''}</td>
+          <td><span class="badge ${d.status === 'confirmada' ? 'green' : 'blue'}">${esc(d.status)}</span></td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="5" class="empty">Nenhuma reunião marcada.</td></tr>';
+
+      document.getElementById('crBoard').innerHTML = ETAPAS_CRM.map(([etapa, titulo]) => {
+        const cards = CRM.cards.filter(c => c.funil === etapa);
+        return `<div class="cr-col">
+          <h4>${esc(titulo)} <span>${cards.length}</span></h4>
+          ${cards.map(cardCrm).join('') || '<div class="cr-vazio">vazio</div>'}
+        </div>`;
+      }).join('');
+    }
+
+    function cardCrm(c) {
+      const zap = String(c.claim_telefone || '').replace(/\D/g, '');
+      return `<div class="cr-card">
+        <b>${esc(c.nome)}</b>
+        <div class="onde">${esc(String(c.cidade || '').replace('/', ' - '))}</div>
+        ${c.claim_nome ? `<div class="quem">${esc(c.claim_nome)}${c.claim_cargo ? ` · ${esc(c.claim_cargo)}` : ''}<br>
+          <a href="mailto:${esc(c.claim_email)}" style="color:var(--primary-dark);">${esc(c.claim_email || '')}</a>
+          ${zap ? `<br><a href="https://wa.me/55${zap}" target="_blank" style="color:var(--primary-dark);">${esc(c.claim_telefone)}</a>` : ''}</div>` : ''}
+        ${c.demo_data ? `<div class="reuniao">${ICO('agenda')} ${PF.fmtData(c.demo_data)} ${esc(c.demo_hora || '')}
+          ${c.demo_apresentador ? '· ' + esc(c.demo_apresentador) : ''}</div>` : ''}
+        ${c.clinica_nome ? `<div class="reuniao" style="color:var(--green);">${ICO('confirmado')} conta criada</div>` : ''}
+        ${c.obs ? `<div class="nota">${esc(c.obs)}</div>` : ''}
+        <div class="acoes">
+          <select onchange="moverCrm('${c.id}', this.value)">
+            ${ETAPAS_CRM.map(([e, rotulo]) => `<option value="${e}"${e === c.funil ? ' selected' : ''}>${rotulo}</option>`).join('')}
+          </select>
+          <button class="btn btn-ghost btn-sm" onclick="anotarCrm('${c.id}')" title="Anotação">${ICO('editar')}</button>
+          <a class="btn btn-ghost btn-sm" href="/clinicas/${esc(c.slug)}" target="_blank" title="Ver a ficha">${ICO('externo')}</a>
+        </div>
+      </div>`;
+    }
+
+    async function moverCrm(id, funil) {
+      try { await PF.api('/api/admin/crm/' + id, { method: 'PUT', body: { funil } });
+        App.toast('Card movido'); await carregarCrm(); }
+      catch (e) { App.toast(e.message, 'error'); await carregarCrm(); }
+    }
+
+    async function anotarCrm(id) {
+      const card = CRM.cards.find(c => c.id === id);
+      const obs = prompt(`Anotação sobre ${card.nome}:`, card.obs || '');
+      if (obs === null) return;
+      try { await PF.api('/api/admin/crm/' + id, { method: 'PUT', body: { obs } });
+        App.toast('Anotado'); await carregarCrm(); }
+      catch (e) { App.toast(e.message, 'error'); }
+    }
+
+    let timerCrm = null;
+    document.getElementById('crBusca').addEventListener('input', () => {
+      clearTimeout(timerCrm); timerCrm = setTimeout(() => carregarCrm(), 350);
+    });
+
+    /* ================= CLÍNICAS DO MAPA ================= */
+    const ST_MAPA = { nova: ['gray', 'sem dono'], claim_pendente: ['amber', 'claim pedido'],
+      claimada: ['green', 'assumida'], oculta: ['gray', 'oculta'] };
+
+    async function carregarMapa() {
+      const status = document.getElementById('mpFiltro').value;
+      const q = document.getElementById('mpBusca').value.trim();
+      const d = await PF.api('/api/admin/clinicas-mapa?limite=200'
+        + (status ? '&status=' + status : '') + (q ? '&q=' + encodeURIComponent(q) : ''));
+      const n = s => (d.numeros.find(x => x.status === s) || { n: 0 }).n;
+      const total = d.numeros.reduce((s, x) => s + x.n, 0);
+      document.getElementById('mpTotal').textContent = total.toLocaleString('pt-BR');
+      document.getElementById('mpTotalSub').textContent = `${n('nova').toLocaleString('pt-BR')} ainda sem dono`;
+      document.getElementById('mpPendentes').textContent = n('claim_pendente');
+      document.getElementById('mpClaimadas').textContent = n('claimada');
+      const topo = d.por_uf[0];
+      document.getElementById('mpUf').textContent = topo ? topo.uf : '—';
+      document.getElementById('mpUfSub').textContent = topo ? `${topo.n.toLocaleString('pt-BR')} fichas` : '';
+
+      document.getElementById('mapaRows').innerHTML = d.clinicas.map(c => {
+        const [cor, rotulo] = ST_MAPA[c.status] || ['gray', c.status];
+        const zap = String(c.claim_telefone || '').replace(/\D/g, '');
+        return `<tr>
+          <td><div class="p-name" style="font-weight:700;">${esc(c.nome)}</div>
+            <div class="p-sub" style="font-size:.73rem;color:var(--text-soft);">${esc(c.categoria || '')}</div></td>
+          <td style="font-size:.82rem;">${esc(String(c.cidade || '').replace('/', ' - '))}
+            <div class="p-sub" style="font-size:.72rem;color:var(--text-soft);">${esc(c.bairro || '')}</div></td>
+          <td style="font-size:.8rem;line-height:1.6;">
+            ${c.claim_nome ? `<b>${esc(c.claim_nome)}</b>${c.claim_cargo ? ` · ${esc(c.claim_cargo)}` : ''}<br>
+              <a href="mailto:${esc(c.claim_email)}" style="color:var(--primary-dark);">${esc(c.claim_email)}</a>
+              ${zap ? `· <a href="https://wa.me/55${zap}" target="_blank" style="color:var(--primary-dark);">${esc(c.claim_telefone)}</a>` : ''}
+              ${c.claim_obs ? `<br><em style="color:var(--text-soft);">${esc(c.claim_obs)}</em>` : ''}`
+            : '<span style="color:var(--text-soft);">—</span>'}</td>
+          <td><span class="badge ${cor}">${rotulo}</span>
+            ${c.clinica_nome ? `<div class="p-sub" style="font-size:.72rem;color:var(--text-soft);">${esc(c.clinica_nome)}</div>` : ''}</td>
+          <td style="text-align:right;white-space:nowrap;">
+            <a class="btn btn-ghost btn-sm" href="/clinicas/${esc(c.slug)}" target="_blank" title="Ver a ficha">${ICO('externo')}</a>
+            ${c.status !== 'claimada' ? `<button class="btn btn-ghost btn-sm" onclick="mudarMapa('${c.id}', '${c.status === 'oculta' ? 'nova' : 'oculta'}')">${c.status === 'oculta' ? 'Mostrar' : 'Ocultar'}</button>` : ''}
+          </td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="5" class="empty">Nada nesta situação.</td></tr>';
+    }
+
+    async function mudarMapa(id, status) {
+      try { await PF.api('/api/admin/clinicas-mapa/' + id, { method: 'PUT', body: { status } });
+        App.toast('Ficha atualizada'); await carregarMapa(); }
+      catch (e) { App.toast(e.message, 'error'); }
+    }
+    document.getElementById('mpFiltro').addEventListener('change', () => carregarMapa());
+    let timerMapa = null;
+    document.getElementById('mpBusca').addEventListener('input', () => {
+      clearTimeout(timerMapa); timerMapa = setTimeout(() => carregarMapa(), 350);
+    });
+
+    /* ================= QUEM APRESENTA E COMISSÕES ================= */
+    let APRES = [], apresEdit = null;
+    const reais = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 });
+    const ICO = n => `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#${n}"></use></svg>`;
+
+    async function carregarApresentadores() {
+      const d = await PF.api('/api/admin/apresentadores');
+      APRES = d.apresentadores;
+      document.getElementById('apresRows').innerHTML = APRES.map(a => `
+        <tr>
+          <td><div class="p-name" style="font-weight:700;">${esc(a.nome)}</div>
+            <div class="p-sub" style="font-size:.74rem;color:var(--text-soft);">
+              ${esc(a.papel || (a.fisioterapeuta ? 'fisioterapeuta' : 'comercial'))}${a.ativo ? '' : ' · página fora do ar'}</div></td>
+          <td style="font-size:.8rem;">
+            <a href="/fale-com/${esc(a.slug)}" target="_blank" style="color:var(--primary-dark);font-weight:600;">/fale-com/${esc(a.slug)}</a><br>
+            <a href="/meus-resultados/${esc(a.chave)}" target="_blank" style="color:var(--text-soft);font-size:.74rem;">painel dela(e)</a></td>
+          <td>${a.conversas}<div class="p-sub" style="font-size:.72rem;color:var(--text-soft);">${a.conversas_feitas} feitas</div></td>
+          <td>${a.indicadas}<div class="p-sub" style="font-size:.72rem;color:var(--text-soft);">${a.assinantes} assinando</div></td>
+          <td>${a.comissao}%<div class="p-sub" style="font-size:.72rem;color:var(--text-soft);">${a.comissao_meses ? a.comissao_meses + ' meses' : 'sem prazo'}</div></td>
+          <td style="font-weight:700;">${reais(a.a_pagar)}<div class="p-sub" style="font-size:.72rem;color:var(--text-soft);font-weight:500;">${reais(a.pago)} pago</div></td>
+          <td style="text-align:right;white-space:nowrap;">
+            <button class="btn btn-ghost btn-sm" onclick="abrirApres('${a.id}')">Editar</button>
+            <button class="btn btn-ghost btn-sm" onclick="copiarLink('${esc(a.slug)}')" title="Copiar o link de indicação">${ICO('copiar')}</button>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="7" class="empty">Ninguém cadastrado ainda.</td></tr>';
+    }
+
+    function copiarLink(slug) {
+      navigator.clipboard.writeText(`${location.origin}/fale-com/${slug}`)
+        .then(() => App.toast('Link copiado')).catch(() => App.toast('Não consegui copiar', 'error'));
+    }
+
+    function abrirApres(id) {
+      apresEdit = id ? APRES.find(a => a.id === id) : null;
+      const a = apresEdit || {};
+      document.getElementById('apTitulo').textContent = apresEdit ? `Editar ${a.nome}` : 'Nova pessoa';
+      const v = (campo, valor) => { document.getElementById(campo).value = valor == null ? '' : valor; };
+      v('apNome', a.nome); v('apSlug', a.slug); v('apPapel', a.papel); v('apEmail', a.email);
+      v('apWhats', a.whatsapp); v('apChamada', a.chamada); v('apLead', a.lead); v('apFrase', a.frase);
+      v('apFoto', a.foto_url); v('apVideo', a.video_youtube);
+      v('apDuracao', a.duracao || 30); v('apAntecedencia', a.antecedencia == null ? 3 : a.antecedencia);
+      v('apJanela', a.janela || 60); v('apDias', (a.dias || [1, 2, 3, 4, 5]).join(','));
+      v('apHoras', (a.horas || ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
+        '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30']).join(' '));
+      v('apComissao', a.comissao == null ? 20 : a.comissao);
+      v('apMeses', a.comissao_meses == null ? 12 : a.comissao_meses);
+      document.getElementById('apArtigo').value = a.artigo || 'a';
+      document.getElementById('apFisio').checked = !!a.fisioterapeuta;
+      document.getElementById('apAtivo').checked = apresEdit ? !!a.ativo : true;
+      document.getElementById('apSlugPreview').textContent = a.slug || '…';
+      const links = document.getElementById('apLinks');
+      links.style.display = apresEdit ? '' : 'none';
+      if (apresEdit) {
+        links.innerHTML = `
+          <b style="color:var(--ink);">Links desta pessoa</b><br>
+          Página pública: <a href="/fale-com/${esc(a.slug)}" target="_blank" style="color:var(--primary-dark);font-weight:600;">${location.origin}/fale-com/${esc(a.slug)}</a><br>
+          Painel privado: <a href="/meus-resultados/${esc(a.chave)}" target="_blank" style="color:var(--primary-dark);font-weight:600;">${location.origin}/meus-resultados/${esc(a.chave)}</a>
+          <div style="color:var(--text-soft);font-size:.78rem;margin-top:6px;">O painel mostra conversas, clínicas indicadas e comissões. Mande só para ela(e).</div>`;
+      }
+      App.openModal('mApres');
+    }
+
+    document.getElementById('apNome').addEventListener('input', e => {
+      if (apresEdit) return;
+      const slug = document.getElementById('apSlug');
+      if (!slug.dataset.tocado) {
+        slug.value = e.target.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        document.getElementById('apSlugPreview').textContent = slug.value || '…';
+      }
+    });
+    document.getElementById('apSlug').addEventListener('input', e => {
+      e.target.dataset.tocado = '1';
+      document.getElementById('apSlugPreview').textContent = e.target.value || '…';
+    });
+
+    async function salvarApres() {
+      const btn = document.getElementById('btnAp');
+      const val = id => document.getElementById(id).value.trim();
+      const corpo = {
+        nome: val('apNome'), slug: val('apSlug'), artigo: document.getElementById('apArtigo').value,
+        papel: val('apPapel'), email: val('apEmail'), whatsapp: val('apWhats'),
+        fisioterapeuta: document.getElementById('apFisio').checked,
+        chamada: val('apChamada'), lead: val('apLead'), frase: val('apFrase'),
+        foto_url: val('apFoto'), video_youtube: val('apVideo'),
+        duracao: val('apDuracao'), antecedencia: val('apAntecedencia'), janela: val('apJanela'),
+        dias: val('apDias'), horas: val('apHoras'),
+        comissao: val('apComissao'), comissao_meses: val('apMeses'),
+        ativo: document.getElementById('apAtivo').checked,
+      };
+      if (corpo.nome.length < 2) { App.toast('Informe o nome', 'error'); return; }
+      if (!corpo.email) { App.toast('Informe o e-mail que recebe os avisos', 'error'); return; }
+      btn.disabled = true; btn.textContent = 'Salvando...';
+      try {
+        if (apresEdit) await PF.api('/api/admin/apresentadores/' + apresEdit.id, { method: 'PUT', body: corpo });
+        else await PF.api('/api/admin/apresentadores', { method: 'POST', body: corpo });
+        App.closeModal('mApres');
+        App.toast('Pronto');
+        await carregarApresentadores();
+      } catch (e) { App.toast(e.message, 'error'); }
+      btn.disabled = false; btn.textContent = 'Salvar';
+    }
+
+    const ST_COMISSAO = { a_pagar: ['amber', 'a pagar'], paga: ['green', 'paga'], cancelada: ['gray', 'cancelada'] };
+
+    async function carregarComissoes() {
+      const filtro = document.getElementById('coFiltro').value;
+      const d = await PF.api('/api/admin/comissoes' + (filtro ? '?status=' + filtro : ''));
+      const total = s => (d.totais.find(x => x.status === s) || { total: 0, n: 0 });
+      document.getElementById('coAPagar').textContent = reais(total('a_pagar').total);
+      document.getElementById('coAPagarSub').textContent = `${total('a_pagar').n} comissão(ões)`;
+      document.getElementById('coPago').textContent = reais(total('paga').total);
+      document.getElementById('coPagoSub').textContent = `${total('paga').n} já repassada(s)`;
+      const mes = new Date().toISOString().slice(0, 7);
+      document.getElementById('coBase').textContent = reais(
+        d.comissoes.filter(k => String(k.competencia || k.criado_em).slice(0, 7) === mes).reduce((s, k) => s + k.base, 0));
+
+      document.getElementById('comissaoRows').innerHTML = d.comissoes.map(k => `
+        <tr>
+          <td>${PF.fmtData(String(k.competencia || k.criado_em).slice(0, 10))}</td>
+          <td style="font-weight:600;">${esc(k.apresentador_nome)}</td>
+          <td>${esc(k.clinica_nome || k.descricao || '—')}</td>
+          <td style="text-align:right;">${reais(k.base)}</td>
+          <td style="text-align:right;font-weight:700;">${reais(k.valor)}
+            <span style="color:var(--text-soft);font-weight:500;font-size:.76rem;">(${k.percentual}%)</span></td>
+          <td><select onchange="mudarComissao('${k.id}', this.value)" style="font-size:.8rem;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-family:inherit;">
+            ${Object.entries(ST_COMISSAO).map(([s, [, rotulo]]) =>
+              `<option value="${s}"${s === k.status ? ' selected' : ''}>${rotulo}</option>`).join('')}
+          </select></td>
+        </tr>`).join('') || '<tr><td colspan="6" class="empty">Nenhuma comissão nesta situação.</td></tr>';
+    }
+
+    async function mudarComissao(id, status) {
+      try {
+        await PF.api('/api/admin/comissoes/' + id, { method: 'PUT', body: { status } });
+        App.toast('Comissão atualizada');
+        await carregarComissoes();
+        await carregarApresentadores();
+      } catch (e) { App.toast(e.message, 'error'); await carregarComissoes(); }
+    }
+
     async function carregarDemos() {
       const d = await PF.api('/api/admin/demos');
       const demos = d.demos;
@@ -1359,6 +1897,7 @@
         return `<tr>
           <td><div class="p-name" style="font-weight:700;">${PF.fmtData(x.data)} · ${esc(x.hora)}</div>
             <div class="p-sub" style="font-size:.72rem;color:var(--text-soft);">${esc(x.codigo)}</div></td>
+          <td style="font-size:.82rem;font-weight:600;">${esc(x.apresentador_nome || '—')}</td>
           <td><div class="p-name">${esc(x.nome)}</div>
             <div class="p-sub" style="font-size:.74rem;color:var(--text-soft);">
               ${esc(x.cidade || '')}${x.crefito ? ' · CREFITO ' + esc(x.crefito) : ''}</div></td>
@@ -1371,7 +1910,7 @@
             ${ST_DEMO.map(s => `<option value="${s}"${s === x.status ? ' selected' : ''}>${s}</option>`).join('')}
           </select></td>
         </tr>`;
-      }).join('') || '<tr><td colspan="5" class="empty">Nenhuma conversa marcada ainda.</td></tr>';
+      }).join('') || '<tr><td colspan="6" class="empty">Nenhuma conversa marcada ainda.</td></tr>';
     }
 
     async function mudarStatusDemo(id, status) {

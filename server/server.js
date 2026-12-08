@@ -453,6 +453,41 @@ CREATE TABLE IF NOT EXISTS candidaturas (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS candidaturas_vaga_email_uniq ON candidaturas (vaga_id, lower(email));
 CREATE INDEX IF NOT EXISTS candidaturas_vaga_idx ON candidaturas (vaga_id, criado_em DESC);
+-- CLÍNICAS DO MAPA: diretório de clínicas que ainda NÃO são do PerFisio,
+-- importado de uma listagem pública do Google Maps. Serve ao onboarding: a
+-- clínica acha a própria ficha em /clinicas, clica em "é a minha clínica" e
+-- entra no sistema com nome, telefone e endereço já preenchidos.
+CREATE TABLE IF NOT EXISTS clinicas_mapa (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  place_id text NOT NULL UNIQUE,            -- chave do Google: reimportar atualiza, não duplica
+  slug text NOT NULL UNIQUE,
+  nome text NOT NULL,
+  tipo text NOT NULL DEFAULT 'clinica',     -- clinica | profissional | pilates | quiropraxia | osteopatia | outro
+  categoria text,
+  endereco text, rua text, bairro text, cidade text, uf text, cep text,
+  telefone text, site text,
+  lat numeric, lng numeric,
+  status text NOT NULL DEFAULT 'nova',      -- nova | claim_pendente | claimada | oculta
+  clinica_id uuid REFERENCES clinicas(id) ON DELETE SET NULL,
+  claim_codigo text UNIQUE, claim_nome text, claim_email text, claim_telefone text,
+  claim_cargo text, claim_obs text, claim_em timestamptz,
+  criado_em timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS clinicas_mapa_cidade_idx ON clinicas_mapa (cidade, nome);
+CREATE INDEX IF NOT EXISTS clinicas_mapa_uf_idx ON clinicas_mapa (uf, cidade);
+CREATE INDEX IF NOT EXISTS clinicas_mapa_status_idx ON clinicas_mapa (status, criado_em DESC);
+CREATE INDEX IF NOT EXISTS clinicas_mapa_nome_idx ON clinicas_mapa (lower(nome));
+-- o funil do comercial: a mesma ficha anda de "sem dono" até "cliente", e cada
+-- passo é marcado sozinho pelo que a clínica faz (pediu claim, marcou conversa,
+-- terminou o cadastro). O superadmin move à mão o que a vida não marcar.
+ALTER TABLE clinicas_mapa ADD COLUMN IF NOT EXISTS funil text NOT NULL DEFAULT 'nova';
+ALTER TABLE clinicas_mapa ADD COLUMN IF NOT EXISTS responsavel_id uuid REFERENCES apresentadores(id) ON DELETE SET NULL;
+ALTER TABLE clinicas_mapa ADD COLUMN IF NOT EXISTS obs text;
+ALTER TABLE clinicas_mapa ADD COLUMN IF NOT EXISTS atualizado_em timestamptz NOT NULL DEFAULT now();
+CREATE INDEX IF NOT EXISTS clinicas_mapa_funil_idx ON clinicas_mapa (funil, atualizado_em DESC);
+-- a conversa marcada pela ficha fica amarrada a ela (é o que o CRM mostra)
+ALTER TABLE demos ADD COLUMN IF NOT EXISTS clinica_mapa_id uuid REFERENCES clinicas_mapa(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS demos_clinica_mapa_idx ON demos (clinica_mapa_id);
 -- apresentações do PerFisio na agenda da Mari (página /fale-com-a-mari)
 CREATE TABLE IF NOT EXISTS demos (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -464,6 +499,53 @@ CREATE TABLE IF NOT EXISTS demos (
   criado_em timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS demos_horario_uniq ON demos (data, hora) WHERE status <> 'cancelada';
+-- APRESENTADORES: a página da Mari virou molde. Cada pessoa do comercial (sendo
+-- fisioterapeuta ou não) ganha a sua página, a sua agenda e o seu link — e toda
+-- clínica que assina vinda daquele link gera comissão para quem apresentou.
+CREATE TABLE IF NOT EXISTS apresentadores (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug text NOT NULL UNIQUE,                -- /fale-com/<slug>
+  nome text NOT NULL,
+  artigo text NOT NULL DEFAULT 'a',         -- "a Mari", "o Thiago": muda o texto da página inteira
+  papel text,                               -- "fisioterapeuta", "consultor comercial"
+  fisioterapeuta boolean NOT NULL DEFAULT false,
+  chamada text, lead text, frase text,      -- o que a página diz; em branco, cai no texto padrão
+  email text NOT NULL, whatsapp text,
+  foto_url text, video_youtube text,
+  duracao int NOT NULL DEFAULT 30,
+  dias int[] NOT NULL DEFAULT '{1,2,3,4,5}',
+  horas text[] NOT NULL DEFAULT '{09:00,09:30,10:00,10:30,11:00,11:30,14:00,14:30,15:00,15:30,16:00,16:30,17:00,17:30}',
+  antecedencia int NOT NULL DEFAULT 3,      -- horas mínimas entre agora e a conversa
+  janela int NOT NULL DEFAULT 60,           -- dias de agenda abertos à frente
+  comissao numeric(5,2) NOT NULL DEFAULT 20,    -- % do que a clínica paga por mês
+  comissao_meses int NOT NULL DEFAULT 12,       -- por quantos meses recebe (0 = enquanto durar)
+  chave text NOT NULL UNIQUE,               -- link privado do painel: /meus-resultados/<chave>
+  ativo boolean NOT NULL DEFAULT true,
+  criado_em timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE demos ADD COLUMN IF NOT EXISTS apresentador_id uuid REFERENCES apresentadores(id) ON DELETE SET NULL;
+-- a agenda é de cada pessoa: o mesmo horário pode estar livre com outra
+DROP INDEX IF EXISTS demos_horario_uniq;
+CREATE UNIQUE INDEX IF NOT EXISTS demos_horario_uniq
+  ON demos (apresentador_id, data, hora) WHERE status <> 'cancelada';
+-- quem trouxe a clínica, e desde quando (o prazo da comissão conta daqui)
+ALTER TABLE clinicas ADD COLUMN IF NOT EXISTS apresentador_id uuid REFERENCES apresentadores(id) ON DELETE SET NULL;
+ALTER TABLE clinicas ADD COLUMN IF NOT EXISTS indicada_em timestamptz;
+CREATE TABLE IF NOT EXISTS comissoes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  apresentador_id uuid NOT NULL REFERENCES apresentadores(id) ON DELETE CASCADE,
+  clinica_id uuid REFERENCES clinicas(id) ON DELETE SET NULL,
+  referencia text NOT NULL UNIQUE,          -- id da fatura na Stripe: a mesma fatura nunca paga duas vezes
+  descricao text,
+  base numeric(10,2) NOT NULL DEFAULT 0,    -- quanto a clínica pagou
+  percentual numeric(5,2) NOT NULL DEFAULT 0,
+  valor numeric(10,2) NOT NULL DEFAULT 0,
+  competencia date,
+  status text NOT NULL DEFAULT 'a_pagar',   -- a_pagar | paga | cancelada
+  pago_em timestamptz,
+  criado_em timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS comissoes_apresentador_idx ON comissoes (apresentador_id, criado_em DESC);
 `;
 
 /* migração de dados: pacientes com histórico ganham um tratamento inicial */
@@ -724,6 +806,9 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), async
       if (o.metadata?.pedido) {
         await pool.query(`UPDATE pedidos SET status='pago' WHERE upper(codigo)=upper($1)`, [o.metadata.pedido]);
       }
+    } else if (evento.type === 'invoice.payment_succeeded') {
+      // dinheiro que entrou de verdade: é daqui que sai a comissão de quem indicou
+      await gerarComissao(o);
     } else if (evento.type.startsWith('customer.subscription.')) {
       await sincronizarAssinatura(o);
     }
@@ -1206,6 +1291,10 @@ app.post('/api/auth/register', async (req, res) => {
       [c.id, nome, email.toLowerCase(), hash, 'gestor', f.id])).rows[0];
     await seedClinica(client, c.id);
     await client.query('COMMIT');
+    // de quem veio esta clínica: o ?ref guardado no navegador, ou a conversa que ela marcou
+    await marcarIndicacao(c.id, email.toLowerCase(), (req.body || {}).ref);
+    // veio de "é a minha clínica": liga a conta nova à ficha do diretório
+    await fecharClaim(c.id, (req.body || {}).claim);
     await preencherSlugs();
     // manda o e-mail de confirmação (a conta já entra, mas fica pendente de verificação)
     const envio = await criarEnvioVerificacao(u.id, u.email, u.nome, urlBase(req)).catch(e => {
@@ -1273,6 +1362,9 @@ app.post('/api/auth/google', async (req, res) => {
       [c.id, nome, email, bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 10), f.id, g.sub])).rows[0];
     await seedClinica(client, c.id);
     await client.query('COMMIT');
+    // de quem veio esta clínica: o ?ref guardado no navegador, ou a conversa que ela marcou
+    await marcarIndicacao(c.id, u.email, (req.body || {}).ref);
+    await fecharClaim(c.id, (req.body || {}).claim);
     await preencherSlugs();
     res.json({ novo: true, token: sign(u), usuario: { ...u, clinica_nome: nomeClinica, email_verificado: true } });
   } catch (e) {
@@ -3538,30 +3630,382 @@ app.get('/api/conta/candidaturas', authConta, async (req, res) => {
   res.json(r.rows);
 });
 
-/* ============ APRESENTAÇÃO COM A MARI ============
-   /fale-com-a-mari: o fisioterapeuta escolhe um horário na agenda da Mari e
-   recebe uma conversa de 30 minutos por vídeo. Agenda própria e simples —
-   dias da semana + horários fixos; o que já foi marcado some da lista. */
-const MARI = {
-  nome: process.env.MARI_NOME || 'Mari',
-  email: (process.env.MARI_EMAIL || process.env.SUPERADMIN_EMAIL || '').toLowerCase(),
-  whatsapp: (process.env.MARI_WHATSAPP || '').replace(/\D/g, ''),
-  frase: process.env.MARI_FRASE || null,   // a fala dela, quando ela mesma escrever
+/* ============ CLÍNICAS DO MAPA (diretório + claim) ============
+   19 mil clínicas, estúdios e fisioterapeutas do Brasil levantados de uma
+   listagem pública do Google Maps. Elas não têm conta no PerFisio: a ficha
+   existe para a própria clínica se reconhecer em /clinicas, clicar em "é a
+   minha clínica" e entrar com os dados já preenchidos.
 
-  duracao: 30,
-  dias: [1, 2, 3, 4, 5],            // segunda a sexta
-  horas: ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
-    '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30'],
-  antecedencia: 3,                  // horas mínimas entre agora e a conversa
-  janela: 60,                       // quantos dias à frente a agenda abre
-  fuso: 'America/Sao_Paulo',
+   Nada aqui é conta de verdade — a tabela `clinicas` continua sendo só de
+   quem usa o sistema. Quando o claim vira cadastro, as duas se ligam. */
+const ARQUIVO_MAPA = path.join(__dirname, 'dados', 'clinicas-mapa.csv.gz');
+const TIPOS_MAPA = ['clinica', 'profissional', 'pilates', 'quiropraxia', 'osteopatia', 'outro'];
+const STATUS_MAPA = ['nova', 'claim_pendente', 'claimada', 'oculta'];
+/* O diretório é um retrato de dados de terceiros, e 19 mil fichas parecidas
+   são exatamente o que o Google chama de conteúdo raso. Então ele fica fora
+   do índice por padrão: a página serve para a clínica se achar pelo link que
+   a gente manda. Para abrir ao buscador um dia: CLINICAS_MAPA_INDEXAR=1. */
+const MAPA_INDEXAVEL = process.env.CLINICAS_MAPA_INDEXAR === '1';
+
+const MAPA_COLS = `m.id, m.place_id, m.slug, m.nome, m.tipo, m.categoria, m.endereco, m.rua, m.bairro,
+  m.cidade, m.uf, m.cep, m.telefone, m.site, m.lat::float8 AS lat, m.lng::float8 AS lng,
+  m.status, m.clinica_id, m.criado_em`;
+
+/* ---- importação ----
+   Roda no boot e é idempotente: a chave é o place_id, então subir de novo
+   atualiza o que mudou em vez de duplicar. Com a tabela já cheia não faz
+   nada, a menos que REIMPORTAR_CLINICAS_MAPA=1. */
+async function seedClinicasMapa() {
+  if (!require('node:fs').existsSync(ARQUIVO_MAPA)) return;
+  const forcar = process.env.REIMPORTAR_CLINICAS_MAPA === '1';
+  const tem = await pool.query('SELECT count(*)::int AS n FROM clinicas_mapa');
+  await esconderFichasSemNome();
+  await traduzirCategorias();
+
+  const bruto = require('node:zlib').gunzipSync(require('node:fs').readFileSync(ARQUIVO_MAPA)).toString('utf8');
+  const linhas = analisarCsv(bruto);
+  if (!linhas.length) return;
+  /* Ficha nunca some do banco (no máximo fica oculta), então o arquivo ter mais
+     linhas que a tabela significa lote novo para importar — é assim que uma
+     planilha nova entra sem ninguém mexer em nada. */
+  if (tem.rows[0].n >= linhas.length && !forcar) return;
+
+  // slug único por nome + cidade; o que repetir ganha sufixo
+  const usados = new Set((await pool.query('SELECT slug FROM clinicas_mapa')).rows.map(r => r.slug));
+  const registros = [];
+  for (const l of linhas) {
+    if (!l.place_id || !l.nome) continue;
+    let slug = slugificar(`${l.nome} ${String(l.cidade || '').replace('/', ' ')}`).slice(0, 70) || 'clinica';
+    if (usados.has(slug)) {
+      let i = 2;
+      while (usados.has(`${slug}-${i}`)) i++;
+      slug = `${slug}-${i}`;
+    }
+    usados.add(slug);
+    registros.push([l.place_id, slug, l.nome, TIPOS_MAPA.includes(l.tipo) ? l.tipo : 'outro',
+      l.categoria || null, l.endereco || null, l.rua || null, l.bairro || null, l.cidade || null,
+      (l.uf || '').toUpperCase() || null, l.cep || null, l.telefone || null, l.site || null,
+      Number(l.lat) || null, Number(l.lng) || null]);
+  }
+
+  const COLUNAS = 15;
+  let gravadas = 0;
+  for (let i = 0; i < registros.length; i += 500) {
+    const lote = registros.slice(i, i + 500);
+    const valores = lote.map((_, j) =>
+      `(${Array.from({ length: COLUNAS }, (_, k) => '$' + (j * COLUNAS + k + 1)).join(',')})`).join(',');
+    const r = await pool.query(`
+      INSERT INTO clinicas_mapa (place_id, slug, nome, tipo, categoria, endereco, rua, bairro, cidade, uf,
+        cep, telefone, site, lat, lng)
+      VALUES ${valores}
+      ON CONFLICT (place_id) DO UPDATE SET
+        nome = EXCLUDED.nome, tipo = EXCLUDED.tipo, categoria = EXCLUDED.categoria,
+        endereco = EXCLUDED.endereco, rua = EXCLUDED.rua, bairro = EXCLUDED.bairro,
+        cidade = EXCLUDED.cidade, uf = EXCLUDED.uf, cep = EXCLUDED.cep,
+        telefone = EXCLUDED.telefone, site = EXCLUDED.site, lat = EXCLUDED.lat, lng = EXCLUDED.lng`,
+      lote.flat());
+    gravadas += r.rowCount;
+  }
+  console.log(`✅ Diretório: ${gravadas} clínicas do mapa importadas`);
+}
+
+/* Umas poucas fichas vieram com a categoria em inglês (a listagem mistura os
+   dois idiomas). Como a categoria aparece no cartão, traduzimos as conhecidas. */
+const CATEGORIA_PT = {
+  'Physical therapy clinic': 'Clínica de fisioterapia',
+  'Physical therapist': 'Fisioterapeuta',
+  'Pilates studio': 'Estúdio de pilates',
+  'Rehabilitation center': 'Centro de reabilitação',
+  'Chiropractor': 'Quiropraxia',
+  'Osteopath': 'Osteopatia',
+  'Medical clinic': 'Clínica médica',
+  'Specialized clinic': 'Clínica especializada',
+  'Massage therapist': 'Massoterapia',
+  'Acupuncture clinic': 'Acupuntura',
+  'Sports massage therapist': 'Massagem esportiva',
+  'Physiatrist': 'Fisiatria',
+  'Orthopedic clinic': 'Clínica ortopédica',
+  'Wellness center': 'Centro de bem-estar',
+  'Gym': 'Academia',
 };
-const AGENDA_MARI = { dias: MARI.dias, horas: MARI.horas, duracao: MARI.duracao, janela: MARI.janela };
+async function traduzirCategorias() {
+  for (const [en, pt] of Object.entries(CATEGORIA_PT)) {
+    await pool.query('UPDATE clinicas_mapa SET categoria = $2 WHERE categoria = $1', [en, pt]);
+  }
+}
+
+/* A listagem traz um punhado de fichas com nome "-", "." ou "0". Elas ficam
+   em primeiro na ordem alfabética, então seriam a primeira coisa que alguém vê
+   em /clinicas. Somem do diretório (e podem voltar pelo superadmin). */
+async function esconderFichasSemNome() {
+  await pool.query(`
+    UPDATE clinicas_mapa SET status = 'oculta'
+    WHERE status = 'nova'
+      AND length(regexp_replace(nome, '[^[:alnum:]]', '', 'g')) < 3
+      AND length(btrim(nome)) < 4`);
+}
+
+// CSV simples (o arquivo é nosso, gerado na importação): aspas duplas e vírgula
+function analisarCsv(texto) {
+  const linhas = [];
+  let campo = '', atual = [], entreAspas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (entreAspas) {
+      if (c === '"' && texto[i + 1] === '"') { campo += '"'; i++; }
+      else if (c === '"') entreAspas = false;
+      else campo += c;
+    } else if (c === '"') entreAspas = true;
+    else if (c === ',') { atual.push(campo); campo = ''; }
+    else if (c === '\n') { atual.push(campo); linhas.push(atual); atual = []; campo = ''; }
+    else if (c !== '\r') campo += c;
+  }
+  if (campo || atual.length) { atual.push(campo); linhas.push(atual); }
+  const cabecalho = linhas.shift() || [];
+  return linhas.filter(l => l.length === cabecalho.length)
+    .map(l => Object.fromEntries(cabecalho.map((c, i) => [c, l[i]])));
+}
+
+/* ---- quadro público ---- */
+app.get('/api/public/clinicas-mapa', async (req, res) => {
+  const where = [`m.status <> 'oculta'`]; const vals = [];
+  if (req.query.uf && /^[A-Za-z]{2}$/.test(req.query.uf)) {
+    vals.push(String(req.query.uf).toUpperCase()); where.push(`m.uf = $${vals.length}`);
+  }
+  if (req.query.cidade) { vals.push(String(req.query.cidade)); where.push(`m.cidade = $${vals.length}`); }
+  if (TIPOS_MAPA.includes(req.query.tipo)) { vals.push(req.query.tipo); where.push(`m.tipo = $${vals.length}`); }
+  if (req.query.q) {
+    vals.push('%' + String(req.query.q).trim() + '%');
+    where.push(`(m.nome ILIKE $${vals.length} OR m.bairro ILIKE $${vals.length} OR m.cidade ILIKE $${vals.length})`);
+  }
+  const filtro = where.join(' AND ');
+  const porPagina = 24;
+  const pagina = Math.max(parseInt(req.query.pagina, 10) || 1, 1);
+  vals.push(porPagina, (pagina - 1) * porPagina);
+
+  const [lista, total] = await Promise.all([
+    pool.query(`SELECT ${MAPA_COLS} FROM clinicas_mapa m WHERE ${filtro}
+                ORDER BY (m.status = 'claimada'), m.nome LIMIT $${vals.length - 1} OFFSET $${vals.length}`, vals),
+    pool.query(`SELECT count(*)::int AS n FROM clinicas_mapa m WHERE ${filtro}`, vals.slice(0, -2)),
+  ]);
+  res.json({
+    clinicas: lista.rows, total: total.rows[0].n, pagina, por_pagina: porPagina,
+    paginas: Math.ceil(total.rows[0].n / porPagina),
+  });
+});
+
+// os filtros da página: estados com quantidade e, dentro de um estado, as cidades
+app.get('/api/public/clinicas-mapa/filtros', async (req, res) => {
+  const ufs = await pool.query(`
+    SELECT uf, count(*)::int AS n FROM clinicas_mapa WHERE status <> 'oculta' AND coalesce(uf,'') <> ''
+    GROUP BY uf ORDER BY uf`);
+  let cidades = { rows: [] };
+  if (req.query.uf && /^[A-Za-z]{2}$/.test(req.query.uf)) {
+    cidades = await pool.query(`
+      SELECT cidade, count(*)::int AS n FROM clinicas_mapa
+      WHERE status <> 'oculta' AND uf = $1 GROUP BY cidade ORDER BY n DESC, cidade LIMIT 400`,
+      [String(req.query.uf).toUpperCase()]);
+  }
+  res.json({ ufs: ufs.rows, cidades: cidades.rows });
+});
+
+app.get('/api/public/clinicas-mapa/:slug', async (req, res) => {
+  const r = await pool.query(`SELECT ${MAPA_COLS} FROM clinicas_mapa m WHERE m.slug = $1 AND m.status <> 'oculta'`,
+    [req.params.slug]);
+  if (!r.rowCount) return res.status(404).json({ erro: 'Clínica não encontrada' });
+  res.json(r.rows[0]);
+});
+
+/* ---- o claim: "é a minha clínica" ----
+   Não cria conta sozinho. Guarda quem pediu, avisa o PerFisio e devolve um
+   código que leva ao cadastro com tudo preenchido — é lá, com e-mail
+   verificado, que a clínica vira cliente de verdade. */
+app.post('/api/public/clinicas-mapa/:slug/claim', async (req, res) => {
+  const b = req.body || {};
+  const r = await pool.query(
+    `SELECT id, nome, cidade, status, claim_codigo FROM clinicas_mapa WHERE slug = $1 AND status <> 'oculta'`,
+    [req.params.slug]);
+  if (!r.rowCount) return res.status(404).json({ erro: 'Clínica não encontrada' });
+  const ficha = r.rows[0];
+  if (ficha.status === 'claimada') {
+    return res.status(409).json({ erro: 'Esta clínica já está no PerFisio. Entre com a sua conta.' });
+  }
+
+  const nome = String(b.nome || '').trim();
+  const email = String(b.email || '').trim().toLowerCase();
+  const telefone = String(b.telefone || '').trim();
+  if (nome.length < 3) return res.status(400).json({ erro: 'Informe seu nome completo' });
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) return res.status(400).json({ erro: 'Informe um e-mail válido' });
+  if (!/^\d{10,13}$/.test(telefone.replace(/\D/g, ''))) return res.status(400).json({ erro: 'Informe um WhatsApp com DDD' });
+
+  const codigo = ficha.claim_codigo || 'CLI-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+  await pool.query(`
+    UPDATE clinicas_mapa SET status = CASE WHEN status = 'claimada' THEN status ELSE 'claim_pendente' END,
+      claim_codigo = $2, claim_nome = $3, claim_email = $4, claim_telefone = $5, claim_cargo = $6,
+      claim_obs = $7, claim_em = now()
+    WHERE id = $1`,
+    [ficha.id, codigo, nome, email, telefone, String(b.cargo || '').trim() || null,
+      String(b.obs || '').trim() || null]);
+
+  await pool.query(`
+    UPDATE clinicas_mapa SET funil = CASE WHEN funil IN ('apresentacao', 'cliente') THEN funil ELSE 'contato' END,
+      atualizado_em = now() WHERE id = $1`, [ficha.id]).catch(() => {});
+
+  const paraEquipe = (process.env.SUPERADMIN_EMAIL || '').toLowerCase();
+  if (paraEquipe) {
+    await enviarEmail({
+      para: paraEquipe,
+      assunto: `Claim: ${ficha.nome}${ficha.cidade ? ' · ' + ficha.cidade : ''}`,
+      html: `<div style="font-family:Arial,sans-serif;font-size:15px;color:#26343A;line-height:1.6;">
+        <p><b>${esc(nome)}</b> quer assumir a ficha de <b>${esc(ficha.nome)}</b>${ficha.cidade ? ` (${esc(ficha.cidade)})` : ''}.</p>
+        <p>E-mail: ${esc(email)}<br>WhatsApp: ${esc(telefone)}<br>
+           ${b.cargo ? `Cargo: ${esc(String(b.cargo))}<br>` : ''}Código: ${esc(codigo)}</p>
+        ${b.obs ? `<p><i>${esc(String(b.obs))}</i></p>` : ''}</div>`,
+    }).catch(e => console.error('aviso de claim falhou:', e.message));
+  }
+  res.status(201).json({ codigo, cadastro: `/cadastro?claim=${codigo}` });
+});
+
+// o cadastro lê isto para já vir preenchido
+app.get('/api/public/claim/:codigo', async (req, res) => {
+  const r = await pool.query(`
+    SELECT nome, cidade, telefone, endereco, site, claim_nome, claim_email, claim_telefone, status
+    FROM clinicas_mapa WHERE upper(claim_codigo) = upper($1)`, [req.params.codigo]);
+  if (!r.rowCount) return res.status(404).json({ erro: 'Código não encontrado' });
+  res.json(r.rows[0]);
+});
+
+/* liga a clínica recém-criada à ficha do mapa (chamado no cadastro) */
+async function fecharClaim(clinicaId, codigo) {
+  if (!codigo) return null;
+  try {
+    const r = await pool.query(`
+      UPDATE clinicas_mapa SET status = 'claimada', clinica_id = $2, funil = 'cliente', atualizado_em = now()
+      WHERE upper(claim_codigo) = upper($1) AND status <> 'claimada'
+      RETURNING id, nome, telefone, endereco, cidade`, [String(codigo), clinicaId]);
+    if (!r.rowCount) return null;
+    const ficha = r.rows[0];
+    // o que já se sabia da clínica entra na conta nova, sem ninguém redigitar
+    await pool.query(
+      `UPDATE clinicas SET telefone = coalesce(telefone, $2), endereco = coalesce(endereco, $3) WHERE id = $1`,
+      [clinicaId, ficha.telefone, ficha.endereco]);
+    return ficha;
+  } catch (e) {
+    console.error('claim não fechado:', e.message);   // nunca derruba um cadastro
+    return null;
+  }
+}
+
+/* ---- superadmin ---- */
+app.get('/api/admin/clinicas-mapa', superauth, async (req, res) => {
+  const where = []; const vals = [];
+  if (STATUS_MAPA.includes(req.query.status)) { vals.push(req.query.status); where.push(`m.status = $${vals.length}`); }
+  if (req.query.q) {
+    vals.push('%' + String(req.query.q).trim() + '%');
+    where.push(`(m.nome ILIKE $${vals.length} OR m.cidade ILIKE $${vals.length} OR m.claim_email ILIKE $${vals.length})`);
+  }
+  const filtro = where.length ? 'WHERE ' + where.join(' AND ') : '';
+  vals.push(Math.min(parseInt(req.query.limite, 10) || 100, 500));
+  const lista = await pool.query(`
+    SELECT ${MAPA_COLS}, m.claim_codigo, m.claim_nome, m.claim_email, m.claim_telefone, m.claim_cargo,
+           m.claim_obs, m.claim_em, c.nome AS clinica_nome
+    FROM clinicas_mapa m LEFT JOIN clinicas c ON c.id = m.clinica_id
+    ${filtro} ORDER BY (m.status = 'claim_pendente') DESC, m.claim_em DESC NULLS LAST, m.nome
+    LIMIT $${vals.length}`, vals);
+  const numeros = await pool.query(`SELECT status, count(*)::int AS n FROM clinicas_mapa GROUP BY status`);
+  const porUf = await pool.query(`
+    SELECT uf, count(*)::int AS n FROM clinicas_mapa WHERE coalesce(uf,'') <> '' GROUP BY uf ORDER BY n DESC LIMIT 10`);
+  res.json({ clinicas: lista.rows, numeros: numeros.rows, por_uf: porUf.rows });
+});
+
+/* ---- CRM do comercial ----
+   O mesmo diretório visto como funil: cada ficha é um card, e o que a clínica
+   faz sozinha (pedir o claim, marcar conversa, terminar o cadastro) move o
+   card. O resto é a equipe que move. */
+const ETAPAS = ['nova', 'contato', 'apresentacao', 'proposta', 'cliente', 'perdida'];
+
+app.get('/api/admin/crm', superauth, async (req, res) => {
+  const where = [`m.funil <> 'nova'`]; const vals = [];
+  if (req.query.tudo === '1') where.length = 0;
+  if (req.query.responsavel) { vals.push(req.query.responsavel); where.push(`m.responsavel_id = $${vals.length}`); }
+  if (req.query.q) {
+    vals.push('%' + String(req.query.q).trim() + '%');
+    where.push(`(m.nome ILIKE $${vals.length} OR m.cidade ILIKE $${vals.length} OR m.claim_nome ILIKE $${vals.length})`);
+  }
+  const filtro = where.length ? 'WHERE ' + where.join(' AND ') : '';
+
+  /* cada card leva junto a conversa mais próxima: é o que a equipe precisa
+     ver sem abrir nada ("quem fala com quem, quando") */
+  const cards = await pool.query(`
+    SELECT ${MAPA_COLS}, m.funil, m.obs, m.atualizado_em, m.responsavel_id,
+           m.claim_nome, m.claim_email, m.claim_telefone, m.claim_cargo, m.claim_em,
+           a.nome AS responsavel_nome, c.nome AS clinica_nome,
+           d.codigo AS demo_codigo, to_char(d.data, 'YYYY-MM-DD') AS demo_data, d.hora AS demo_hora,
+           d.status AS demo_status, da.nome AS demo_apresentador
+    FROM clinicas_mapa m
+    LEFT JOIN apresentadores a ON a.id = m.responsavel_id
+    LEFT JOIN clinicas c ON c.id = m.clinica_id
+    LEFT JOIN LATERAL (
+      SELECT d.* FROM demos d WHERE d.clinica_mapa_id = m.id
+      ORDER BY (d.status = 'cancelada'), d.data DESC, d.hora DESC LIMIT 1
+    ) d ON true
+    LEFT JOIN apresentadores da ON da.id = d.apresentador_id
+    ${filtro}
+    ORDER BY m.atualizado_em DESC LIMIT 400`, vals);
+
+  const porEtapa = await pool.query(`SELECT funil, count(*)::int AS n FROM clinicas_mapa GROUP BY funil`);
+  const hoje = momentoSP().data;
+  const agenda = await pool.query(`
+    SELECT d.codigo, to_char(d.data, 'YYYY-MM-DD') AS data, d.hora, d.nome, d.email, d.whatsapp, d.status,
+           a.nome AS apresentador, m.nome AS clinica_nome, m.cidade, m.slug
+    FROM demos d LEFT JOIN apresentadores a ON a.id = d.apresentador_id
+    LEFT JOIN clinicas_mapa m ON m.id = d.clinica_mapa_id
+    WHERE d.status IN ('marcada', 'confirmada') AND d.data >= $1
+    ORDER BY d.data, d.hora LIMIT 60`, [hoje]);
+  const feitas = await pool.query(
+    `SELECT count(*)::int AS n FROM demos WHERE status = 'feita'`);
+
+  res.json({ cards: cards.rows, por_etapa: porEtapa.rows, agenda: agenda.rows, feitas: feitas.rows[0].n });
+});
+
+app.put('/api/admin/crm/:id', superauth, async (req, res) => {
+  const b = req.body || {};
+  const sets = []; const vals = [req.params.id];
+  if (b.funil !== undefined) {
+    if (!ETAPAS.includes(b.funil)) return res.status(400).json({ erro: 'Etapa inválida' });
+    vals.push(b.funil); sets.push(`funil=$${vals.length}`);
+  }
+  if (b.responsavel_id !== undefined) { vals.push(b.responsavel_id || null); sets.push(`responsavel_id=$${vals.length}`); }
+  if (b.obs !== undefined) { vals.push(String(b.obs || '').trim() || null); sets.push(`obs=$${vals.length}`); }
+  if (!sets.length) return res.status(400).json({ erro: 'Nada para alterar' });
+  const r = await pool.query(
+    `UPDATE clinicas_mapa SET ${sets.join(', ')}, atualizado_em = now() WHERE id=$1 RETURNING id, funil`, vals);
+  if (!r.rowCount) return res.status(404).json({ erro: 'Ficha não encontrada' });
+  res.json(r.rows[0]);
+});
+
+app.put('/api/admin/clinicas-mapa/:id', superauth, async (req, res) => {
+  const status = String((req.body || {}).status || '');
+  if (!STATUS_MAPA.includes(status)) return res.status(400).json({ erro: 'Situação inválida' });
+  const r = await pool.query('UPDATE clinicas_mapa SET status=$2 WHERE id=$1 RETURNING id, status', [req.params.id, status]);
+  if (!r.rowCount) return res.status(404).json({ erro: 'Ficha não encontrada' });
+  res.json(r.rows[0]);
+});
+
+/* ============ APRESENTAÇÃO AO VIVO E INDICAÇÃO ============
+   A página da Mari virou molde. Cada pessoa do comercial — fisioterapeuta ou
+   não — tem a sua página em /fale-com/<slug>, com a sua agenda, a sua fala e o
+   seu link. Toda clínica que assina vinda daquele link gera comissão para quem
+   apresentou, mês a mês, enquanto durar o prazo combinado.
+
+   Quem cria, edita e define a comissão é o superadmin. A pessoa acompanha o que
+   fez (e o que tem a receber) por um link privado, sem senha. */
+const FUSO_AGENDA = 'America/Sao_Paulo';
 
 // "agora" no fuso de Brasília, como 'YYYY-MM-DD HH:MM' (o servidor roda em UTC)
 function momentoSP(deslocamentoHoras = 0) {
   const f = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: MARI.fuso, year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone: FUSO_AGENDA, year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', hour12: false,
   });
   const [data, hora] = f.format(new Date(Date.now() + deslocamentoHoras * 3600e3)).split(' ');
@@ -3571,29 +4015,69 @@ const diaDaSemana = data => new Date(data + 'T12:00:00Z').getUTCDay();
 const dataPorExtenso = data => new Date(data + 'T12:00:00Z')
   .toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 
-function horarioValido(data, hora) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !MARI.horas.includes(hora)) return 'Escolha um horário da agenda';
-  if (!MARI.dias.includes(diaDaSemana(data))) return 'A Mari atende de segunda a sexta';
-  const limite = momentoSP(MARI.antecedencia).carimbo;
-  if (`${data} ${hora}` < limite) return `Escolha um horário com pelo menos ${MARI.antecedencia}h de antecedência`;
-  const ultimo = new Date(Date.now() + MARI.janela * 86400e3).toISOString().slice(0, 10);
+const APRES_COLS = `a.id, a.slug, a.nome, a.artigo, a.papel, a.fisioterapeuta, a.chamada, a.lead, a.frase,
+  a.email, a.whatsapp, a.foto_url, a.video_youtube, a.duracao, a.dias, a.horas, a.antecedencia, a.janela,
+  a.comissao::float8 AS comissao, a.comissao_meses, a.ativo, a.criado_em`;
+
+const chaveSecreta = () => require('node:crypto').randomBytes(9).toString('base64url');
+
+/* A primeira apresentadora é a Mari, com o que já estava nas variáveis de
+   ambiente — assim /fale-com-a-mari continua igual e as conversas antigas
+   ganham dono. Daqui para frente, quem cria é o superadmin. */
+async function seedApresentadores() {
+  const slug = (process.env.MARI_SLUG || 'mari').toLowerCase();
+  const achada = await pool.query('SELECT id FROM apresentadores WHERE slug=$1', [slug]);
+  let id = achada.rows[0] && achada.rows[0].id;
+  if (!id) {
+    const nova = await pool.query(`
+      INSERT INTO apresentadores (slug, nome, artigo, papel, fisioterapeuta, frase, email, whatsapp,
+        video_youtube, chave)
+      VALUES ($1,$2,'a','fisioterapeuta',true,$3,$4,$5,$6,$7) RETURNING id`,
+      [slug, process.env.MARI_NOME || 'Mari', process.env.MARI_FRASE || null,
+        (process.env.MARI_EMAIL || process.env.SUPERADMIN_EMAIL || '').toLowerCase(),
+        (process.env.MARI_WHATSAPP || '').replace(/\D/g, '') || null,
+        process.env.MARI_VIDEO_YOUTUBE || null, chaveSecreta()]);
+    id = nova.rows[0].id;
+    console.log(`✅ Apresentação criada em /fale-com/${slug}`);
+  }
+  await pool.query('UPDATE demos SET apresentador_id=$1 WHERE apresentador_id IS NULL', [id]);
+}
+
+async function apresentadorPorSlug(slug, exigirAtivo = true) {
+  const r = await pool.query(
+    `SELECT ${APRES_COLS} FROM apresentadores a WHERE a.slug = $1 ${exigirAtivo ? 'AND a.ativo' : ''}`,
+    [String(slug || '').toLowerCase()]);
+  return r.rows[0] || null;
+}
+// a página /fale-com-a-mari (e os links antigos) continuam caindo na primeira pessoa
+const apresentadorPadrao = () => apresentadorPorSlug(process.env.MARI_SLUG || 'mari');
+
+function horarioValido(ap, data, hora) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !ap.horas.includes(hora)) return 'Escolha um horário da agenda';
+  if (!ap.dias.includes(diaDaSemana(data))) return `${ap.artigo === 'o' ? 'Ele' : 'Ela'} não atende nesse dia da semana`;
+  const limite = momentoSP(ap.antecedencia).carimbo;
+  if (`${data} ${hora}` < limite) return `Escolha um horário com pelo menos ${ap.antecedencia}h de antecedência`;
+  const ultimo = new Date(Date.now() + ap.janela * 86400e3).toISOString().slice(0, 10);
   if (data > ultimo) return 'A agenda ainda não está aberta para essa data';
   return null;
 }
 
-app.get('/api/public/mari/agenda', async (req, res) => {
+async function agendaDe(ap, req) {
   const de = /^\d{4}-\d{2}-\d{2}$/.test(req.query.from || '') ? req.query.from : momentoSP().data;
   const ate = /^\d{4}-\d{2}-\d{2}$/.test(req.query.to || '') ? req.query.to
-    : new Date(Date.now() + MARI.janela * 86400e3).toISOString().slice(0, 10);
+    : new Date(Date.now() + ap.janela * 86400e3).toISOString().slice(0, 10);
   const r = await pool.query(
     `SELECT to_char(data, 'YYYY-MM-DD') AS data, hora FROM demos
-     WHERE status <> 'cancelada' AND data BETWEEN $1 AND $2`, [de, ate]);
-  res.json({ ...AGENDA_MARI, agora: momentoSP(MARI.antecedencia).carimbo, ocupados: r.rows });
-});
+     WHERE apresentador_id = $1 AND status <> 'cancelada' AND data BETWEEN $2 AND $3`, [ap.id, de, ate]);
+  return {
+    dias: ap.dias, horas: ap.horas, duracao: ap.duracao, janela: ap.janela,
+    agora: momentoSP(ap.antecedencia).carimbo, ocupados: r.rows,
+  };
+}
 
-const htmlDemoParaMari = d => `
+const htmlDemoParaApresentador = (ap, d) => `
   <div style="font-family:Arial,sans-serif;font-size:15px;color:#26343A;line-height:1.6;">
-    <p><b>${esc(d.nome)}</b> marcou uma apresentação do PerFisio.</p>
+    <p><b>${esc(d.nome)}</b> marcou uma apresentação do PerFisio com você.</p>
     <p><b>${dataPorExtenso(d.data)} às ${esc(d.hora)}</b> (horário de Brasília) · código ${esc(d.codigo)}</p>
     <p>
       E-mail: ${esc(d.email)}<br>
@@ -3605,18 +4089,23 @@ const htmlDemoParaMari = d => `
     ${d.obs ? `<p><i>${esc(d.obs)}</i></p>` : ''}
   </div>`;
 
-const htmlDemoParaFisio = d => `
+const htmlDemoParaFisio = (ap, d) => `
   <div style="font-family:Arial,sans-serif;font-size:15px;color:#26343A;line-height:1.6;">
     <p>Olá, ${esc(d.nome.split(' ')[0])}!</p>
-    <p>Sua conversa com a ${esc(MARI.nome)} está marcada para
+    <p>Sua conversa com ${esc(ap.artigo)} ${esc(ap.nome)} está marcada para
        <b>${dataPorExtenso(d.data)} às ${esc(d.hora)}</b> (horário de Brasília).
-       São ${MARI.duracao} minutos por vídeo — o link chega antes, no seu WhatsApp ou neste e-mail.</p>
+       São ${ap.duracao} minutos por vídeo — o link chega antes, no seu WhatsApp ou neste e-mail.</p>
     <p>Precisa remarcar? É só responder este e-mail.</p>
     <p style="color:#64737A;font-size:13px;">Código ${esc(d.codigo)} · PerFisio</p>
   </div>`;
 
-app.post('/api/public/mari/agendar', async (req, res) => {
+async function marcarConversa(ap, req, res) {
   const b = req.body || {};
+  // veio da ficha de uma clínica do diretório? a conversa fica amarrada a ela
+  const ficha = b.clinica_mapa
+    ? (await pool.query(`SELECT id, nome, cidade FROM clinicas_mapa WHERE slug = $1 AND status <> 'oculta'`,
+        [String(b.clinica_mapa)])).rows[0] || null
+    : null;
   const nome = String(b.nome || '').trim();
   const email = String(b.email || '').trim().toLowerCase();
   const whatsapp = String(b.whatsapp || '').trim();
@@ -3626,13 +4115,13 @@ app.post('/api/public/mari/agendar', async (req, res) => {
   if (nome.length < 3) return res.status(400).json({ erro: 'Informe seu nome' });
   if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) return res.status(400).json({ erro: 'Informe um e-mail válido' });
   if (!/^\d{10,13}$/.test(whatsapp.replace(/\D/g, ''))) return res.status(400).json({ erro: 'Informe um WhatsApp com DDD' });
-  const problema = horarioValido(data, hora);
+  const problema = horarioValido(ap, data, hora);
   if (problema) return res.status(400).json({ erro: problema });
 
   const jaTem = await pool.query(
     `SELECT codigo, to_char(data, 'YYYY-MM-DD') AS data, hora FROM demos
-     WHERE lower(email) = $1 AND status = 'marcada' AND (data || ' ' || hora) >= $2 LIMIT 1`,
-    [email, momentoSP().carimbo]);
+     WHERE lower(email) = $1 AND apresentador_id = $2 AND status = 'marcada' AND (data || ' ' || hora) >= $3 LIMIT 1`,
+    [email, ap.id, momentoSP().carimbo]);
   if (jaTem.rowCount) {
     const j = jaTem.rows[0];
     return res.status(409).json({
@@ -3642,54 +4131,302 @@ app.post('/api/public/mari/agendar', async (req, res) => {
 
   let demo;
   for (let tentativa = 0; tentativa < 5 && !demo; tentativa++) {
-    const codigo = 'MARI-' + Math.random().toString(36).slice(2, 7).toUpperCase();
+    const codigo = 'DEMO-' + Math.random().toString(36).slice(2, 7).toUpperCase();
     try {
       const r = await pool.query(
-        `INSERT INTO demos (codigo, nome, email, whatsapp, crefito, cidade, interesse, obs, data, hora, origem)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+        `INSERT INTO demos (codigo, nome, email, whatsapp, crefito, cidade, interesse, obs, data, hora, origem,
+           apresentador_id, clinica_mapa_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
          ON CONFLICT (codigo) DO NOTHING
          RETURNING id, codigo, nome, email, whatsapp, crefito, cidade, interesse, obs,
                    to_char(data, 'YYYY-MM-DD') AS data, hora`,
         [codigo, nome, email, whatsapp, String(b.crefito || '').trim() || null,
           String(b.cidade || '').trim() || null, String(b.interesse || '').trim() || null,
-          String(b.obs || '').trim() || null, data, hora, String(b.origem || '').trim() || null]);
+          String(b.obs || '').trim() || null, data, hora,
+          String(b.origem || '').trim() || (ficha ? 'clinicas' : null), ap.id, ficha ? ficha.id : null]);
       if (r.rowCount) demo = r.rows[0];
     } catch (e) {
-      // o índice único guarda o horário: dois cliques no mesmo minuto não viram duas conversas
+      // o índice único guarda o horário de cada pessoa: dois cliques no mesmo minuto não viram duas conversas
       if (e.code === '23505') return res.status(409).json({ erro: 'Esse horário acabou de ser reservado. Escolha outro, por favor.' });
       throw e;
     }
   }
   if (!demo) return res.status(500).json({ erro: 'Não foi possível gerar o código da conversa' });
 
-  if (MARI.email) {
+  if (ap.email) {
     await enviarEmail({
-      para: MARI.email, assunto: `Apresentação marcada: ${demo.nome} · ${demo.data} ${demo.hora}`,
-      html: htmlDemoParaMari(demo),
-    }).catch(e => console.error('aviso da demo para a Mari falhou:', e.message));
+      para: ap.email,
+      assunto: `Apresentação marcada: ${ficha ? ficha.nome + ' · ' : ''}${demo.nome} · ${demo.data} ${demo.hora}`,
+      html: htmlDemoParaApresentador(ap, demo),
+    }).catch(e => console.error('aviso da demo falhou:', e.message));
   }
   await enviarEmail({
-    para: demo.email, assunto: `Conversa com a ${MARI.nome} marcada — ${dataPorExtenso(demo.data)}, ${demo.hora}`,
-    html: htmlDemoParaFisio(demo),
+    para: demo.email, assunto: `Conversa com ${ap.artigo} ${ap.nome} marcada — ${dataPorExtenso(demo.data)}, ${demo.hora}`,
+    html: htmlDemoParaFisio(ap, demo),
   }).catch(e => console.error('confirmação da demo falhou:', e.message));
+
+  /* a conversa marcada é o passo seguinte do funil: a ficha anda sozinha e já
+     fica com o nome de quem vai apresentar */
+  if (ficha) {
+    await pool.query(`
+      UPDATE clinicas_mapa SET funil = CASE WHEN funil IN ('cliente', 'perdida') THEN funil ELSE 'apresentacao' END,
+        responsavel_id = coalesce(responsavel_id, $2), atualizado_em = now()
+      WHERE id = $1`, [ficha.id, ap.id]).catch(e => console.error('funil não andou:', e.message));
+  }
 
   // UTC para o convite .ics que o fisioterapeuta baixa (Brasília é UTC-3 o ano todo)
   const emUTC = minutos => new Date(new Date(`${demo.data}T${demo.hora}:00-03:00`).getTime() + minutos * 60000)
     .toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   res.status(201).json({
     codigo: demo.codigo, data: demo.data, hora: demo.hora,
-    duracao: MARI.duracao, quando: dataPorExtenso(demo.data),
-    inicio_utc: emUTC(0), fim_utc: emUTC(MARI.duracao),
+    duracao: ap.duracao, quando: dataPorExtenso(demo.data),
+    inicio_utc: emUTC(0), fim_utc: emUTC(ap.duracao),
+  });
+}
+
+/* ---- quem pode apresentar: a clínica escolhe com quem quer falar ---- */
+app.get('/api/public/apresentadores', async (req, res) => {
+  const r = await pool.query(`
+    SELECT a.slug, a.nome, a.artigo, a.papel, a.fisioterapeuta, a.foto_url, a.duracao, a.frase
+    FROM apresentadores a WHERE a.ativo ORDER BY a.criado_em`);
+  res.json(r.rows.map(a => ({ ...a, foto: a.foto_url || null })));
+});
+
+/* ---- agenda pública, por pessoa ---- */
+app.get('/api/public/apresentadores/:slug/agenda', async (req, res) => {
+  const ap = await apresentadorPorSlug(req.params.slug);
+  if (!ap) return res.status(404).json({ erro: 'Apresentação não encontrada' });
+  res.json(await agendaDe(ap, req));
+});
+
+app.post('/api/public/apresentadores/:slug/agendar', async (req, res) => {
+  const ap = await apresentadorPorSlug(req.params.slug);
+  if (!ap) return res.status(404).json({ erro: 'Apresentação não encontrada' });
+  await marcarConversa(ap, req, res);
+});
+
+// endereços antigos da página da Mari continuam respondendo
+app.get('/api/public/mari/agenda', async (req, res) => {
+  const ap = await apresentadorPadrao();
+  if (!ap) return res.status(404).json({ erro: 'Apresentação não encontrada' });
+  res.json(await agendaDe(ap, req));
+});
+app.post('/api/public/mari/agendar', async (req, res) => {
+  const ap = await apresentadorPadrao();
+  if (!ap) return res.status(404).json({ erro: 'Apresentação não encontrada' });
+  await marcarConversa(ap, req, res);
+});
+
+/* ---- painel de quem apresenta: link privado, sem senha ---- */
+app.get('/api/public/apresentador/:chave/painel', async (req, res) => {
+  const r = await pool.query(`SELECT ${APRES_COLS}, a.chave FROM apresentadores a WHERE a.chave = $1`,
+    [String(req.params.chave || '')]);
+  if (!r.rowCount) return res.status(404).json({ erro: 'Painel não encontrado' });
+  const ap = r.rows[0];
+  const [demos, clinicas, comissoes] = await Promise.all([
+    pool.query(`SELECT codigo, nome, email, whatsapp, cidade, interesse, status,
+                       to_char(data, 'YYYY-MM-DD') AS data, hora, criado_em
+                FROM demos WHERE apresentador_id = $1 ORDER BY data DESC, hora DESC LIMIT 200`, [ap.id]),
+    pool.query(`SELECT c.nome, c.indicada_em, c.assinatura_status, c.licencas,
+                       (SELECT count(*)::int FROM fisios f WHERE f.clinica_id = c.id AND f.ativo) AS profissionais
+                FROM clinicas c WHERE c.apresentador_id = $1 AND c.excluida_em IS NULL
+                ORDER BY c.indicada_em DESC NULLS LAST LIMIT 200`, [ap.id]),
+    pool.query(`SELECT k.descricao, k.base::float8 AS base, k.percentual::float8 AS percentual,
+                       k.valor::float8 AS valor, k.status, to_char(k.competencia, 'YYYY-MM-DD') AS competencia,
+                       k.pago_em, k.criado_em, c.nome AS clinica_nome
+                FROM comissoes k LEFT JOIN clinicas c ON c.id = k.clinica_id
+                WHERE k.apresentador_id = $1 ORDER BY k.criado_em DESC LIMIT 300`, [ap.id]),
+  ]);
+  const soma = status => comissoes.rows.filter(k => k.status === status).reduce((s, k) => s + k.valor, 0);
+  res.json({
+    apresentador: {
+      nome: ap.nome, artigo: ap.artigo, slug: ap.slug, papel: ap.papel,
+      comissao: ap.comissao, comissao_meses: ap.comissao_meses, ativo: ap.ativo,
+    },
+    demos: demos.rows, clinicas: clinicas.rows, comissoes: comissoes.rows,
+    totais: { a_pagar: soma('a_pagar'), pago: soma('paga') },
   });
 });
+
+/* ---- superadmin: quem apresenta e quanto recebe ---- */
+const CAMPOS_APRES = ['nome', 'artigo', 'papel', 'fisioterapeuta', 'chamada', 'lead', 'frase', 'email',
+  'whatsapp', 'foto_url', 'video_youtube', 'duracao', 'dias', 'horas', 'antecedencia', 'janela',
+  'comissao', 'comissao_meses', 'ativo'];
+
+function valorApres(campo, v) {
+  if (campo === 'artigo') return v === 'o' ? 'o' : 'a';
+  if (campo === 'fisioterapeuta' || campo === 'ativo') return !!v;
+  if (campo === 'duracao') return Math.min(Math.max(parseInt(v, 10) || 30, 10), 180);
+  if (campo === 'antecedencia') return Math.max(parseInt(v, 10) || 0, 0);
+  if (campo === 'janela') return Math.min(Math.max(parseInt(v, 10) || 60, 1), 365);
+  if (campo === 'comissao') return Math.min(Math.max(Number(v) || 0, 0), 100);
+  if (campo === 'comissao_meses') return Math.max(parseInt(v, 10) || 0, 0);
+  if (campo === 'dias') {
+    const dias = (Array.isArray(v) ? v : String(v || '').split(',')).map(d => parseInt(d, 10))
+      .filter(d => d >= 0 && d <= 6);
+    return [...new Set(dias)].sort();
+  }
+  if (campo === 'horas') {
+    const horas = (Array.isArray(v) ? v : String(v || '').split(/[\s,;]+/))
+      .map(h => String(h).trim()).filter(h => /^\d{2}:\d{2}$/.test(h));
+    return [...new Set(horas)].sort();
+  }
+  if (campo === 'email') return String(v || '').trim().toLowerCase() || null;
+  if (campo === 'whatsapp') return String(v || '').replace(/\D/g, '') || null;
+  return String(v == null ? '' : v).trim() || null;
+}
+
+app.get('/api/admin/apresentadores', superauth, async (req, res) => {
+  const r = await pool.query(`
+    SELECT ${APRES_COLS}, a.chave,
+           (SELECT count(*)::int FROM demos d WHERE d.apresentador_id = a.id) AS conversas,
+           (SELECT count(*)::int FROM demos d WHERE d.apresentador_id = a.id AND d.status = 'feita') AS conversas_feitas,
+           (SELECT count(*)::int FROM clinicas c WHERE c.apresentador_id = a.id AND c.excluida_em IS NULL) AS indicadas,
+           (SELECT count(*)::int FROM clinicas c WHERE c.apresentador_id = a.id AND c.assinatura_status = 'active') AS assinantes,
+           coalesce((SELECT sum(k.valor) FROM comissoes k WHERE k.apresentador_id = a.id AND k.status = 'a_pagar'), 0)::float8 AS a_pagar,
+           coalesce((SELECT sum(k.valor) FROM comissoes k WHERE k.apresentador_id = a.id AND k.status = 'paga'), 0)::float8 AS pago
+    FROM apresentadores a ORDER BY a.criado_em`);
+  res.json({ apresentadores: r.rows });
+});
+
+app.post('/api/admin/apresentadores', superauth, async (req, res) => {
+  const b = req.body || {};
+  const nome = String(b.nome || '').trim();
+  if (nome.length < 2) return res.status(400).json({ erro: 'Informe o nome de quem vai apresentar' });
+  const base = slugificar(b.slug || nome).slice(0, 40);
+  if (!base) return res.status(400).json({ erro: 'Não consegui montar o endereço da página' });
+  const dup = await pool.query('SELECT 1 FROM apresentadores WHERE slug=$1', [base]);
+  const slug = dup.rowCount ? `${base}-${Date.now().toString(36).slice(-3)}` : base;
+
+  const campos = CAMPOS_APRES.filter(c => c in b || c === 'nome');
+  const vals = [slug, chaveSecreta()];
+  campos.forEach(c => vals.push(valorApres(c, c === 'nome' ? nome : b[c])));
+  const r = await pool.query(`
+    INSERT INTO apresentadores (slug, chave, ${campos.join(', ')})
+    VALUES ($1, $2, ${campos.map((_, i) => '$' + (i + 3)).join(', ')})
+    RETURNING id, slug, chave`, vals);
+  res.status(201).json(r.rows[0]);
+});
+
+app.put('/api/admin/apresentadores/:id', superauth, async (req, res) => {
+  const b = req.body || {};
+  const sets = []; const vals = [req.params.id];
+  for (const campo of CAMPOS_APRES) {
+    if (!(campo in b)) continue;
+    vals.push(valorApres(campo, b[campo]));
+    sets.push(`${campo}=$${vals.length}`);
+  }
+  if (!sets.length) return res.status(400).json({ erro: 'Nada para alterar' });
+  const r = await pool.query(`UPDATE apresentadores SET ${sets.join(', ')} WHERE id=$1 RETURNING id`, vals);
+  if (!r.rowCount) return res.status(404).json({ erro: 'Apresentador não encontrado' });
+  res.json({ ok: true });
+});
+
+app.delete('/api/admin/apresentadores/:id', superauth, async (req, res) => {
+  const usado = await pool.query(
+    `SELECT (SELECT count(*)::int FROM demos d WHERE d.apresentador_id = $1) AS conversas,
+            (SELECT count(*)::int FROM clinicas c WHERE c.apresentador_id = $1) AS clinicas`,
+    [req.params.id]);
+  const u = usado.rows[0];
+  if (u.conversas || u.clinicas) {
+    return res.status(409).json({
+      erro: `Esta pessoa já tem ${u.conversas} conversa(s) e ${u.clinicas} clínica(s) indicada(s). Desative em vez de excluir — o histórico de comissão precisa continuar existindo.`,
+    });
+  }
+  const r = await pool.query('DELETE FROM apresentadores WHERE id=$1', [req.params.id]);
+  res.json({ removidos: r.rowCount });
+});
+
+const STATUS_COMISSAO = ['a_pagar', 'paga', 'cancelada'];
+app.get('/api/admin/comissoes', superauth, async (req, res) => {
+  const where = []; const vals = [];
+  if (STATUS_COMISSAO.includes(req.query.status)) { vals.push(req.query.status); where.push(`k.status = $${vals.length}`); }
+  if (req.query.apresentador) { vals.push(req.query.apresentador); where.push(`k.apresentador_id = $${vals.length}`); }
+  const r = await pool.query(`
+    SELECT k.id, k.descricao, k.base::float8 AS base, k.percentual::float8 AS percentual,
+           k.valor::float8 AS valor, k.status, to_char(k.competencia, 'YYYY-MM-DD') AS competencia,
+           k.pago_em, k.criado_em, k.referencia,
+           a.nome AS apresentador_nome, a.id AS apresentador_id, c.nome AS clinica_nome
+    FROM comissoes k JOIN apresentadores a ON a.id = k.apresentador_id
+    LEFT JOIN clinicas c ON c.id = k.clinica_id
+    ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+    ORDER BY k.criado_em DESC LIMIT 300`, vals);
+  const totais = await pool.query(`
+    SELECT k.status, coalesce(sum(k.valor), 0)::float8 AS total, count(*)::int AS n
+    FROM comissoes k GROUP BY k.status`);
+  res.json({ comissoes: r.rows, totais: totais.rows });
+});
+
+app.put('/api/admin/comissoes/:id', superauth, async (req, res) => {
+  const status = String((req.body || {}).status || '');
+  if (!STATUS_COMISSAO.includes(status)) return res.status(400).json({ erro: 'Situação inválida' });
+  const r = await pool.query(
+    `UPDATE comissoes SET status=$2, pago_em = CASE WHEN $2 = 'paga' THEN now() ELSE NULL END
+     WHERE id=$1 RETURNING id, status`, [req.params.id, status]);
+  if (!r.rowCount) return res.status(404).json({ erro: 'Comissão não encontrada' });
+  res.json(r.rows[0]);
+});
+
+/* ---- a indicação: de quem veio a clínica ---- */
+/* O link divulgado é /fale-com/<slug>, mas qualquer página do site aceita
+   ?ref=<slug>. O navegador guarda isso e devolve no cadastro; se não devolver,
+   ainda tentamos pelo e-mail de quem marcou conversa com alguém. */
+async function marcarIndicacao(clinicaId, email, ref) {
+  try {
+    let ap = null;
+    if (ref) ap = await apresentadorPorSlug(ref, false);
+    if (!ap && email) {
+      const porDemo = await pool.query(`
+        SELECT a.id FROM demos d JOIN apresentadores a ON a.id = d.apresentador_id
+        WHERE lower(d.email) = $1 ORDER BY d.criado_em DESC LIMIT 1`, [String(email).toLowerCase()]);
+      if (porDemo.rowCount) ap = { id: porDemo.rows[0].id };
+    }
+    if (!ap) return null;
+    await pool.query('UPDATE clinicas SET apresentador_id=$2, indicada_em=now() WHERE id=$1 AND apresentador_id IS NULL',
+      [clinicaId, ap.id]);
+    return ap.id;
+  } catch (e) {
+    console.error('indicação não registrada:', e.message);   // nunca derruba um cadastro
+    return null;
+  }
+}
+
+/* A comissão nasce de cada fatura paga na Stripe: é o único momento em que
+   dinheiro entrou de verdade. A referência é o id da fatura, e a coluna é
+   única — a mesma fatura nunca gera duas comissões, mesmo se o webhook repetir. */
+async function gerarComissao(fatura) {
+  const cliente = typeof fatura.customer === 'string' ? fatura.customer : fatura.customer && fatura.customer.id;
+  const pago = (fatura.amount_paid || 0) / 100;
+  if (!cliente || pago <= 0) return;
+  const r = await pool.query(`
+    SELECT c.id, c.nome, c.indicada_em, a.id AS apresentador_id, a.nome AS apresentador_nome,
+           a.comissao::float8 AS comissao, a.comissao_meses
+    FROM clinicas c JOIN apresentadores a ON a.id = c.apresentador_id
+    WHERE c.stripe_customer_id = $1`, [cliente]);
+  if (!r.rowCount) return;
+  const c = r.rows[0];
+  if (!c.comissao) return;
+  if (c.comissao_meses && c.indicada_em) {
+    const fim = new Date(c.indicada_em);
+    fim.setMonth(fim.getMonth() + c.comissao_meses);
+    if (Date.now() > fim.getTime()) return;   // o prazo da indicação acabou
+  }
+  const valor = Math.round(pago * c.comissao) / 100;
+  await pool.query(`
+    INSERT INTO comissoes (apresentador_id, clinica_id, referencia, descricao, base, percentual, valor, competencia)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,current_date) ON CONFLICT (referencia) DO NOTHING`,
+    [c.apresentador_id, c.id, fatura.id, `Assinatura de ${c.nome}`, pago, c.comissao, valor]);
+}
 
 const STATUS_DEMO = ['marcada', 'confirmada', 'feita', 'faltou', 'cancelada'];
 app.get('/api/admin/demos', superauth, async (req, res) => {
   const r = await pool.query(
-    `SELECT id, codigo, nome, email, whatsapp, crefito, cidade, interesse, obs, status, origem,
-            to_char(data, 'YYYY-MM-DD') AS data, hora, criado_em
-     FROM demos ORDER BY data DESC, hora DESC LIMIT 200`);
-  res.json({ mari: { nome: MARI.nome, duracao: MARI.duracao, horas: MARI.horas, dias: MARI.dias }, demos: r.rows });
+    `SELECT d.id, d.codigo, d.nome, d.email, d.whatsapp, d.crefito, d.cidade, d.interesse, d.obs,
+            d.status, d.origem, to_char(d.data, 'YYYY-MM-DD') AS data, d.hora, d.criado_em,
+            a.nome AS apresentador_nome, a.slug AS apresentador_slug
+     FROM demos d LEFT JOIN apresentadores a ON a.id = d.apresentador_id
+     ORDER BY d.data DESC, d.hora DESC LIMIT 200`);
+  res.json({ demos: r.rows });
 });
 
 app.put('/api/admin/demos/:id', superauth, async (req, res) => {
@@ -4722,13 +5459,14 @@ const POSTS = [
 
 /* o WordPress usava barra no fim; manda pra URL canônica sem barra
    (senão os links relativos da página quebram e o Google vê duas URLs) */
-const ROTAS_CONTEUDO = new Set(['/site-para-fisioterapeutas', '/blog', '/loja', '/fale-com-a-mari', '/cursos', '/vagas', ...POSTS.map(p => `/blog/${p.slug}`)]);
+const ROTAS_CONTEUDO = new Set(['/site-para-fisioterapeutas', '/blog', '/loja', '/fale-com-a-mari', '/cursos', '/vagas', '/clinicas', ...POSTS.map(p => `/blog/${p.slug}`)]);
 app.get(/^\/[a-z0-9-]+(\/[a-z0-9-]+)?\/$/, (req, res, next) => {
   const semBarra = req.path.slice(0, -1);
   // as páginas de produto são dinâmicas: /loja/{slug}/ também vai para a URL sem barra
   const conhecida = ROTAS_CONTEUDO.has(semBarra) || semBarra.startsWith('/loja/')
     || semBarra.startsWith('/curso/') || semBarra.startsWith('/inscricao/')
-    || semBarra.startsWith('/vaga/') || semBarra.startsWith('/candidatura/');
+    || semBarra.startsWith('/vaga/') || semBarra.startsWith('/candidatura/')
+    || semBarra.startsWith('/clinicas/') || semBarra.startsWith('/fale-com/');
   return conhecida ? res.redirect(301, semBarra) : next();
 });
 
@@ -4888,51 +5626,119 @@ app.get('/inscricao/:codigo', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-/* ---------- APRESENTAÇÃO COM A MARI ----------
-   A foto e o vídeo são opcionais: a página mostra o que existir na pasta
-   (assets/img/mari.jpg e assets/video/mari.mp4) ou, na falta deles, o cartão
-   com a fala dela. Assim o Thiago só precisa soltar o arquivo no lugar. */
+/* ---------- CLÍNICAS DO MAPA ---------- */
+app.get('/clinicas', async (req, res, next) => {
+  try {
+    if (!MAPA_INDEXAVEL) res.setHeader('X-Robots-Tag', 'noindex, follow');
+    await servirSeo(res, 'clinicas.html', {
+      titulo: 'Clínicas de fisioterapia do Brasil — encontre a sua e assuma a ficha | PerFisio',
+      descricao: 'Levantamos as clínicas de fisioterapia, estúdios de pilates e fisioterapeutas do Brasil. '
+        + 'Ache a sua, confira os dados e assuma a ficha para começar a usar o PerFisio.',
+      url: urlPublica(req, '/clinicas'),
+      jsonld: {
+        '@context': 'https://schema.org', '@type': 'CollectionPage', inLanguage: 'pt-BR',
+        name: 'Clínicas de fisioterapia do Brasil', url: urlPublica(req, '/clinicas'),
+      },
+    });
+  } catch (e) { next(e); }
+});
+
+app.get('/clinicas/:slug', async (req, res, next) => {
+  try {
+    const r = await pool.query(
+      `SELECT ${MAPA_COLS} FROM clinicas_mapa m WHERE m.slug = $1 AND m.status <> 'oculta'`, [req.params.slug]);
+    if (!r.rowCount) return next();
+    const c = r.rows[0];
+    if (!MAPA_INDEXAVEL) res.setHeader('X-Robots-Tag', 'noindex, follow');
+    const onde = c.cidade ? cidadeTitulo(c.cidade) : 'Brasil';
+    await servirSeo(res, 'clinica-mapa.html', {
+      titulo: `${c.nome} — ${onde} | PerFisio`,
+      descricao: `${c.nome}${c.categoria ? ', ' + c.categoria.toLowerCase() : ''} em ${onde}. `
+        + 'É a sua clínica? Assuma a ficha e comece a usar o PerFisio.',
+      url: urlPublica(req, `/clinicas/${c.slug}`), tipo: 'profile',
+      dados: { clinica: c },
+    });
+  } catch (e) { next(e); }
+});
+
+/* ---------- PÁGINAS DE APRESENTAÇÃO ----------
+   Uma página por pessoa: /fale-com/<slug>. A foto e o vídeo podem vir do
+   cadastro (superadmin) ou de arquivos na pasta com o nome do slug — assim dá
+   para só soltar o arquivo em assets/img/<slug>.jpg e pronto. */
 // vídeo público usado como prévia (TED — "How to Speak So That People Want to
-// Listen"): entra só enquanto não houver vídeo da Mari, e a página diz que é exemplo
+// Listen"): entra só enquanto a pessoa não tiver o vídeo dela, e a página avisa
 const VIDEO_EXEMPLO = 'eIho2S0ZahI';
-const midiaCache = { quando: 0, valor: null };
-function midiaDaMari() {
-  if (Date.now() - midiaCache.quando < 30000 && midiaCache.valor) return midiaCache.valor;
+const midiaCache = {};
+function midiaDe(ap) {
+  const cache = midiaCache[ap.slug];
+  if (cache && Date.now() - cache.quando < 30000) return cache.valor;
   const existe = arq => { try { return require('node:fs').existsSync(path.join(ROOT, arq)); } catch (e) { return false; } };
   const achar = (base, extensoes) => extensoes.map(e => `${base}.${e}`).find(existe) || null;
-  // enquanto a apresentação da Mari não é gravada, a página mostra um vídeo
-  // público de alguém apresentando, marcado como exemplo. Para trocar: solte o
-  // arquivo em assets/video/mari.mp4 ou defina MARI_VIDEO_YOUTUBE.
-  const youtube = process.env.MARI_VIDEO_YOUTUBE || null;
-  midiaCache.valor = {
-    foto: achar('assets/img/mari', ['jpg', 'jpeg', 'png', 'webp']),
-    video: achar('assets/video/mari', ['mp4', 'webm']),
-    poster: achar('assets/img/mari-poster', ['jpg', 'jpeg', 'png', 'webp']),
-    youtube: youtube || VIDEO_EXEMPLO,
-    youtubeExemplo: !youtube,
+  const valor = {
+    foto: ap.foto_url || achar(`assets/img/${ap.slug}`, ['jpg', 'jpeg', 'png', 'webp']),
+    video: achar(`assets/video/${ap.slug}`, ['mp4', 'webm']),
+    poster: achar(`assets/img/${ap.slug}-poster`, ['jpg', 'jpeg', 'png', 'webp']),
+    youtube: ap.video_youtube || VIDEO_EXEMPLO,
+    youtubeExemplo: !ap.video_youtube,
   };
-  midiaCache.quando = Date.now();
-  return midiaCache.valor;
+  midiaCache[ap.slug] = { quando: Date.now(), valor };
+  return valor;
 }
 
+async function servirApresentacao(req, res, next, ap, caminho) {
+  if (!ap) return next();
+  const url = urlPublica(req, caminho);
+  const ele = ap.artigo === 'o' ? 'ele' : 'ela';
+  const quem = `${ap.artigo} ${ap.nome}`;
+  const papel = ap.papel || (ap.fisioterapeuta ? 'fisioterapeuta' : 'do time do PerFisio');
+  await servirSeo(res, 'apresentacao.html', {
+    titulo: `Converse com ${quem} — ${ap.fisioterapeuta
+      ? `${ap.artigo === 'o' ? 'um fisioterapeuta' : 'uma fisioterapeuta'} mostra o PerFisio`
+      : 'uma apresentação ao vivo do PerFisio'}`,
+    descricao: `${ap.duracao} minutos por vídeo, sem compromisso: ${quem} abre o sistema com o seu caso na `
+      + `frente e mostra como o PerFisio organiza a agenda, o prontuário e a captação de pacientes. `
+      + `Escolha o horário na agenda d${ele}.`,
+    url, tipo: 'profile',
+    dados: {
+      apresentador: {
+        slug: ap.slug, nome: ap.nome, artigo: ap.artigo, papel, fisioterapeuta: ap.fisioterapeuta,
+        chamada: ap.chamada, lead: ap.lead, frase: ap.frase,
+        duracao: ap.duracao, whatsapp: ap.whatsapp,
+      },
+      midia: midiaDe(ap),
+    },
+    jsonld: {
+      '@context': 'https://schema.org', '@type': 'WebPage', inLanguage: 'pt-BR',
+      name: `Converse com ${quem} sobre o PerFisio`, url,
+      about: { '@type': 'SoftwareApplication', name: 'PerFisio', applicationCategory: 'BusinessApplication' },
+    },
+  });
+}
+
+app.get('/fale-com/:slug', async (req, res, next) => {
+  try {
+    const ap = await apresentadorPorSlug(req.params.slug);
+    await servirApresentacao(req, res, next, ap, `/fale-com/${req.params.slug}`);
+  } catch (e) { next(e); }
+});
+
+// o endereço antigo continua sendo o da primeira pessoa (nada de link quebrado)
 app.get('/fale-com-a-mari', async (req, res, next) => {
   try {
-    const url = urlPublica(req, '/fale-com-a-mari');
-    await servirSeo(res, 'fale-com-a-mari.html', {
-      titulo: `Converse com a ${MARI.nome} — uma fisioterapeuta mostra o PerFisio`,
-      descricao: `${MARI.duracao} minutos por vídeo, sem compromisso: a ${MARI.nome} é fisioterapeuta e mostra, `
-        + `com o seu caso, como o PerFisio organiza a agenda, o prontuário e a captação de pacientes. `
-        + `Escolha o horário na agenda dela.`,
-      url, tipo: 'profile',
-      dados: {
-        mari: { nome: MARI.nome, duracao: MARI.duracao, whatsapp: MARI.whatsapp, frase: MARI.frase },
-        midia: midiaDaMari(),
-      },
-      jsonld: {
-        '@context': 'https://schema.org', '@type': 'WebPage', inLanguage: 'pt-BR',
-        name: `Converse com a ${MARI.nome} sobre o PerFisio`, url,
-        about: { '@type': 'SoftwareApplication', name: 'PerFisio', applicationCategory: 'BusinessApplication' },
-      },
+    const ap = await apresentadorPadrao();
+    await servirApresentacao(req, res, next, ap, '/fale-com-a-mari');
+  } catch (e) { next(e); }
+});
+
+// painel de quem apresenta: link privado, fora do índice
+app.get('/meus-resultados/:chave', async (req, res, next) => {
+  try {
+    res.setHeader('X-Robots-Tag', 'noindex');
+    await servirSeo(res, 'meus-resultados.html', {
+      titulo: 'Seus resultados — PerFisio',
+      descricao: 'Conversas marcadas, clínicas indicadas e comissões.',
+      url: urlPublica(req, `/meus-resultados/${req.params.chave}`),
+      dados: { chave: String(req.params.chave || '').trim() },
     });
   } catch (e) { next(e); }
 });
@@ -5221,14 +6027,26 @@ app.use(express.static(ROOT, {
   },
 }));
 
+/* A casca do 404 é uma página da raiz, e ela carrega CSS por caminho relativo.
+   Num endereço com subpasta (/clinicas/sei-la) isso virava /clinicas/assets/... e
+   a pessoa via a página sem estilo nenhum. O <base> devolve a raiz. */
+async function pagina404(res, arquivo) {
+  try {
+    const html = await lerPagina(arquivo);
+    res.status(404).type('html').send(html.replace('<head>', '<head>\n  <base href="/">'));
+  } catch (e) {
+    res.status(404).sendFile(path.join(ROOT, arquivo));
+  }
+}
+
 app.use(async (req, res) => {
   if (!hostDoSistema(req.headers.host)) {
     try {
       const id = await clinicaDoHost(req.headers.host);
-      if (id) return res.status(404).sendFile(path.join(ROOT, 'clinica.html'));
+      if (id) return pagina404(res, 'clinica.html');
     } catch (e) { /* cai no fallback padrão */ }
   }
-  res.status(404).sendFile(path.join(ROOT, 'index.html'));
+  await pagina404(res, 'index.html');
 });
 
 /* último recurso: erro em qualquer rota vira resposta, nunca silêncio */
@@ -5267,9 +6085,16 @@ async function seedSuperadmin() {
     await grandfatherVerificacao();
     await seedSuperadmin();
     await seedLoja();
+    await seedApresentadores();
     console.log('✅ Schema verificado/migrado');
   }
   app.listen(PORT, () => console.log(`PerFisio rodando na porta ${PORT}`));
+  /* O diretório tem dezenas de milhares de linhas: importar antes de ouvir a
+     porta atrasaria o healthcheck do deploy à toa. O site já está no ar
+     enquanto isso — e quem chega em /clinicas vê o que já está importado. */
+  if (process.env.DATABASE_URL) {
+    seedClinicasMapa().catch(e => console.error('diretório não importado:', e.message));
+  }
 })().catch(e => { console.error('Falha ao iniciar:', e); process.exit(1); });
 
 /* Uma requisição malformada não pode derrubar o servidor de todo mundo:
