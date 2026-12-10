@@ -3659,8 +3659,7 @@ async function seedClinicasMapa() {
   if (!require('node:fs').existsSync(ARQUIVO_MAPA)) return;
   const forcar = process.env.REIMPORTAR_CLINICAS_MAPA === '1';
   const tem = await pool.query('SELECT count(*)::int AS n FROM clinicas_mapa');
-  await esconderFichasSemNome();
-  await traduzirCategorias();
+  await limparDiretorio();
 
   const bruto = require('node:zlib').gunzipSync(require('node:fs').readFileSync(ARQUIVO_MAPA)).toString('utf8');
   const linhas = analisarCsv(bruto);
@@ -3707,13 +3706,26 @@ async function seedClinicasMapa() {
     gravadas += r.rowCount;
   }
   console.log(`✅ Diretório: ${gravadas} clínicas do mapa importadas`);
+  /* De novo depois do lote, e não só antes: o insert reescreve a categoria com
+     o valor cru do arquivo (desfazendo a tradução de quem já estava) e as fichas
+     novas entram como 'nova', ainda sem passar pela limpeza. */
+  await limparDiretorio();
 }
 
-/* Umas poucas fichas vieram com a categoria em inglês (a listagem mistura os
-   dois idiomas). Como a categoria aparece no cartão, traduzimos as conhecidas. */
+/* O arrumado que vale para toda ficha, tenha ela acabado de entrar ou não. */
+async function limparDiretorio() {
+  await esconderFichasSemNome();
+  await traduzirCategorias();
+}
+
+/* A listagem mistura idiomas: parte das fichas veio com a categoria em inglês
+   (e uma em holandês, outra em italiano). Como a categoria aparece no cartão
+   que o dono da clínica vai ler, traduzimos as conhecidas. Fica de fora o que
+   já se escreve igual nos dois ("Hospital", "Personal trainer", "Pet Shop"). */
 const CATEGORIA_PT = {
   'Physical therapy clinic': 'Clínica de fisioterapia',
   'Physical therapist': 'Fisioterapeuta',
+  'Physiotherapy equipment supplier': 'Fornecedor de equipamentos de fisioterapia',
   'Pilates studio': 'Estúdio de pilates',
   'Rehabilitation center': 'Centro de reabilitação',
   'Chiropractor': 'Quiropraxia',
@@ -3727,6 +3739,60 @@ const CATEGORIA_PT = {
   'Orthopedic clinic': 'Clínica ortopédica',
   'Wellness center': 'Centro de bem-estar',
   'Gym': 'Academia',
+  // a cauda longa: uma ou duas fichas de cada, mas todas aparecem no cartão
+  'Sports medicine clinic': 'Clínica de medicina esportiva',
+  'Pediatric clinic': 'Clínica pediátrica',
+  'Ophthalmology clinic': 'Clínica oftalmológica',
+  'Eye care center': 'Centro oftalmológico',
+  'Skin care clinic': 'Clínica de cuidados com a pele',
+  'Hair transplantation clinic': 'Clínica de transplante de cabelo',
+  "Women's health clinic": 'Clínica de saúde da mulher',
+  'Community health center': 'Centro de saúde comunitário',
+  'Child health care center': 'Centro de saúde infantil',
+  'Medical diagnostic imaging center': 'Centro de diagnóstico por imagem',
+  'Medical Center': 'Centro médico',
+  'Medical group': 'Grupo médico',
+  'Medical office': 'Consultório médico',
+  'Medical spa': 'Spa médico',
+  'Massage spa': 'Spa de massagem',
+  'Health resort': 'Spa de saúde',
+  'Health and beauty shop': 'Loja de saúde e beleza',
+  'Health consultant': 'Consultor de saúde',
+  'Health counselor': 'Orientação em saúde',
+  'Home health care service': 'Atendimento domiciliar',
+  'Mental health clinic': 'Clínica de saúde mental',
+  'Mental health service': 'Serviço de saúde mental',
+  'Nursing practice': 'Serviço de enfermagem',
+  'Nurse practitioner': 'Enfermagem',
+  'Orthotics & prosthetics service': 'Órteses e próteses',
+  'Hypnotherapy service': 'Hipnoterapia',
+  'Dental clinic': 'Clínica odontológica',
+  'Dental implants periodontist': 'Periodontia e implantes',
+  'Dentist': 'Dentista',
+  'Doctor': 'Médico',
+  'Psychologist': 'Psicólogo',
+  'Psycholoog': 'Psicólogo',
+  'Child psychologist': 'Psicólogo infantil',
+  'Neuropsychologist': 'Neuropsicólogo',
+  'Psychotherapist': 'Psicoterapeuta',
+  'Ophthalmologist': 'Oftalmologista',
+  'Endocrinologist': 'Endocrinologista',
+  'Nutritionist': 'Nutricionista',
+  'Veterinarian': 'Veterinário',
+  'Acupuncturist': 'Acupunturista',
+  'Acupunctor': 'Acupunturista',
+  'Kinesiotherapist': 'Cinesioterapeuta',
+  'Fisioterapista': 'Fisioterapeuta',
+  'Beauty salon': 'Salão de beleza',
+  'Dance school': 'Escola de dança',
+  'University': 'Universidade',
+  'Cultural center': 'Centro cultural',
+  'Shopping center': 'Centro comercial',
+  'Store': 'Loja',
+  'Auto repair shop': 'Oficina mecânica',
+  // rótulos genéricos do Google que escaparam para o meio das clínicas
+  'attractions': 'Ponto turístico',
+  'Pagoda': 'Templo',
 };
 async function traduzirCategorias() {
   for (const [en, pt] of Object.entries(CATEGORIA_PT)) {
