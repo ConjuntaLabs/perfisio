@@ -38,6 +38,12 @@ beforeEach(() => {
   relogio(app).soltar();
 });
 
+// O relógio fixado num teste não vaza para o beforeAll do grupo seguinte: a
+// sessão criada ali nasceria na data fixada e, um mês depois, já vencida
+afterEach(() => {
+  relogio(app).soltar();
+});
+
 /** notificar() como uma rotina ou um serviço o chama: numa transação, no escopo da plataforma */
 function notificar(nova: NovaNotificacao) {
   return app.get(BancoService).comoPlataforma('teste', () => app.get(NotificacoesService).notificar(nova));

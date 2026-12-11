@@ -41,6 +41,12 @@ beforeEach(() => {
   stripe.limpar();
 });
 
+// O relógio fixado num teste não vaza para o beforeAll do grupo seguinte: a
+// sessão criada ali nasceria na data fixada e, um mês depois, já vencida
+afterEach(() => {
+  relogio(app).soltar();
+});
+
 const ALUNA = { nome: 'Carla Aluna', telefone: '(11) 97777-1111', crefito: '12345-F', captcha: CAPTCHA_VALIDO };
 
 function inscrever(slug: string, email: string, token?: string) {

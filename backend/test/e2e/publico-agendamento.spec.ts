@@ -61,6 +61,12 @@ beforeEach(() => {
   relogio(app).soltar();
 });
 
+// O relógio fixado num teste não vaza para o beforeAll do grupo seguinte: a
+// sessão criada ali nasceria na data fixada e, um mês depois, já vencida
+afterEach(() => {
+  relogio(app).soltar();
+});
+
 describe('quem agenda (R23, docs/desenho.md, 10, item 5)', () => {
   it('sem login 401; a conta sem o e-mail verificado 403 EMAIL_NAO_VERIFICADO; o token da equipe 401; nada gravado', async () => {
     const data = daquiA(5);

@@ -66,6 +66,12 @@ beforeEach(() => {
   relogio(app).soltar();
 });
 
+// O relógio fixado num teste não vaza para o beforeAll do grupo seguinte: a
+// sessão criada ali nasceria na data fixada e, um mês depois, já vencida
+afterEach(() => {
+  relogio(app).soltar();
+});
+
 describe('POST /api/pacientes', () => {
   it('cadastra com o shape do antigo: CPF em dígitos, "" vira null, campo desconhecido ignorado, 200', async () => {
     const r = await http()

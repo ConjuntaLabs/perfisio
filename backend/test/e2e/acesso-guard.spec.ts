@@ -39,6 +39,12 @@ beforeEach(() => {
   relogio(app).soltar();
 });
 
+// O relógio fixado num teste não vaza para o beforeAll do grupo seguinte: a
+// sessão criada ali nasceria na data fixada e, um mês depois, já vencida
+afterEach(() => {
+  relogio(app).soltar();
+});
+
 /** Uma clínica com a gestora (pelo cadastro), uma recepcionista e um fisio, cada um com a sua sessão */
 async function equipe() {
   const gestora = await cadastrar(app);

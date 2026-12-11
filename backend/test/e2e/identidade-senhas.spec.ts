@@ -53,6 +53,12 @@ beforeEach(() => {
   relogio(app).soltar();
 });
 
+// O relógio fixado num teste não vaza para o beforeAll do grupo seguinte: a
+// sessão criada ali nasceria na data fixada e, um mês depois, já vencida
+afterEach(() => {
+  relogio(app).soltar();
+});
+
 describe('a verificação do e-mail', () => {
   it('GET /api/auth/verificacao: o shape que a sidebar lê', async () => {
     const conta = await cadastrar(app);

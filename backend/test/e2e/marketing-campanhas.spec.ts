@@ -51,6 +51,12 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
+// O relógio fixado num teste não vaza para o beforeAll do grupo seguinte: a
+// sessão criada ali nasceria na data fixada e, um mês depois, já vencida
+afterEach(() => {
+  relogio(app).soltar();
+});
+
 /** Roda a rotina até a fila esvaziar (de outros casos), com o relógio adiante para soltar as reservas */
 async function esvaziarFila(): Promise<void> {
   relogio(app).fixar(new Date(Date.now() + 2 * RESERVA_DO_ENVIO_MS));

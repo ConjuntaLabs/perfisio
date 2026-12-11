@@ -60,6 +60,12 @@ beforeEach(() => {
   stripe.limpar();
 });
 
+// O relógio fixado num teste não vaza para o beforeAll do grupo seguinte: a
+// sessão criada ali nasceria na data fixada e, um mês depois, já vencida
+afterEach(() => {
+  relogio(app).soltar();
+});
+
 async function linhaDoEvento(id: string) {
   return banco.dono.selectFrom('stripe_eventos').selectAll().where('id', '=', id).executeTakeFirst();
 }

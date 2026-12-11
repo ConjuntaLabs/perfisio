@@ -40,6 +40,12 @@ beforeEach(() => {
   relogio(app).fixar(QUINTA_NOITE);
 });
 
+// O relógio fixado num teste não vaza para o beforeAll do grupo seguinte: a
+// sessão criada ali nasceria na data fixada e, um mês depois, já vencida
+afterEach(() => {
+  relogio(app).soltar();
+});
+
 /** Marca uma conversa; os casos que não testam o limite por IP (3 por hora) o zeram antes */
 function conversa(slug: string | null, corpo: Record<string, unknown> = {}, contarNoLimite = false) {
   if (!contarNoLimite) zerarLimites(app);
