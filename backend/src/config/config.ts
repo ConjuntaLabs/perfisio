@@ -208,8 +208,8 @@ const esquema = z
     // ---- Stripe (P5) ----
     // A chave secreta da API (sk_test_… ou sk_live_…; a restrita rk_… também
     // serve). Vazia = a Stripe desligada: as rotas de pagamento respondem 503
-    // (o desenvolvimento e a homologação sem conta na Stripe). Obrigatória e
-    // live só no AMBIENTE=producao.
+    // (o desenvolvimento, e a produção enquanto não há conta). Na produção, live
+    // e junto com o segredo do webhook.
     STRIPE_SECRET_KEY: z.string().trim().default(''),
     // O segredo do endpoint do webhook (whsec_…), que assina cada evento. Sem
     // ele, o webhook responde 503: não há caminho sem assinatura (R3).
@@ -297,14 +297,15 @@ const esquema = z
 
     if (config.NODE_ENV !== 'production') return;
 
-    // Na produção, sem a chave nada se cobra e sem o segredo o webhook não
-    // confere a assinatura de nada (R3): a API não sobe (decisão 7), e só com
-    // a chave live. Na homologação, que ainda não tem conta na Stripe, os dois
-    // podem ficar vazios: os pagamentos e o webhook respondem 503, como no
-    // desenvolvimento.
+    // Na produção, a Stripe vem inteira ou não vem (decisão do usuário em
+    // 11/12/2026, no lugar da decisão 7, que não deixava a API subir sem ela):
+    // sem os dois, os pagamentos e o webhook respondem 503, como no
+    // desenvolvimento; um sem o outro não sobe (a chave sem o segredo cobraria
+    // sem nunca confirmar, R3). A chave, quando vem, é a live.
     if (config.AMBIENTE === 'producao') {
-      for (const chave of ['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'] as const) {
-        if (!config[chave]) problema(chave, 'obrigatório em produção');
+      if (!config.STRIPE_SECRET_KEY !== !config.STRIPE_WEBHOOK_SECRET) {
+        const falta = config.STRIPE_SECRET_KEY ? 'STRIPE_WEBHOOK_SECRET' : 'STRIPE_SECRET_KEY';
+        problema(falta, 'na produção, a chave e o segredo do webhook vêm juntos (ou os dois vazios, Stripe desligada)');
       }
       if (config.STRIPE_SECRET_KEY && !CHAVE_LIVE_DA_STRIPE.test(config.STRIPE_SECRET_KEY)) {
         problema('STRIPE_SECRET_KEY', 'na produção, a chave live (sk_live_… ou rk_live_…)');

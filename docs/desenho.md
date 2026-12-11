@@ -1508,7 +1508,7 @@ O `update` em `pacientes` sempre filtra `clinica_id`.
 - **Preços:** `precoStripe` (S:639–653), com os `lookup_key` de L1 §5.1 e cache em memória.
 - **Webhook:**
   - corpo cru (`NestFactory.create(..., { rawBody: true })` e `req.rawBody`) e `stripe.webhooks.constructEvent` **sempre**: não há caminho sem assinatura (R3);
-  - a configuração de produção recusa subir sem `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET` (seção 7);
+  - a configuração de produção recusa subir com só um de `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET`; sem os dois, a Stripe fica desligada (503), decisão do usuário de 11/12/2026 no lugar da decisão 7 (seção 7);
   - fora de produção, sem a chave, as rotas de pagamento dão 503, como hoje.
 - **Registro de tratadores:** `StripeService.aoEvento(tipo, tratador)`. A P5 registra a assinatura; a P6 registra a loja e os cursos.
 
@@ -1567,7 +1567,7 @@ O `update` em `pacientes` sempre filtra `clinica_id`.
   - um erro no tratador dá 500 e nada fica gravado (R24);
   - `customer` que não bate com a clínica dá `divergente`;
   - `async_payment_succeeded` confirma; `expired` libera a vaga.
-- **Configuração:** em produção, sem `STRIPE_WEBHOOK_SECRET`, a API não sobe.
+- **Configuração:** em produção, com a chave e sem `STRIPE_WEBHOOK_SECRET`, a API não sobe; sem os dois, o webhook responde 503.
 - **Clínica:** desativar derruba a próxima requisição de quem só tinha ela (R7); excluir chama o cancelamento da Stripe (falso) e a rotina repete quando falha.
 - **Impersonação:** o token tem prazo, aparece na auditoria e recebe 403 em `/api/admin/*`, em `PUT /api/auth/senha` e em evoluções (R14).
 - **Admin:** um usuário comum em `/api/admin/*` recebe 403; `perfil:'xyz'` dá 422.
@@ -1834,7 +1834,7 @@ Todos os furos de L1 §7 (R0–R28) e de L2 §6 (L2-1 a L2-19). "Teste" é o nom
 | **R0** caixa alta pula o middleware | Autorização por decorador em cada rota; guard fechado por padrão; teste de inventário das rotas; políticas restritivas `alcance_do_fisio` | `GET /API/despesas` e `POST /API/usuarios` com token de fisio dão 403. O inventário quebra com uma rota sem decorador. Uma consulta crua no contexto do fisio não vê paciente alheio | P1, P3 |
 | **R1** usuário apagado mantém acesso | Sessão no banco a cada requisição; vínculo conferido a cada requisição; sem vínculo, sessões revogadas; sem cache de perfil | Remover o acesso faz a mesma sessão receber 403 `sem_vinculo` na hora e 401 quando era o último vínculo | P1, P2 |
 | **R2** segredo JWT padrão | Não existe JWT: token opaco de 256 bits, só o hash no banco. `CHAVE_CIFRAGEM` obrigatória (já na fundação) | Um token inventado dá 401. A configuração sem `CHAVE_CIFRAGEM` não sobe | P1 |
-| **R3** webhook sem verificação | Assinatura sempre; segredo obrigatório em produção; `stripe_eventos` | Sem `Stripe-Signature`, 400. O mesmo evento duas vezes vale uma. Produção sem segredo não sobe | P5 |
+| **R3** webhook sem verificação | Assinatura sempre; segredo obrigatório em produção; `stripe_eventos` | Sem `Stripe-Signature`, 400. O mesmo evento duas vezes vale uma. Produção com a chave e sem o segredo não sobe | P5 |
 | **R4** escalada da recepção | Papel em enum; matriz 3.2; só o gestor mexe em acesso; credencial só de conta que nunca entrou e foi criada pela clínica (serviço e política `credencial_de_quem_nunca_entrou`) | A recepção em `POST /api/usuarios` dá 403. `perfil:'xyz'` dá 422. `POST /api/fisios/:id/acesso` na ficha do gestor dá 403. O `update` cru em `usuarios` como `pf_app` não altera nada | P1, P2 |
 | **R5** XSS armazenado | Campos de nome recusam `<>`; limites de tamanho; escape em todas as telas (seção 8); CSP; o `front` não serve o código | `POST /api/public/leads` com `nome:'<img onerror=…>'` dá 422. O teste de escape do `front` passa | P1 (regras), P7 (`front`), seção 8 |
 | **R6** ids de outra clínica | FKs compostas e triplas; RLS `fronteira`; o `update` do contador com `clinica_id` | Para cada FK: gravar uma referência a outra clínica falha. O `PATCH` de status nunca toca paciente de outra clínica | P3, P4, P6 |
@@ -1937,8 +1937,8 @@ As da fundação (`backend/.env.example`) continuam. Na tabela, **dev** é o des
 | `SESSAO_DIAS` | **P1** | `30` | `30` | `30` | — |
 | `IMPERSONACAO_MINUTOS` | **P1** | `60` | `60` | `60` | de 5 a 240 |
 | `COTA_ANEXOS_MB` | **P3** | `5120` | `5120` | `5120` | por clínica |
-| `STRIPE_SECRET_KEY` | **P5** | vazio (503) ou `sk_test_…` | `sk_test_…` | `sk_live_…` | **obrigatória em produção** |
-| `STRIPE_WEBHOOK_SECRET` | **P5** | vazio ou o do `stripe listen` | `whsec_…` (endpoint `https://app-hml.perfisio.com.br/api/stripe/webhook`) | `whsec_…` | **obrigatória em produção**; a API recusa subir sem ela (decisão 7) |
+| `STRIPE_SECRET_KEY` | **P5** | vazio (503) ou `sk_test_…` | `sk_test_…` | vazio (Stripe desligada) ou `sk_live_…` | em produção, junto com o segredo do webhook |
+| `STRIPE_WEBHOOK_SECRET` | **P5** | vazio ou o do `stripe listen` | `whsec_…` (endpoint `https://app-hml.perfisio.com.br/api/stripe/webhook`) | `whsec_…` | em produção, junto com a chave (um sem o outro, a API não sobe; os dois vazios, Stripe desligada) |
 | `STRIPE_METODOS_AVULSOS` | **P5** | `card,pix,boleto` | idem | idem | só valores desta lista |
 | `MAPBOX_TOKEN` | **P7** | token público | idem | idem | sai em `/api/public/config` |
 | `LOJA_DESCONTO_FISIO` | **P6** | `5` | `5` | `5` | 0–50 |

@@ -224,8 +224,8 @@ describe('EMAIL_SO_PARA', () => {
   });
 });
 
-// A Stripe (P5, R3): sem a chave e o segredo, a produção não sobe; a chave
-// live só na produção (a homologação cobraria cartão de verdade)
+// A Stripe (P5, R3): na produção, a chave e o segredo juntos ou nenhum dos dois
+// (desligada); a chave live só na produção (a homologação cobraria cartão de verdade)
 describe('configuração da Stripe', () => {
   it('fora de produção, desligada por padrão (as rotas de pagamento dão 503), com os meios avulsos padrão', () => {
     expect(lerConfig({ ...BASE })).toMatchObject({
@@ -239,12 +239,18 @@ describe('configuração da Stripe', () => {
     });
   });
 
-  it('em produção, sem STRIPE_SECRET_KEY ou sem STRIPE_WEBHOOK_SECRET, a API não sobe', () => {
+  it('em produção, sem os dois a API sobe com a Stripe desligada; um sem o outro não sobe', () => {
     const { STRIPE_SECRET_KEY: _k, STRIPE_WEBHOOK_SECRET: _w, ...sem } = PRODUCAO;
-    expect(() => lerConfig(sem)).toThrow(/STRIPE_SECRET_KEY: obrigatório em produção/);
-    expect(() => lerConfig(sem)).toThrow(/STRIPE_WEBHOOK_SECRET: obrigatório em produção/);
+    expect(lerConfig(sem)).toMatchObject({ AMBIENTE: 'producao', STRIPE_SECRET_KEY: '', STRIPE_WEBHOOK_SECRET: '' });
+    // A chave sem o segredo cobraria sem nunca confirmar (R3)
     const { STRIPE_WEBHOOK_SECRET: _s, ...semSegredo } = PRODUCAO;
-    expect(() => lerConfig(semSegredo)).toThrow(/STRIPE_WEBHOOK_SECRET: obrigatório em produção/);
+    expect(() => lerConfig(semSegredo)).toThrow(
+      /STRIPE_WEBHOOK_SECRET: na produção, a chave e o segredo do webhook vêm juntos/,
+    );
+    const { STRIPE_SECRET_KEY: _c, ...semChave } = PRODUCAO;
+    expect(() => lerConfig(semChave)).toThrow(
+      /STRIPE_SECRET_KEY: na produção, a chave e o segredo do webhook vêm juntos/,
+    );
   });
 
   it('a homologação sem conta na Stripe sobe sem a chave e sem o segredo (os pagamentos e o webhook dão 503)', () => {
