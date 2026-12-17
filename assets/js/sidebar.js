@@ -25,6 +25,9 @@
      dá 403 nesses casos (desenho §3.2); aqui o menu só não mostra o que não abre. */
   const RECEPCAO = usuario.perfil === 'recepcao';
   const IMPERSONANDO = usuario.impersonando === true;
+  /* o superadmin fora do "entrar como" não é da equipe de clínica nenhuma: cada tela daqui
+     dava "Você não faz parte da equipe desta clínica". O painel dele é o admin/ */
+  if (usuario.superadmin === true && !IMPERSONANDO) { location.replace('../admin/'); return; }
   if (RECEPCAO && page === 'assinatura') { location.replace('dashboard.html'); return; }
   const FORA_DO_MENU = new Set([
     ...(RECEPCAO ? ['prontuarios', 'assinatura'] : []),

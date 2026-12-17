@@ -117,7 +117,10 @@
     /* quem chegou pela página de planos volta direto para o checkout */
     const qs = new URLSearchParams(location.search);
     /* fisioterapeuta só acessa a própria agenda — entra direto nela */
-    const destinoDe = u => (u && u.perfil === 'fisio') ? 'app/agenda.html'
+    /* o superadmin não é da equipe de clínica nenhuma (só entra numa pelo "entrar como"):
+       o lugar dele é o painel da plataforma, não o da clínica, onde toda tela dava 403 */
+    const destinoDe = u => (u && u.superadmin === true && u.impersonando !== true) ? 'admin/'
+      : (u && u.perfil === 'fisio') ? 'app/agenda.html'
       : (qs.get('destino') === 'assinatura'
         ? 'app/assinatura.html?assinar=1' + (qs.get('social') === '1' ? '&social=1' : '')
         : 'app/dashboard.html');
