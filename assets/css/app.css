@@ -20,6 +20,9 @@
   --primary: #0DA189;
   --primary-dark: #0A8270;
   --primary-deep: #07685A;  /* teal com contraste de texto (5,6:1 no branco) */
+  --primary-ink:  #065147;  /* o degrau para texto pequeno SOBRE fundo pintado:
+                               no hero colorido o --primary-deep encostava em
+                               4,5:1 e amarrava o quanto o fundo podia ter cor */
   --primary-soft: #E1F4F0;
   --primary-soft-2: #F1FAF8;
   --ink: #0F2A2E;          /* petróleo escuro (sidebar) */

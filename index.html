@@ -69,7 +69,7 @@
     .hero .tags { margin-top: 18px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
     /* --primary-deep, não --primary-dark: em 0,8rem isto é texto pequeno, e o
        teal claro dava 3,5:1 sobre o fundo pintado (4,0:1 até no branco puro) */
-    .hero .kicker { font-size: .8rem; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase; color: var(--primary-deep); margin-bottom: 14px; }
+    .hero .kicker { font-size: .8rem; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase; color: var(--primary-ink); margin-bottom: 14px; }
     .filtros { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 28px; }
     /* chips de vidro sobre o fundo colorido do hero: o desfoque é baixo de
        propósito — passando de ~16px o fundo vira leite e o chip parece tinta
@@ -1412,7 +1412,8 @@
       resize();
       new ResizeObserver(resize).observe(hero);
 
-      const VEU_BRANCO = 0.12; // 0 = cores cheias · 1 = branco total
+      const VEU_BRANCO = 0.05; // 0 = cores cheias · 1 = branco total
+      const REALCE = 0.68;     // quanto da saturação final vem do realce
 
       /* Paleta montada, não o círculo de cores inteiro: o teal da marca manda
          (dois orbs, os maiores) e os outros são os vizinhos que combinam com
@@ -1421,12 +1422,12 @@
          arco-íris; uma faixa estreita só de teal dava um fundo morto. */
       const orbs = [
         //  casa (bx,by)  raio  matiz  sat luz  peso  giro       deriva  matiz no ponteiro
-        { bx: .22, by: .30, r: .58, h0: 172, s: 68, l: 64, peso: .30, vel: .00010, amp: .09, dh:  38 },
-        { bx: .74, by: .22, r: .50, h0: 196, s: 70, l: 66, peso: .40, vel: .00013, amp: .11, dh: -34 },
-        { bx: .52, by: .78, r: .60, h0: 158, s: 64, l: 66, peso: .26, vel: .00008, amp: .08, dh:  30 },
-        { bx: .88, by: .68, r: .44, h0: 262, s: 60, l: 74, peso: .50, vel: .00015, amp: .13, dh: -52 },
-        { bx: .10, by: .74, r: .46, h0:  34, s: 78, l: 74, peso: .44, vel: .00011, amp: .10, dh:  44 },
-        { bx: .58, by: .44, r: .40, h0: 334, s: 66, l: 76, peso: .56, vel: .00017, amp: .14, dh: -48 },
+        { bx: .22, by: .30, r: .58, h0: 172, s: 92, l: 66, peso: .36, vel: .00010, amp: .09, dh:  46 },
+        { bx: .74, by: .22, r: .50, h0: 196, s: 94, l: 68, peso: .48, vel: .00013, amp: .11, dh: -42 },
+        { bx: .52, by: .78, r: .60, h0: 158, s: 88, l: 68, peso: .32, vel: .00008, amp: .08, dh:  38 },
+        { bx: .88, by: .68, r: .44, h0: 262, s: 84, l: 76, peso: .60, vel: .00015, amp: .13, dh: -62 },
+        { bx: .10, by: .74, r: .46, h0:  34, s: 96, l: 76, peso: .54, vel: .00011, amp: .10, dh:  54 },
+        { bx: .58, by: .44, r: .40, h0: 334, s: 90, l: 78, peso: .66, vel: .00017, amp: .14, dh: -58 },
       ];
       orbs.forEach(o => { o.x = o.bx; o.y = o.by; o.ang = Math.random() * 6.283; o.h = o.h0; });
 
@@ -1499,8 +1500,8 @@
         ctx.translate(W * .5, H * .34);
         ctx.scale(1, ry / rx);
         const clareira = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-        clareira.addColorStop(0, 'rgba(255,255,255,.93)');
-        clareira.addColorStop(.50, 'rgba(255,255,255,.72)');
+        clareira.addColorStop(0, 'rgba(255,255,255,.84)');
+        clareira.addColorStop(.50, 'rgba(255,255,255,.58)');
         clareira.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = clareira;
         ctx.fillRect(-W, -H * 2, W * 2, H * 4);
@@ -1520,13 +1521,23 @@
              contraste do texto, que é o que precisa ficar de pé. */
           ctx.globalCompositeOperation = 'color';
           const h = 150 + 150 * Math.min(Math.max(halo.x, 0), 1);
-          pintar(halo.x * W, halo.y * H, .42 * maior, h, 80, 60, .72 * pt.forca);
+          pintar(halo.x * W, halo.y * H, .46 * maior, h, 100, 55, .92 * pt.forca);
           ctx.globalCompositeOperation = 'source-over';
         }
 
         // véu branco por cima: quanto maior, mais suaves as cores
         ctx.fillStyle = `rgba(255,255,255,${VEU_BRANCO})`;
         ctx.fillRect(0, 0, W, H);
+
+        /* Realce final, e o passo que mais rende: 'saturation' toma a
+           saturação daqui e mantém HUE e LUMINOSIDADE de cada pixel que já
+           está pintado. Como contraste se mede por luminosidade, dá para
+           deixar a cor muito mais cheia sem mexer no texto — inclusive
+           devolvendo cor à clareira, que o branco tinha lavado. */
+        ctx.globalCompositeOperation = 'saturation';
+        ctx.fillStyle = `hsla(0,100%,50%,${REALCE})`;
+        ctx.fillRect(0, 0, W, H);
+        ctx.globalCompositeOperation = 'source-over';
       }
 
       /* Quem pediu menos movimento vê o mesmo degradê, parado — e sai antes
