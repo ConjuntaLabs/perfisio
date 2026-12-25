@@ -24,19 +24,41 @@
     @media (prefers-reduced-motion:reduce){.lp-header .logo img{opacity:1;animation:none}}</style>
   <style>
     body { background: #fff; }
-    .lp-header {
+    /* Vidro de verdade: o cabeçalho sai do fluxo e passa a flutuar SOBRE o
+       hero desde o ponto 0, para pegar a cor do fundo em vez de uma faixa
+       branca por cima dela. `body` na frente só para vencer o `position:
+       sticky` que o menu.js injeta depois, no bloco de até 900px.
+       O -webkit- vem primeiro de propósito (pattern do backdrop-filter). */
+    body .lp-header {
       display: flex; align-items: center; gap: 12px; padding: 18px 6vw;
-      border-bottom: 1px solid var(--line); position: sticky; top: 0; background: rgba(255,255,255,.92);
-      backdrop-filter: blur(8px); z-index: 50;
+      position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+      background: rgba(255,255,255,.93);
+      border-bottom: 1px solid var(--line);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      transition: background .25s var(--ease), border-color .25s var(--ease);
+    }
+    /* Vidro forte só enquanto o hero está atrás dele. Passando daí o
+       cabeçalho cobre a seção petróleo, e 38% de branco sobre ela deixaria
+       os links escuros ilegíveis. */
+    body .lp-header.sobre-hero {
+      background: rgba(255,255,255,.30);
+      border-bottom-color: rgba(255,255,255,.45);
+      -webkit-backdrop-filter: blur(20px) saturate(200%);
+      backdrop-filter: blur(20px) saturate(200%);
+      box-shadow: 0 1px 24px -12px rgba(15,42,46,.3);
     }
     .lp-header .logo { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 1.15rem; color: var(--ink); }
         @media (max-width: 760px) { .lp-header { padding-inline: 5vw; gap: 10px; } }
     .lp-header .logo .mark { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #fff; display: grid; place-items: center; font-size: 1rem; }
-    .lp-header nav { margin-left: auto; display: flex; align-items: center; gap: 22px; font-size: .9rem; font-weight: 600; color: var(--text-soft); }
+    .lp-header nav { margin-left: auto; display: flex; align-items: center; gap: 22px; font-size: .9rem; font-weight: 600; color: var(--text); }
     .lp-header nav a:hover { color: var(--ink); }
 
     /* fundo animado (mesmo efeito do site perfisio.com.br): orbs de gradiente sobre canvas */
-    .hero { position: relative; overflow: hidden; padding: 72px 6vw 60px; text-align: center; background: #F3FAF8; }
+    /* o hero agora comeca no topo da pagina, sob o cabecalho flutuante: o
+       padding de cima abre o espaco dele. A altura real e medida no script;
+       67px e so o padrao ate ele rodar. */
+    .hero { position: relative; overflow: hidden; padding: calc(var(--h-cabecalho, 67px) + 72px) 6vw 60px; text-align: center; background: #F3FAF8; }
     .hero > #bgCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
     .hero > *:not(#bgCanvas) { position: relative; }
     .hero::after {
@@ -487,7 +509,7 @@
 </head>
 <body>
 
-  <header class="lp-header">
+  <header class="lp-header sobre-hero">
     <a class="logo" href="/"><img src="assets/img/logo-perfisio.svg" alt="PerFisio" width="152" height="26"></a>
     <nav>
       <a href="#profissionais">Encontrar fisioterapeuta</a>
@@ -1398,6 +1420,44 @@
     document.querySelectorAll('#mkTabs .mk-tab').forEach(t => t.addEventListener('click', () => mostrarMock(t.dataset.mk)));
     mostrarMock('dashboard');
 
+    /* O cabeçalho flutua sobre o hero, então ninguém reserva espaço para ele:
+       quem reserva é o padding do hero, e esta medida é o que o alimenta. Ela
+       muda com a largura (o logo encolhe) e quando o menu do celular abre, aí
+       o cabeçalho cresce e o conteúdo não pode ficar debaixo dele. */
+    (function () {
+      const cabecalho = document.querySelector('.lp-header');
+      if (!cabecalho) return;
+      let alturaFechada = 67;
+      const medir = () => {
+        /* Com o menu do celular aberto o cabeçalho vira uma folha de 600px.
+           Ele é sobreposição: medir nessa hora empurrava a página inteira
+           para baixo e a jogava de volta ao fechar. */
+        if (cabecalho.classList.contains('menu-aberto')) return;
+        alturaFechada = Math.round(cabecalho.getBoundingClientRect().height);
+        document.documentElement.style.setProperty('--h-cabecalho', alturaFechada + 'px');
+      };
+      medir();
+      new ResizeObserver(medir).observe(cabecalho);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(medir);
+
+      /* E troca o vidro forte pelo branco assim que o hero deixa de estar
+         atrás da barra — daí para baixo vem a seção petróleo, onde o vidro
+         transparente esconderia os links. */
+      const hero = document.querySelector('.hero');
+      if (!hero) return;
+      let agendado = false;
+      const conferir = () => {
+        agendado = false;
+        cabecalho.classList.toggle('sobre-hero',
+          hero.getBoundingClientRect().bottom > alturaFechada);
+      };
+      addEventListener('scroll', () => {
+        if (!agendado) { agendado = true; requestAnimationFrame(conferir); }
+      }, { passive: true });
+      addEventListener('resize', conferir, { passive: true });
+      conferir();
+    })();
+
     /* ---------- Fundo animado do hero (mesmo efeito e cores de perfisio.com.br) ---------- */
     (function () {
       const hero = document.querySelector('.hero');
@@ -1606,6 +1666,6 @@
   <script src="/assets/js/indicacao.js?v=1"></script>
   <script src="/assets/js/logo.js?v=4"></script>
   <script src="/assets/js/titulo.js?v=1"></script>
-  <script src="/assets/js/menu.js?v=4"></script>
+  <script src="/assets/js/menu.js?v=5"></script>
 </body>
 </html>

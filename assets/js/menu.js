@@ -59,8 +59,11 @@
     /* O logo não é a folga do cabeçalho: sem isto ele é o único que encolhe
        (tem overflow hidden) e some antes de qualquer link sair da barra. */
     .lp-header .logo { flex: none; }
+    /* herda a cor do nav em vez de fixar --text-soft: o "Mais" é mais um link
+       da barra, e numa página que escurece os links (a home, por causa do
+       cabeçalho de vidro sobre o hero colorido) ele ficava para trás */
     .lp-mais { display: none; align-items: center; gap: 5px; border: 0; background: none;
-      font: inherit; font-size: .9rem; font-weight: 600; color: var(--text-soft, #64737A);
+      font: inherit; font-size: .9rem; font-weight: 600; color: inherit;
       cursor: pointer; padding: 0; white-space: nowrap; }
     .lp-mais:hover { color: var(--ink, #0F2A2E); }
     .lp-mais svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4;
