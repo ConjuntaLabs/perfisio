@@ -49,6 +49,33 @@
       .lp-header.menu-aberto nav [data-loja-cart] { order: -1; }
       .lp-header.menu-aberto .lj-rotulo { display: inline; }
     }
+
+    /* ---- excedente do cabeçalho no desktop ----
+       O menu cresceu (diretório, vagas, cursos, loja, blog) e entre 900 e
+       1300px os links quebravam em duas linhas, deixando o cabeçalho com
+       cara de rascunho. Em vez de escolher na mão o que cortar em cada
+       página, o que não couber entra sozinho num "Mais". */
+    .lp-header nav a { white-space: nowrap; }
+    /* O logo não é a folga do cabeçalho: sem isto ele é o único que encolhe
+       (tem overflow hidden) e some antes de qualquer link sair da barra. */
+    .lp-header .logo { flex: none; }
+    .lp-mais { display: none; align-items: center; gap: 5px; border: 0; background: none;
+      font: inherit; font-size: .9rem; font-weight: 600; color: var(--text-soft, #64737A);
+      cursor: pointer; padding: 0; white-space: nowrap; }
+    .lp-mais:hover { color: var(--ink, #0F2A2E); }
+    .lp-mais svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4;
+      stroke-linecap: round; stroke-linejoin: round; transition: transform .18s ease; }
+    .lp-mais[aria-expanded="true"] { color: var(--ink, #0F2A2E); }
+    .lp-mais[aria-expanded="true"] svg { transform: rotate(180deg); }
+    .lp-mais-caixa { position: absolute; top: 100%; right: 6vw; margin-top: 8px; min-width: 186px;
+      background: #fff; border: 1px solid var(--line, #E2E8E6); border-radius: 16px;
+      box-shadow: 0 4px 10px rgba(12,38,41,.06), 0 24px 48px -14px rgba(12,38,41,.22);
+      padding: 7px; display: none; flex-direction: column; z-index: 60; }
+    .lp-mais-caixa.abre { display: flex; }
+    .lp-mais-caixa a { display: block; padding: 9px 12px; border-radius: 10px;
+      font-size: .88rem; font-weight: 600; color: var(--text, #26343A); white-space: nowrap; }
+    .lp-mais-caixa a:hover { background: var(--bg, #F4F7F6); color: var(--ink, #0F2A2E); }
+    @media (max-width: 900px) { .lp-mais, .lp-mais-caixa { display: none !important; } }
   `;
 
   const folha = document.createElement('style');
@@ -89,4 +116,72 @@
   nav.addEventListener('click', e => { if (e.target.closest('a')) alternar(false); });
   // voltou para o tamanho de desktop com o menu aberto
   window.matchMedia('(min-width: 901px)').addEventListener('change', e => { if (e.matches) alternar(false); });
+
+  /* ================= "Mais": o que não couber na barra =================
+     Mede de verdade em vez de decidir por largura de tela: cada página tem a
+     sua lista de links, e a fonte pode chegar depois e mudar tudo de lugar. */
+  const primeiroBotao = nav.querySelector('.btn');
+  const movediços = [...nav.querySelectorAll('a')].filter(a => !a.classList.contains('btn') && !a.closest('[data-loja-cart]'));
+
+  if (movediços.length) {
+    const mais = document.createElement('button');
+    mais.className = 'lp-mais';
+    mais.type = 'button';
+    mais.setAttribute('aria-expanded', 'false');
+    mais.innerHTML = 'Mais <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>';
+    nav.insertBefore(mais, primeiroBotao || null);
+
+    const caixa = document.createElement('div');
+    caixa.className = 'lp-mais-caixa';
+    cabecalho.appendChild(caixa);
+
+    const abreMais = () => caixa.classList.contains('abre');
+    function alternarMais(abrir = !abreMais()) {
+      caixa.classList.toggle('abre', abrir);
+      mais.setAttribute('aria-expanded', String(abrir));
+    }
+    mais.addEventListener('click', e => { e.stopPropagation(); alternarMais(); });
+    /* O cabeçalho é sticky e tem z-index próprio: ouvir "blur" aqui não
+       funciona, porque o clique de fora nem sempre chega ao botão. Quem
+       fecha é o clique no documento. */
+    document.addEventListener('click', e => {
+      if (abreMais() && !caixa.contains(e.target) && e.target !== mais) alternarMais(false);
+    });
+    caixa.addEventListener('click', e => { if (e.target.closest('a')) alternarMais(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && abreMais()) alternarMais(false); });
+
+    function arrumar() {
+      alternarMais(false);
+      // devolve tudo para a barra e remede do zero
+      movediços.forEach(a => nav.insertBefore(a, mais));
+      mais.style.display = 'none';
+      caixa.textContent = '';
+      if (window.innerWidth <= 900) return;
+
+      /* Com o logo travado em flex:none, não couber vira uma coisa só: a barra
+         passa da borda de dentro do cabeçalho. Medir assim não depende da
+         largura da tela, que não sabe quantos links a página tem nem quanto a
+         fonte do Google mudou a largura de cada um ao chegar.
+         (Olhar o scrollWidth do logo não serve: a animação de entrada dele
+         transborda a máscara e o teste acusaria excesso que não existe.) */
+      const folgaDireita = parseFloat(getComputedStyle(cabecalho).paddingRight) || 0;
+      const sobra = () =>
+        nav.getBoundingClientRect().right > cabecalho.getBoundingClientRect().right - folgaDireita + 1;
+      if (!sobra()) return;
+
+      mais.style.display = 'inline-flex';
+      // tira do fim para o começo: o que está mais à direita é o menos importante
+      for (let i = movediços.length - 1; i >= 0 && sobra(); i--) {
+        caixa.insertBefore(movediços[i], caixa.firstChild);
+      }
+      // nenhum link sobrou na barra e ainda não coube: o "Mais" sozinho não ajuda
+      if (!caixa.children.length) mais.style.display = 'none';
+    }
+
+    let espera;
+    window.addEventListener('resize', () => { clearTimeout(espera); espera = setTimeout(arrumar, 150); });
+    // a fonte do Google chega depois e muda a largura de cada link
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(arrumar);
+    arrumar();
+  }
 })();

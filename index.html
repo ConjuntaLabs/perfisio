@@ -36,7 +36,7 @@
     .lp-header nav a:hover { color: var(--ink); }
 
     /* fundo animado (mesmo efeito do site perfisio.com.br): orbs de gradiente sobre canvas */
-    .hero { position: relative; overflow: hidden; padding: 72px 6vw 60px; text-align: center; background: #f8f6ff; }
+    .hero { position: relative; overflow: hidden; padding: 72px 6vw 60px; text-align: center; background: #F3FAF8; }
     .hero > #bgCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
     .hero > *:not(#bgCanvas) { position: relative; }
     .hero::after {
@@ -105,13 +105,25 @@
     .perfil-card .pc-dist { display: inline-flex; align-items: center; gap: 4px; background: var(--primary-soft); color: var(--primary-dark); font-weight: 700; font-size: .72rem; padding: 3px 9px; border-radius: 999px; }
     @media (max-width: 980px) { .dir-layout, .dir-layout.com-mapa { grid-template-columns: 1fr; } #mapa { height: 320px; position: static; } }
 
-    .section { padding: 56px 6vw; scroll-margin-top: 78px; }
-    .section h2 { font-size: 1.6rem; font-weight: 800; color: var(--ink); letter-spacing: -.4px; text-align: center; }
-    .section .sec-sub { text-align: center; color: var(--text-soft); margin: 8px auto 34px; max-width: 520px; font-size: .95rem; }
+    .section { padding: 76px 6vw; scroll-margin-top: 78px; }
+    /* o título de seção acompanha a largura da tela em vez de ficar num
+       tamanho fixo que parece pequeno ao lado do hero */
+    .section h2 { font-size: clamp(1.6rem, 2.6vw, 2.15rem); font-weight: 800; color: var(--ink);
+      letter-spacing: -.8px; line-height: 1.18; text-align: center; }
+    .section .sec-sub { text-align: center; color: var(--text-soft); margin: 12px auto 40px;
+      max-width: 580px; font-size: 1rem; line-height: 1.65; }
+    /* o sobrescrito herda o alinhamento de quem o contém: no #comunidade ele
+       fica numa coluna alinhada à esquerda, e centralizar aqui o quebraria */
+    .section .kicker {
+      font-size: .76rem; font-weight: 800; letter-spacing: 2.4px;
+      text-transform: uppercase; color: var(--primary-deep); margin-bottom: 12px;
+    }
 
     .perfil-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 18px; max-width: 1180px; margin: 0 auto; }
-    .perfil-card { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); transition: transform .15s, box-shadow .15s; cursor: pointer; background: #fff; }
-    .perfil-card:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(15,42,46,.13); }
+    .perfil-card { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-sm);
+      transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease);
+      cursor: pointer; background: #fff; }
+    .perfil-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); border-color: var(--line-strong); }
     .perfil-card .pc-top { height: 88px; position: relative; }
     .perfil-card .pc-avatar {
       width: 62px; height: 62px; border-radius: 50%; border: 3px solid #fff; position: absolute;
@@ -126,22 +138,69 @@
     .perfil-card .pc-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding-top: 12px; border-top: 1px solid #EDF1F0; }
     .perfil-card .pc-preco { font-size: .82rem; font-weight: 700; color: var(--ink); }
 
-    .feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; max-width: 1180px; margin: 0 auto; }
-    .feat { border: 1px solid var(--line); border-radius: 14px; padding: 24px; background: #fff; box-shadow: var(--shadow); }
-    .feat .f-ico { width: 44px; height: 44px; border-radius: 11px; background: var(--primary-soft); display: grid; place-items: center; font-size: 1.3rem; margin-bottom: 14px; }
-    .feat h3 { font-size: .98rem; font-weight: 800; color: var(--ink); }
-    .feat p { font-size: .84rem; color: var(--text-soft); margin-top: 6px; line-height: 1.55; }
+    /* ===== diretório sem ninguém para mostrar =====
+       Em vez de uma moldura tracejada com uma frase, uma superfície de
+       verdade com os dois caminhos que existem a partir daqui. */
+    .dir-vazio {
+      grid-column: 1 / -1; display: grid; grid-template-columns: 1.08fr 1fr;
+      background: #fff; border: 1px solid var(--line); border-radius: var(--r-xl);
+      overflow: hidden; box-shadow: var(--shadow-md); text-align: left;
+    }
+    .dir-vazio > div { padding: 28px 30px; }
+    .dir-vazio .lado { background: linear-gradient(160deg, var(--primary-soft-2), #fff 70%); border-left: 1px solid var(--line); }
+    .dir-vazio .dv-ico {
+      width: 42px; height: 42px; border-radius: var(--radius); background: var(--primary-soft);
+      color: var(--primary-deep); display: grid; place-items: center; font-size: 1.2rem; margin-bottom: 14px;
+    }
+    .dir-vazio h3 { font-size: 1.06rem; font-weight: 800; color: var(--ink); letter-spacing: -.3px; line-height: 1.3; }
+    .dir-vazio p { font-size: .89rem; color: var(--text-soft); line-height: 1.65; margin-top: 8px; }
+    .dir-vazio .dv-num { font-size: 2.2rem; font-weight: 900; color: var(--primary-deep); letter-spacing: -1.4px; line-height: 1; }
+    @media (max-width: 760px) {
+      .dir-vazio { grid-template-columns: 1fr; }
+      .dir-vazio .lado { border-left: none; border-top: 1px solid var(--line); }
+    }
+    .dir-nada {
+      grid-column: 1 / -1; text-align: center; padding: 40px 22px; background: #fff;
+      border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-xs); color: var(--text-soft);
+    }
+    .dir-nada .i { width: 28px; height: 28px; color: var(--line-strong); }
+    .dir-nada b { display: block; color: var(--ink); font-size: .98rem; margin-top: 8px; }
+    .dir-nada span { display: block; font-size: .87rem; margin-top: 5px; }
 
-    .cta-band { background: var(--ink); color: #fff; text-align: center; padding: 60px 6vw; border-radius: 22px; margin: 0 6vw 56px; position: relative; overflow: hidden; }
-    .cta-band::after { content: ''; position: absolute; inset: 0; background: radial-gradient(560px 320px at 85% 20%, rgba(13,161,137,.35), transparent 60%); pointer-events: none; }
-    .cta-band h2 { font-size: 1.7rem; font-weight: 900; letter-spacing: -.4px; position: relative; z-index: 1; }
+    .feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; max-width: 1180px; margin: 0 auto; }
+    .feat {
+      border: 1px solid var(--line); border-radius: var(--r-lg); padding: 26px; background: #fff;
+      box-shadow: var(--shadow-sm);
+      transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease);
+    }
+    .feat:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); border-color: var(--line-strong); }
+    .feat .f-ico {
+      width: 46px; height: 46px; border-radius: var(--radius); display: grid; place-items: center;
+      font-size: 1.3rem; margin-bottom: 16px; color: var(--primary-deep);
+      background: linear-gradient(145deg, var(--primary-soft), var(--primary-soft-2));
+      box-shadow: inset 0 0 0 1px rgba(13,161,137,.14);
+    }
+    .feat h3 { font-size: 1rem; font-weight: 800; color: var(--ink); letter-spacing: -.2px; line-height: 1.35; }
+    .feat p { font-size: .87rem; color: var(--text-soft); margin-top: 8px; line-height: 1.6; }
+    @media (prefers-reduced-motion: reduce) { .feat:hover { transform: none; } }
+
+    .cta-band { background: var(--ink); color: #fff; text-align: center; padding: 72px 6vw; border-radius: var(--r-2xl); margin: 0 6vw 56px; position: relative; overflow: hidden; box-shadow: var(--shadow-lg); }
+    /* dois focos de luz em vez de um: o bloco deixa de ser um retângulo chapado
+       e ganha profundidade sem precisar de imagem */
+    .cta-band::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(620px 340px at 84% 14%, rgba(13,161,137,.38), transparent 62%),
+                  radial-gradient(420px 260px at 12% 96%, rgba(90,208,187,.16), transparent 66%);
+    }
+    .cta-band h2 { font-size: clamp(1.7rem, 2.8vw, 2.3rem); font-weight: 900; letter-spacing: -.9px; line-height: 1.15; position: relative; z-index: 1; }
     .cta-band p { color: #A9BCB9; margin: 12px auto 26px; max-width: 520px; position: relative; z-index: 1; }
     .cta-band .btn { position: relative; z-index: 1; }
 
     /* últimos artigos do blog */
     .home-posts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; max-width: 1080px; margin: 0 auto; }
-    .home-post { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: #fff; box-shadow: var(--shadow); transition: transform .15s, box-shadow .15s; }
-    .home-post:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+    .home-post { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; background: #fff; box-shadow: var(--shadow-sm);
+      transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+    .home-post:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); border-color: var(--line-strong); }
     .home-post .capa { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; background: var(--primary-soft); }
     .home-post .txt { padding: 20px 22px 24px; display: flex; flex-direction: column; flex: 1; }
     .home-post .data { font-size: .72rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--primary-dark); }
@@ -152,58 +211,164 @@
 
     .lp-footer { border-top: 1px solid var(--line); padding: 28px 6vw; display: flex; align-items: center; gap: 16px; font-size: .8rem; color: var(--text-soft); flex-wrap: wrap; }
     .lp-footer .spacer { flex: 1; }
-    /* ===== Mockups do sistema ===== */
-    .mk-frame { background: var(--ink); border-radius: 14px; padding: 10px 10px 0; box-shadow: 0 20px 50px rgba(15,42,46,.22); max-width: 940px; margin: 0 auto; }
-    .mk-bar { display: flex; align-items: center; gap: 6px; padding: 0 4px 9px; }
-    .mk-bar i { width: 9px; height: 9px; border-radius: 50%; background: #3B5A57; display: block; }
-    .mk-bar .mk-url { margin-left: 10px; background: #17383C; color: #7C918F; font-size: .62rem; padding: 3px 12px; border-radius: 20px; font-style: normal; }
-    .mk-screen { background: var(--bg); border-radius: 8px 8px 0 0; overflow: hidden; display: flex; min-height: 320px; font-size: 10px; }
-    .mk-side { width: 128px; flex-shrink: 0; background: var(--ink-2); padding: 10px 8px; display: flex; flex-direction: column; gap: 3px; }
-    .mk-logo { display: flex; align-items: center; gap: 6px; color: #fff; font-weight: 800; font-size: .72rem; padding: 2px 4px 10px; }
-    .mk-logo span { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg,var(--primary),var(--primary-dark)); display: grid; place-items: center; font-size: .6rem; }
-    .mk-logo img { height: 14px; width: auto; display: block; }
-    .mk-nav { color: #9DB3B0; padding: 5px 8px; border-radius: 6px; font-size: .66rem; }
-    .mk-nav.on { background: var(--primary); color: #fff; font-weight: 700; }
-    .mk-body { flex: 1; padding: 12px 14px; min-width: 0; }
-    .mk-h { font-weight: 800; color: var(--ink); font-size: .86rem; }
-    .mk-sub { color: var(--text-soft); font-size: .64rem; margin-top: 1px; }
-    .mk-tiles { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin: 10px 0; }
-    .mk-tile { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
-    .mk-tile b { display: block; font-size: .95rem; color: var(--ink); }
-    .mk-tile i { font-style: normal; color: var(--text-soft); font-size: .58rem; }
-    .mk-card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
-    .mk-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #F0F4F3; }
+    /* ===== Mockup do sistema =====
+       Janela de aplicativo inteira, não um retângulo escuro com sobra embaixo.
+       Tudo aqui é em em: a .mk-screen fixa o tamanho da fonte e a tela inteira
+       encolhe junto no celular, sem uma média para cada peça. */
+    .mk-stage { position: relative; max-width: 1020px; margin: 0 auto; }
+    .mk-frame {
+      background: #fff; border-radius: var(--r-xl); overflow: hidden;
+      border: 1px solid var(--line); box-shadow: var(--shadow-xl);
+    }
+    .mk-bar {
+      display: flex; align-items: center; gap: 7px; padding: 0 14px; height: 40px;
+      background: linear-gradient(180deg, #FCFDFD, #F2F6F5); border-bottom: 1px solid var(--line);
+    }
+    .mk-bar i { width: 10px; height: 10px; border-radius: 50%; display: block; background: #E0E6E4; }
+    .mk-bar i:nth-child(1) { background: #F3675A; }
+    .mk-bar i:nth-child(2) { background: #F6BD4F; }
+    .mk-bar i:nth-child(3) { background: #4FC770; }
+    .mk-bar .mk-url {
+      margin: 0 auto; background: #fff; border: 1px solid var(--line); color: var(--text-soft);
+      font-size: .7rem; font-weight: 500; padding: 4px 18px; border-radius: var(--r-pill); font-style: normal;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .mk-bar .mk-url::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
+    .mk-screen { background: var(--bg); display: flex; min-height: 430px; font-size: 11px; }
+
+    .mk-side {
+      width: 152px; flex-shrink: 0; background: var(--ink); padding: 14px 10px;
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .mk-logo { display: flex; align-items: center; padding: 2px 6px 14px; }
+    .mk-logo img { height: 15px; width: auto; display: block; }
+    .mk-nav {
+      display: flex; align-items: center; gap: 8px; color: #93A9A6;
+      padding: 6px 9px; border-radius: var(--r-xs); font-size: .7rem; font-weight: 500;
+    }
+    .mk-nav.on { background: var(--primary); color: #fff; font-weight: 650; box-shadow: 0 3px 10px -2px rgba(13,161,137,.5); }
+    .mk-eu {
+      margin-top: auto; display: flex; align-items: center; gap: 7px; padding: 8px 6px 2px;
+      border-top: 1px solid rgba(255,255,255,.08); color: #93A9A6; font-size: .64rem;
+    }
+    .mk-eu span {
+      width: 20px; height: 20px; border-radius: 50%; flex: none; display: grid; place-items: center;
+      background: linear-gradient(135deg, var(--accent), var(--primary)); color: #063; font-weight: 800; font-size: .58rem;
+    }
+    .mk-eu b { display: block; color: #fff; font-weight: 650; font-size: .68rem; }
+
+    .mk-body { flex: 1; padding: 15px 17px; min-width: 0; display: flex; flex-direction: column; gap: 11px; }
+    .mk-top { display: flex; align-items: flex-start; gap: 10px; }
+    .mk-h { font-weight: 800; color: var(--ink); font-size: .92rem; letter-spacing: -.2px; }
+    .mk-sub { color: var(--text-soft); font-size: .68rem; margin-top: 2px; }
+    .mk-acoes { margin-left: auto; display: flex; gap: 5px; flex: none; }
+    .mk-bt { font-size: .64rem; font-weight: 650; padding: 5px 10px; border-radius: var(--r-xs); background: #fff; border: 1px solid var(--line); color: var(--text-soft); }
+    .mk-bt.cheio { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+    .mk-tiles { display: grid; grid-template-columns: repeat(4,1fr); gap: 9px; }
+    .mk-tile { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 9px 11px; box-shadow: var(--shadow-xs); }
+    .mk-tile i { font-style: normal; color: var(--text-soft); font-size: .62rem; font-weight: 500; }
+    .mk-tile b { display: block; font-size: 1.15rem; color: var(--ink); font-weight: 800; letter-spacing: -.5px; margin-top: 2px; line-height: 1.1; }
+    .mk-tile u { text-decoration: none; display: inline-flex; align-items: center; gap: 2px; font-size: .58rem; font-weight: 700; color: var(--green); margin-top: 3px; }
+    .mk-tile u.baixa { color: var(--text-soft); }
+
+    /* o corpo preenche a janela: as duas colunas esticam até o fim */
+    .mk-dois { display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px; flex: 1; min-height: 0; }
+    .mk-card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 11px 13px; box-shadow: var(--shadow-xs); display: flex; flex-direction: column; }
+    .mk-ct { font-weight: 700; color: var(--ink); font-size: .72rem; display: flex; align-items: center; gap: 6px; }
+    .mk-ct em { font-style: normal; margin-left: auto; font-size: .6rem; font-weight: 600; color: var(--primary-deep); }
+
+    /* gráfico: a área é um SVG que estica com o cartão */
+    .mk-graf { flex: 1; min-height: 92px; margin-top: 8px; display: block; width: 100%; }
+    .mk-legenda { display: flex; gap: 12px; margin-top: 6px; font-size: .58rem; color: var(--text-soft); }
+    .mk-legenda span { display: inline-flex; align-items: center; gap: 4px; }
+    .mk-legenda u { width: 7px; height: 7px; border-radius: 2px; text-decoration: none; }
+
+    .mk-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
     .mk-row:last-child { border-bottom: none; }
-    .mk-time { font-weight: 700; color: var(--ink); font-size: .62rem; width: 30px; }
-    .mk-bar-c { width: 3px; height: 20px; border-radius: 3px; }
-    .mk-nome { font-weight: 600; color: var(--ink); font-size: .66rem; }
-    .mk-det { color: var(--text-soft); font-size: .58rem; }
-    .mk-pill { font-size: .55rem; padding: 1px 6px; border-radius: 20px; font-weight: 700; }
-    .mk-grid7 { display: grid; grid-template-columns: 26px repeat(5,1fr); background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-    .mk-gh { background: #F9FBFA; padding: 4px 2px; text-align: center; font-size: .55rem; font-weight: 700; color: var(--text-soft); border-bottom: 1px solid var(--line); }
-    .mk-gc { border-left: 1px solid #F0F4F3; border-bottom: 1px solid #F0F4F3; min-height: 24px; padding: 2px; }
-    .mk-ev { display: block; border-radius: 3px; color: #fff; font-size: .5rem; padding: 1px 3px; font-weight: 600; white-space: nowrap; overflow: hidden; }
-    .mk-tabs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-bottom: 22px; }
-    .mk-tab { padding: 8px 16px; border-radius: 20px; border: 1.5px solid var(--line); background: #fff; font-size: .82rem; font-weight: 600; color: var(--text-soft); cursor: pointer; transition: all .15s; }
-    .mk-tab.on { background: var(--ink); border-color: var(--ink); color: #fff; }
-    .mk-soap { border-left: 3px solid var(--primary); padding: 4px 8px; margin-top: 6px; }
-    .mk-soap b { color: var(--primary-dark); font-size: .55rem; }
+    .mk-time { font-weight: 700; color: var(--ink); font-size: .66rem; width: 32px; flex: none; }
+    .mk-bar-c { width: 3px; align-self: stretch; min-height: 22px; border-radius: 3px; flex: none; }
+    .mk-av { width: 22px; height: 22px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: .58rem; font-weight: 800; color: #fff; }
+    .mk-nome { font-weight: 650; color: var(--ink); font-size: .7rem; }
+    .mk-det { color: var(--text-soft); font-size: .62rem; margin-top: 1px; }
+    .mk-pill { font-size: .58rem; padding: 2px 7px; border-radius: var(--r-pill); font-weight: 700; white-space: nowrap; }
+
+    .mk-grid7 { display: grid; grid-template-columns: 30px repeat(5,1fr); background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; flex: 1; box-shadow: var(--shadow-xs); }
+    .mk-gh { background: #F8FBFA; padding: 5px 2px; text-align: center; font-size: .6rem; font-weight: 700; color: var(--text-soft); border-bottom: 1px solid var(--line); }
+    .mk-gc { border-left: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); min-height: 26px; padding: 2px; }
+    .mk-ev { display: block; border-radius: 3px; color: #fff; font-size: .55rem; padding: 2px 4px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .mk-tabs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-bottom: 24px; }
+    .mk-tab {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 9px 17px; border-radius: var(--r-pill); border: 1px solid var(--line); background: #fff;
+      font-size: .84rem; font-weight: 600; color: var(--text-soft); cursor: pointer; box-shadow: var(--shadow-xs);
+      transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease),
+                  color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease);
+    }
+    .mk-tab:hover { color: var(--ink); border-color: var(--line-strong); transform: translateY(-1px); }
+    .mk-tab.on { background: var(--ink); border-color: var(--ink); color: #fff; box-shadow: var(--shadow-md); }
+    .mk-tab:focus-visible { outline: none; box-shadow: var(--ring); }
+
+    .mk-soap { border-left: 2px solid var(--primary); padding: 3px 9px; margin-top: 7px; }
+    .mk-soap .l { font-size: .63rem; color: var(--text); line-height: 1.5; }
+    .mk-soap .l b { color: var(--primary-deep); font-weight: 700; }
+    .mk-anexo { display: flex; align-items: center; gap: 6px; font-size: .62rem; color: var(--text-soft); padding: 5px 0; border-bottom: 1px solid var(--line-soft); }
+    .mk-anexo:last-child { border-bottom: none; }
+    .mk-anexo b { color: var(--ink); font-weight: 600; }
+
+    /* etiqueta solta por cima da janela: dá profundidade e conta o que o
+       sistema faz sozinho enquanto ninguém olha */
+    .mk-nota {
+      position: absolute; right: -18px; bottom: -24px; z-index: 3; max-width: 232px;
+      display: flex; align-items: flex-start; gap: 9px; padding: 11px 13px;
+      background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+    }
+    .mk-nota .ic { width: 26px; height: 26px; border-radius: 8px; flex: none; display: grid; place-items: center; background: var(--green-soft); color: var(--green); }
+    .mk-nota b { display: block; font-size: .78rem; color: var(--ink); font-weight: 700; }
+    .mk-nota span { display: block; font-size: .72rem; color: var(--text-soft); line-height: 1.45; margin-top: 2px; }
+    @media (max-width: 1120px) { .mk-nota { right: 10px; } }
+    /* no celular a etiqueta tomaria a tela inteira e tamparia a janela */
+    @media (max-width: 640px) { .mk-nota { display: none; } }
 
     /* ===== Passos ===== */
-    .passos { display: grid; grid-template-columns: repeat(4,1fr); gap: 18px; max-width: 1080px; margin: 0 auto; }
+    .passos { display: grid; grid-template-columns: repeat(4,1fr); gap: 28px 24px; max-width: 1080px; margin: 0 auto; }
+    /* a linha liga os passos: a sequência é a informação, não cada caixa */
     .passo { position: relative; padding-top: 12px; }
-    .passo .n { width: 34px; height: 34px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: .95rem; margin-bottom: 12px; }
+    .passo::before {
+      content: ''; position: absolute; left: 46px; top: 29px; right: -24px; height: 2px;
+      background: linear-gradient(90deg, var(--primary-soft), var(--line));
+    }
+    .passo:last-child::before { display: none; }
+    .passo .n {
+      position: relative; z-index: 1; width: 36px; height: 36px; border-radius: 50%;
+      background: linear-gradient(145deg, #11AE94, var(--primary-dark)); color: #fff;
+      display: grid; place-items: center; font-weight: 800; font-size: .95rem; margin-bottom: 14px;
+      box-shadow: 0 4px 12px -2px rgba(10,130,112,.45);
+    }
+    @media (max-width: 900px) { .passo::before { display: none; } }
     .passo h3 { font-size: .98rem; font-weight: 800; color: var(--ink); }
     .passo p { font-size: .85rem; color: var(--text-soft); margin-top: 6px; line-height: 1.6; }
 
     /* ===== FAQ ===== */
-    .faq { max-width: 780px; margin: 0 auto; }
-    .faq details { border-bottom: 1px solid var(--line); padding: 16px 4px; }
-    .faq summary { font-size: .95rem; font-weight: 700; color: var(--ink); cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 14px; }
+    .faq { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+    .faq details {
+      background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 20px;
+      transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+    }
+    .faq details:hover { border-color: var(--line-strong); }
+    .faq details[open] { border-color: var(--primary); box-shadow: var(--shadow-sm); }
+    .faq summary { font-size: .97rem; font-weight: 700; color: var(--ink); cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 14px; align-items: center; }
     .faq summary::-webkit-details-marker { display: none; }
-    .faq summary::after { content: '+'; color: var(--primary); font-weight: 800; font-size: 1.2rem; line-height: 1; }
-    .faq details[open] summary::after { content: '−'; }
-    .faq p { font-size: .89rem; color: var(--text-soft); line-height: 1.7; margin-top: 10px; }
+    .faq summary:focus-visible { outline: none; color: var(--primary-deep); }
+    .faq summary::after {
+      content: '+'; flex: none; width: 24px; height: 24px; border-radius: 50%;
+      background: var(--primary-soft); color: var(--primary-deep); font-weight: 800; font-size: 1.05rem;
+      display: grid; place-items: center; line-height: 1;
+    }
+    .faq details[open] summary::after { content: '−'; background: var(--primary); color: #fff; }
+    .faq p { font-size: .9rem; color: var(--text-soft); line-height: 1.75; margin-top: 12px; }
 
     /* ===== COMUNIDADE (página do profissional) ===== */
     .com-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: stretch; max-width: 1080px; margin: 0 auto; }
@@ -307,6 +472,14 @@
       .mk-side { display: none; }
       .mk-tiles { grid-template-columns: repeat(2,1fr); }
       .passos { grid-template-columns: 1fr; }
+      /* sem a barra lateral sobram ~340px: em duas colunas o cartão da direita
+         era cortado pelo overflow da moldura. Empilhado, cabe inteiro. */
+      .mk-dois { grid-template-columns: 1fr; }
+      .mk-screen { min-height: 0; font-size: 10.5px; }
+      .mk-body { padding: 13px 14px; }
+      .mk-top { flex-wrap: wrap; }
+      .mk-acoes { margin-left: 0; }
+      .mk-graf { min-height: 84px; }
     }
   </style>
 </head>
@@ -381,17 +554,17 @@
     <p class="sec-sub" style="color:#9DB3B0;max-width:600px;">Quem sente dor não pesquisa "o melhor fisioterapeuta do Brasil" — pesquisa <b style="color:#fff;">"fisioterapeuta perto de mim"</b>. Se você não aparece nessa busca, o paciente do seu bairro marca com outro.</p>
     <div class="feat-grid" style="max-width:1080px;">
       <div class="feat" style="background:var(--ink-2);border-color:#25474B;">
-        <div class="f-ico" style="background:#14383C;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#lupa"></use></svg></div>
+        <div class="f-ico" style="background:#14383C;color:#5AD0BB;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#lupa"></use></svg></div>
         <h3 style="color:#fff;">Visibilidade sem gastar com anúncio</h3>
         <p style="color:#9DB3B0;">Seu perfil no diretório do PerFisio aparece para quem busca fisioterapia na sua região — com especialidade, faixa de preço e avaliação.</p>
       </div>
       <div class="feat" style="background:var(--ink-2);border-color:#25474B;">
-        <div class="f-ico" style="background:#14383C;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#instalar"></use></svg></div>
+        <div class="f-ico" style="background:#14383C;color:#5AD0BB;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#instalar"></use></svg></div>
         <h3 style="color:#fff;">Contato vira paciente, não recado perdido</h3>
         <p style="color:#9DB3B0;">A solicitação de avaliação entra direto no seu CRM. Nada de anotar no papel, no direct e no bloco de notas ao mesmo tempo.</p>
       </div>
       <div class="feat" style="background:var(--ink-2);border-color:#25474B;">
-        <div class="f-ico" style="background:#14383C;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#pastas"></use></svg></div>
+        <div class="f-ico" style="background:#14383C;color:#5AD0BB;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#pastas"></use></svg></div>
         <h3 style="color:#fff;">Um sistema no lugar de cinco</h3>
         <p style="color:#9DB3B0;">Agenda no caderno, prontuário no Word e cobrança na planilha viram um só lugar — com histórico de verdade.</p>
       </div>
@@ -500,25 +673,35 @@
       <button class="mk-tab" data-mk="financeiro"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#cartao"></use></svg> Financeiro</button>
     </div>
 
-    <div class="mk-frame">
-      <div class="mk-bar"><i></i><i></i><i></i><em class="mk-url">app.perfisio.com.br</em></div>
-      <div class="mk-screen">
-        <div class="mk-side">
-          <div class="mk-logo"><img src="assets/img/logo-perfisio-branco.svg" alt="PerFisio"></div>
-          <div class="mk-nav" data-nav="dashboard"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#grafico"></use></svg> Dashboard</div>
-          <div class="mk-nav" data-nav="agenda"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg> Agenda</div>
-          <div class="mk-nav"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#pessoas"></use></svg> Pacientes</div>
-          <div class="mk-nav"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#alvo"></use></svg> CRM</div>
-          <div class="mk-nav" data-nav="prontuario"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#prontuario"></use></svg> Prontuários</div>
-          <div class="mk-nav" data-nav="financeiro"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#cartao"></use></svg> Financeiro</div>
-          <div class="mk-nav"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#megafone"></use></svg> Marketing</div>
-          <div class="mk-nav"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#subindo"></use></svg> Relatórios</div>
+    <div class="mk-stage">
+      <div class="mk-frame">
+        <div class="mk-bar"><i></i><i></i><i></i><em class="mk-url">app.perfisio.com.br</em></div>
+        <div class="mk-screen">
+          <div class="mk-side">
+            <div class="mk-logo"><img src="assets/img/logo-perfisio-branco.svg" alt="PerFisio"></div>
+            <div class="mk-nav" data-nav="dashboard"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#grafico"></use></svg> Dashboard</div>
+            <div class="mk-nav" data-nav="agenda"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg> Agenda</div>
+            <div class="mk-nav"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#pessoas"></use></svg> Pacientes</div>
+            <div class="mk-nav"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#alvo"></use></svg> CRM</div>
+            <div class="mk-nav" data-nav="prontuario"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#prontuario"></use></svg> Prontuários</div>
+            <div class="mk-nav" data-nav="financeiro"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#cartao"></use></svg> Financeiro</div>
+            <div class="mk-nav"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#megafone"></use></svg> Marketing</div>
+            <div class="mk-nav"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#subindo"></use></svg> Relatórios</div>
+            <div class="mk-eu"><span>CR</span><div><b>Camila Rocha</b>Clínica Movimente</div></div>
+          </div>
+          <div class="mk-body" id="mkBody"></div>
         </div>
-        <div class="mk-body" id="mkBody"></div>
       </div>
+      <aside class="mk-nota" aria-hidden="true">
+        <div class="ic"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#check"></use></svg></div>
+        <div>
+          <b>Lembrete enviado</b>
+          <span>Helena confirmou a sessão de quinta pelo WhatsApp.</span>
+        </div>
+      </aside>
     </div>
 
-    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px;">
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:40px;">
       <span class="badge primary">Funciona no celular</span>
       <span class="badge green">Sem instalação</span>
       <span class="badge blue">Dados na nuvem, com backup</span>
@@ -584,7 +767,7 @@
     </div>
 
     <!-- FISIOTERAPEUTA LOCAL -->
-    <div style="max-width:900px;margin:24px auto 0;border:2px dashed var(--primary);border-radius:16px;padding:28px 32px;background:var(--primary-soft);">
+    <div style="max-width:900px;margin:24px auto 0;border:1px solid rgba(13,161,137,.28);border-radius:var(--r-xl);padding:30px 34px;background:linear-gradient(150deg,var(--primary-soft),var(--primary-soft-2) 70%);box-shadow:var(--shadow-sm);">
       <div style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap;">
         <div style="font-size:2.4rem;line-height:1;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#local"></use></svg></div>
         <div style="flex:1;min-width:280px;">
@@ -814,6 +997,24 @@
       if (!verTodos) document.getElementById('profissionais').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
+    /* Quantas clínicas já estão no diretório. Nasce com um número redondo no
+       HTML para não piscar, e a conta certa chega depois. Se a API falhar,
+       o texto que já está lá continua valendo. */
+    let diretorioContado = null;
+    async function contarDiretorio() {
+      const alvo = document.getElementById('dvNum');
+      if (!alvo) return;
+      if (diretorioContado) { alvo.textContent = diretorioContado; return; }
+      try {
+        const r = await fetch('/api/public/clinicas-mapa?limite=1');
+        if (!r.ok) return;
+        const { total } = await r.json();
+        if (!total) return;
+        diretorioContado = total.toLocaleString('pt-BR');
+        alvo.textContent = diretorioContado;
+      } catch (e) { /* fica o número redondo */ }
+    }
+
     function renderProfissionais() {
       const grid = document.getElementById('perfilGrid');
       const lista = filtrados();
@@ -824,12 +1025,31 @@
         : 'Profissionais verificados — autônomos ou vinculados a clínicas.';
 
       if (!lista.length) {
-        grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--text-soft);padding:36px 20px;border:1.5px dashed var(--line);border-radius:14px;">
-          <div style="font-size:2rem;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#busca"></use></svg></div>
-          <div style="font-weight:700;color:var(--ink);margin-top:8px;">${PROS.length ? 'Nenhum profissional neste filtro' : 'Seja o primeiro do seu bairro'}</div>
-          <div style="font-size:.86rem;margin-top:5px;">${PROS.length ? 'Tente outra especialidade ou aumente a distância.' : 'Crie sua conta, ative o perfil público e apareça para os pacientes da sua região.'}</div>
-          ${PROS.length ? '' : '<a href="/cadastro" class="btn btn-primary btn-sm" style="margin-top:14px;">Criar perfil grátis</a>'}
-        </div>`;
+        grid.innerHTML = PROS.length
+          ? `<div class="dir-nada">
+               <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#busca"></use></svg>
+               <b>Nenhum profissional neste filtro</b>
+               <span>Tente outra especialidade ou aumente a distância.</span>
+             </div>`
+          /* Dizer só "seja o primeiro" numa moldura tracejada deixava a parte
+             mais nobre da home oca — e escondia que o diretório já tem 23 mil
+             clínicas mapeadas. Agora o vazio mostra os dois caminhos: quem é
+             profissional cria o perfil, quem é clínica se acha no mapa. */
+          : `<div class="dir-vazio">
+               <div>
+                 <div class="dv-ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#local"></use></svg></div>
+                 <h3>Seja o primeiro fisioterapeuta do seu bairro</h3>
+                 <p>Crie sua conta, ative o perfil público e apareça para quem procura fisioterapia na sua região — com especialidade, faixa de preço e agenda aberta.</p>
+                 <a href="/cadastro" class="btn btn-primary" style="margin-top:16px;">Criar perfil grátis</a>
+               </div>
+               <div class="lado">
+                 <div class="dv-num" id="dvNum">23 mil</div>
+                 <h3 style="margin-top:4px;">clínicas já mapeadas no Brasil</h3>
+                 <p>A sua provavelmente está entre elas. Ache a ficha da sua clínica, assuma e já comece com os dados preenchidos.</p>
+                 <a href="/clinicas" class="btn btn-ghost" style="margin-top:16px;">Ver clínicas do Brasil</a>
+               </div>
+             </div>`;
+        if (!PROS.length) contarDiretorio();
         caixaMais.style.display = 'none';
         atualizarMapa(lista);
         return;
@@ -978,84 +1198,184 @@
     iniciarMapa();
 
     /* ---------- Mockups do sistema ---------- */
+    /* Curva suave a partir dos pontos: controle a 1/3 da distância horizontal,
+       tangente achatada em cada ponto. Sem biblioteca e sem curva passando
+       por fora dos dados. */
+    function curva(pts) {
+      let d = `M${pts[0][0]},${pts[0][1]}`;
+      for (let i = 1; i < pts.length; i++) {
+        const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], dx = (x1 - x0) / 3;
+        d += ` C${x0 + dx},${y0} ${x1 - dx},${y1} ${x1},${y1}`;
+      }
+      return d;
+    }
+    const SESSOES = [[8,70],[48,60],[88,64],[128,45],[168,38],[208,44],[248,24],[288,13]];
+
     const MOCKS = {
       dashboard: `
-        <div class="mk-h">Dashboard</div><div class="mk-sub">Visão geral da Clínica Movimente · hoje</div>
-        <div class="mk-tiles">
-          <div class="mk-tile"><i>Sessões hoje</i><b>8</b></div>
-          <div class="mk-tile"><i>Em tratamento</i><b>34</b></div>
-          <div class="mk-tile"><i>Recebido no mês</i><b>R$ 12.4k</b></div>
-          <div class="mk-tile"><i>Presença</i><b>93%</b></div>
+        <div class="mk-top">
+          <div><div class="mk-h">Dashboard</div><div class="mk-sub">Clínica Movimente · segunda, 14 de julho</div></div>
+          <div class="mk-acoes"><span class="mk-bt">Este mês</span><span class="mk-bt cheio">+ Agendar</span></div>
         </div>
-        <div class="mk-card">
-          <div style="font-weight:700;color:var(--ink);font-size:.7rem;margin-bottom:4px;">Agenda de hoje</div>
-          <div class="mk-row"><span class="mk-time">08:00</span><span class="mk-bar-c" style="background:#0DA189;"></span>
-            <div style="flex:1;"><div class="mk-nome">Marcos Teixeira</div><div class="mk-det">Sessão 8/10 · Lombalgia</div></div>
-            <span class="mk-pill" style="background:#E1F4F0;color:#0A8270;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#ticket"></use></svg> 3 créditos</span></div>
-          <div class="mk-row"><span class="mk-time">09:00</span><span class="mk-bar-c" style="background:#2D7DD2;"></span>
-            <div style="flex:1;"><div class="mk-nome">Larissa Fontes</div><div class="mk-det">Pós-op. LCA · joelho D</div></div>
-            <span class="mk-pill" style="background:#E3F5ED;color:#1E9E6A;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#check"></use></svg> realizada</span></div>
-          <div class="mk-row"><span class="mk-time">10:00</span><span class="mk-bar-c" style="background:#7C5CBF;"></span>
-            <div style="flex:1;"><div class="mk-nome">Helena Garcia</div><div class="mk-det">Osteoartrose de quadril</div></div>
-            <span class="mk-pill" style="background:#E7F0FA;color:#2D7DD2;">agendada</span></div>
+        <div class="mk-tiles">
+          <div class="mk-tile"><i>Sessões hoje</i><b>8</b><u><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#subindo"></use></svg> 2 a mais</u></div>
+          <div class="mk-tile"><i>Em tratamento</i><b>34</b><u><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#subindo"></use></svg> 6 no mês</u></div>
+          <div class="mk-tile"><i>Recebido no mês</i><b>R$ 12,4k</b><u><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#subindo"></use></svg> 18%</u></div>
+          <div class="mk-tile"><i>Presença</i><b>93%</b><u class="baixa">faltas: 3</u></div>
+        </div>
+        <div class="mk-dois">
+          <div class="mk-card">
+            <div class="mk-ct"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#grafico"></use></svg> Sessões por semana <em>+34% no trimestre</em></div>
+            <svg class="mk-graf" viewBox="0 0 296 86" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="mkArea" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#0DA189" stop-opacity=".30"/>
+                  <stop offset="100%" stop-color="#0DA189" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              ${[20, 40, 60].map(y => `<line x1="0" y1="${y}" x2="296" y2="${y}" stroke="#EFF3F2" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('')}
+              <path d="${curva(SESSOES)} L288,86 L8,86 Z" fill="url(#mkArea)"/>
+              <path d="${curva(SESSOES)}" fill="none" stroke="#0DA189" stroke-width="2"
+                    stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+            </svg>
+            <div class="mk-legenda">
+              <span><u style="background:#0DA189;"></u> Sessões realizadas</span>
+              <span><u style="background:#E2E8E6;"></u> Semanas 1 a 8</span>
+            </div>
+          </div>
+          <div class="mk-card">
+            <div class="mk-ct"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg> Agenda de hoje <em>ver tudo</em></div>
+            <div style="margin-top:4px;">
+              <div class="mk-row"><span class="mk-time">08:00</span><span class="mk-bar-c" style="background:#0DA189;"></span>
+                <span class="mk-av" style="background:#0DA189;">MT</span>
+                <div style="flex:1;min-width:0;"><div class="mk-nome">Marcos Teixeira</div><div class="mk-det">Sessão 8/10 · lombalgia</div></div>
+                <span class="mk-pill" style="background:#E1F4F0;color:#07685A;">3 créditos</span></div>
+              <div class="mk-row"><span class="mk-time">09:00</span><span class="mk-bar-c" style="background:#2D7DD2;"></span>
+                <span class="mk-av" style="background:#2D7DD2;">LF</span>
+                <div style="flex:1;min-width:0;"><div class="mk-nome">Larissa Fontes</div><div class="mk-det">Pós-op. LCA · joelho D</div></div>
+                <span class="mk-pill" style="background:#E3F5ED;color:#1E9E6A;">realizada</span></div>
+              <div class="mk-row"><span class="mk-time">10:00</span><span class="mk-bar-c" style="background:#7C5CBF;"></span>
+                <span class="mk-av" style="background:#7C5CBF;">HG</span>
+                <div style="flex:1;min-width:0;"><div class="mk-nome">Helena Garcia</div><div class="mk-det">Osteoartrose de quadril</div></div>
+                <span class="mk-pill" style="background:#E7F0FA;color:#2D7DD2;">confirmada</span></div>
+              <div class="mk-row"><span class="mk-time">11:00</span><span class="mk-bar-c" style="background:#D9820B;"></span>
+                <span class="mk-av" style="background:#D9820B;">PL</span>
+                <div style="flex:1;min-width:0;"><div class="mk-nome">Pilates · turma</div><div class="mk-det">5 alunos · sala 2</div></div>
+                <span class="mk-pill" style="background:#FCF1DE;color:#D9820B;">turma</span></div>
+            </div>
+          </div>
         </div>`,
       agenda: `
-        <div class="mk-h">Agenda</div><div class="mk-sub">Vista semanal · 3 profissionais</div>
-        <div style="display:flex;gap:4px;margin:8px 0;">
-          <span class="mk-pill" style="background:var(--ink);color:#fff;">Semana</span>
-          <span class="mk-pill" style="background:#fff;border:1px solid var(--line);color:var(--text-soft);">Mês</span>
-          <span class="mk-pill" style="background:#fff;border:1px solid var(--line);color:var(--text-soft);">Dia</span>
+        <div class="mk-top">
+          <div><div class="mk-h">Agenda</div><div class="mk-sub">Semana de 14 a 18 de julho · 3 profissionais</div></div>
+          <div class="mk-acoes"><span class="mk-bt cheio">Semana</span><span class="mk-bt">Mês</span><span class="mk-bt">Dia</span></div>
         </div>
         <div class="mk-grid7">
-          <div class="mk-gh"></div><div class="mk-gh">Seg</div><div class="mk-gh">Ter</div><div class="mk-gh">Qua</div><div class="mk-gh">Qui</div><div class="mk-gh">Sex</div>
-          ${['08h','09h','10h','11h'].map((h, i) => `
-            <div class="mk-gh" style="border-bottom:1px solid #F0F4F3;background:#fff;">${h}</div>
+          <div class="mk-gh"></div><div class="mk-gh">Seg 14</div><div class="mk-gh">Ter 15</div><div class="mk-gh">Qua 16</div><div class="mk-gh">Qui 17</div><div class="mk-gh">Sex 18</div>
+          ${['08h','09h','10h','11h','14h','15h'].map((h, i) => `
+            <div class="mk-gh" style="border-bottom:1px solid var(--line-soft);background:#fff;">${h}</div>
             ${[0,1,2,3,4].map(d => {
-              const evs = { '0-0': ['Marcos','#0DA189'], '0-2': ['Marcos','#0DA189'], '1-1': ['Larissa','#2D7DD2'],
-                '1-3': ['Larissa','#2D7DD2'], '2-0': ['Helena','#7C5CBF'], '2-4': ['<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#pilates"></use></svg> Pilates','#D9820B'], '3-2': ['Avaliação','#1E9E6A'] };
+              const evs = {
+                '0-0': ['Marcos T.','#0DA189'], '0-2': ['Marcos T.','#0DA189'], '0-4': ['Marcos T.','#0DA189'],
+                '1-1': ['Larissa F.','#2D7DD2'], '1-3': ['Larissa F.','#2D7DD2'],
+                '2-0': ['Helena G.','#7C5CBF'], '2-2': ['Helena G.','#7C5CBF'], '2-4': ['Pilates · 5','#D9820B'],
+                '3-1': ['Avaliação','#1E9E6A'], '3-4': ['Rafael N.','#2D7DD2'],
+                '4-0': ['Pilates · 6','#D9820B'], '4-2': ['Bruno S.','#0DA189'], '4-3': ['Avaliação','#1E9E6A'],
+                '5-1': ['Domiciliar','#7C5CBF'], '5-3': ['Marcos T.','#0DA189'], '5-4': ['Pilates · 4','#D9820B'],
+              };
               const e = evs[`${i}-${d}`];
               return `<div class="mk-gc">${e ? `<span class="mk-ev" style="background:${e[1]};">${e[0]}</span>` : ''}</div>`;
             }).join('')}`).join('')}
         </div>`,
       prontuario: `
-        <div class="mk-h">Prontuário · Marcos Teixeira</div><div class="mk-sub">42 anos · Unimed · Dra. Camila Rocha</div>
-        <div style="display:flex;gap:5px;margin:9px 0;flex-wrap:wrap;">
-          <span class="mk-pill" style="background:var(--primary-soft);color:var(--primary-dark);border:1px solid var(--primary);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#osso"></use></svg> Lombalgia mecânica</span>
-          <span class="mk-pill" style="background:#fff;border:1px solid var(--line);color:var(--text-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#perna"></use></svg> Joelho D · alta</span>
-          <span class="mk-pill" style="background:#fff;border:1px dashed var(--line);color:var(--text-soft);">＋ ocorrência</span>
-        </div>
-        <div class="mk-card">
-          <div style="font-weight:700;color:var(--ink);font-size:.7rem;">Evoluções</div>
-          <div class="mk-soap">
-            <div style="font-size:.6rem;font-weight:700;color:var(--ink);">14/07 · Camila Rocha · <span class="mk-pill" style="background:#E3F5ED;color:#1E9E6A;">EVA 4</span></div>
-            <div style="font-size:.58rem;color:var(--text);margin-top:2px;"><b>S</b> Refere melhora da dor ao sentar.</div>
-            <div style="font-size:.58rem;color:var(--text);"><b>O</b> Flexão de tronco 70° sem dor.</div>
-            <div style="font-size:.58rem;color:var(--text);"><b>P</b> Progredir core, manter 2x/semana.</div>
+        <div class="mk-top">
+          <div style="display:flex;align-items:center;gap:9px;">
+            <span class="mk-av" style="background:#0DA189;width:30px;height:30px;font-size:.72rem;">MT</span>
+            <div><div class="mk-h">Marcos Teixeira</div><div class="mk-sub">42 anos · Unimed · Dra. Camila Rocha</div></div>
           </div>
-          <div class="mk-soap" style="border-color:#B9C8C4;">
-            <div style="font-size:.6rem;font-weight:700;color:var(--ink);">09/07 · Camila Rocha · <span class="mk-pill" style="background:#FCF1DE;color:#D9820B;">EVA 5</span></div>
-            <div style="font-size:.58rem;color:var(--text);margin-top:2px;"><b>S</b> Desconforto após viagem longa.</div>
+          <div class="mk-acoes"><span class="mk-bt">Anexar exame</span><span class="mk-bt cheio">+ Evolução</span></div>
+        </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+          <span class="mk-pill" style="background:var(--primary-soft);color:var(--primary-deep);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#osso"></use></svg> Lombalgia mecânica</span>
+          <span class="mk-pill" style="background:#fff;border:1px solid var(--line);color:var(--text-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#perna"></use></svg> Joelho D · alta</span>
+          <span class="mk-pill" style="background:#fff;border:1px dashed var(--line-strong);color:var(--text-soft);">+ ocorrência</span>
+        </div>
+        <div class="mk-dois">
+          <div class="mk-card">
+            <div class="mk-ct"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#prontuario"></use></svg> Evoluções <em>8 registros</em></div>
+            <div class="mk-soap">
+              <div style="font-size:.66rem;font-weight:700;color:var(--ink);">14/07 · Camila Rocha <span class="mk-pill" style="background:#E3F5ED;color:#1E9E6A;">EVA 4</span></div>
+              <div class="l" style="margin-top:3px;"><b>S</b> Refere melhora da dor ao sentar.</div>
+              <div class="l"><b>O</b> Flexão de tronco 70° sem dor.</div>
+              <div class="l"><b>P</b> Progredir core, manter 2x/semana.</div>
+            </div>
+            <div class="mk-soap" style="border-color:var(--line-strong);">
+              <div style="font-size:.66rem;font-weight:700;color:var(--ink);">09/07 · Camila Rocha <span class="mk-pill" style="background:#FCF1DE;color:#D9820B;">EVA 5</span></div>
+              <div class="l" style="margin-top:3px;"><b>S</b> Desconforto após viagem longa.</div>
+              <div class="l"><b>O</b> Teste de Schober 3 cm.</div>
+            </div>
+          </div>
+          <div class="mk-card">
+            <div class="mk-ct"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#subindo"></use></svg> Dor relatada (EVA)</div>
+            <svg class="mk-graf" viewBox="0 0 296 76" preserveAspectRatio="none" aria-hidden="true" style="min-height:62px;">
+              ${[0,1,2,3,4,5,6,7].map((i) => {
+                const v = [8,8,7,6,6,5,4,4][i], alt = v / 10 * 70;
+                return `<rect x="${8 + i * 36}" y="${74 - alt}" width="22" height="${alt}" rx="3"
+                         fill="${v >= 7 ? '#F3B3A8' : v >= 5 ? '#F6D9A2' : '#9BDCCC'}"/>`;
+              }).join('')}
+            </svg>
+            <div class="mk-legenda"><span>De 8 para 4 em 7 sessões</span></div>
+            <div class="mk-ct" style="margin-top:10px;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#pastas"></use></svg> Anexos</div>
+            <div style="margin-top:3px;">
+              <div class="mk-anexo"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#prontuario"></use></svg> <b>RM lombar</b> · 02/07</div>
+              <div class="mk-anexo"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#prontuario"></use></svg> <b>Termo de consentimento</b></div>
+            </div>
           </div>
         </div>`,
       financeiro: `
-        <div class="mk-h">Financeiro</div><div class="mk-sub">Contas a receber, a pagar e comissões</div>
-        <div class="mk-tiles">
-          <div class="mk-tile"><i>Recebido</i><b>R$ 12.4k</b></div>
-          <div class="mk-tile"><i>A receber</i><b>R$ 3.2k</b></div>
-          <div class="mk-tile"><i>A pagar</i><b>R$ 5.6k</b></div>
-          <div class="mk-tile"><i>Resultado</i><b style="color:#1E9E6A;">R$ 6.8k</b></div>
+        <div class="mk-top">
+          <div><div class="mk-h">Financeiro</div><div class="mk-sub">Contas a receber, a pagar e comissões · julho</div></div>
+          <div class="mk-acoes"><span class="mk-bt">Exportar</span><span class="mk-bt cheio">+ Lançamento</span></div>
         </div>
-        <div class="mk-card">
-          <div style="font-weight:700;color:var(--ink);font-size:.7rem;margin-bottom:3px;">Comissões · julho</div>
-          <div class="mk-row"><span class="mk-bar-c" style="background:#0DA189;"></span>
-            <div style="flex:1;"><div class="mk-nome">Camila Rocha</div><div class="mk-det">68 sessões · base R$ 9.520 · 40%</div></div>
-            <b style="font-size:.68rem;color:var(--primary-dark);">R$ 3.808</b></div>
-          <div class="mk-row"><span class="mk-bar-c" style="background:#2D7DD2;"></span>
-            <div style="flex:1;"><div class="mk-nome">Rafael Nunes</div><div class="mk-det">44 sessões · base R$ 6.160 · 40%</div></div>
-            <b style="font-size:.68rem;color:var(--primary-dark);">R$ 2.464</b></div>
-          <div class="mk-row"><span class="mk-bar-c" style="background:#D9820B;"></span>
-            <div style="flex:1;"><div class="mk-nome">Aluguel da sala</div><div class="mk-det"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#casa"></use></svg> vence 10/08</div></div>
-            <b style="font-size:.68rem;color:var(--text);">R$ 2.200</b></div>
+        <div class="mk-tiles">
+          <div class="mk-tile"><i>Recebido</i><b>R$ 12,4k</b><u><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#subindo"></use></svg> 18%</u></div>
+          <div class="mk-tile"><i>A receber</i><b>R$ 3,2k</b><u class="baixa">7 faturas</u></div>
+          <div class="mk-tile"><i>A pagar</i><b>R$ 5,6k</b><u class="baixa">4 contas</u></div>
+          <div class="mk-tile"><i>Resultado</i><b style="color:#1E9E6A;">R$ 6,8k</b><u><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#subindo"></use></svg> 22%</u></div>
+        </div>
+        <div class="mk-dois">
+          <div class="mk-card">
+            <div class="mk-ct"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#grafico"></use></svg> Entradas e saídas <em>6 meses</em></div>
+            <svg class="mk-graf" viewBox="0 0 296 86" preserveAspectRatio="none" aria-hidden="true">
+              ${[0,1,2,3,4,5].map(i => {
+                const ent = [58,62,55,70,66,78][i], sai = [34,36,30,38,33,40][i];
+                const x = 14 + i * 47;
+                return `<rect x="${x}" y="${84 - ent}" width="17" height="${ent}" rx="3" fill="#0DA189"/>
+                        <rect x="${x + 20}" y="${84 - sai}" width="17" height="${sai}" rx="3" fill="#D5E0DD"/>`;
+              }).join('')}
+            </svg>
+            <div class="mk-legenda">
+              <span><u style="background:#0DA189;"></u> Entradas</span>
+              <span><u style="background:#D5E0DD;"></u> Saídas</span>
+            </div>
+          </div>
+          <div class="mk-card">
+            <div class="mk-ct"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#cartao"></use></svg> Comissões <em>fecha dia 05</em></div>
+            <div style="margin-top:4px;">
+              <div class="mk-row"><span class="mk-av" style="background:#0DA189;">CR</span>
+                <div style="flex:1;min-width:0;"><div class="mk-nome">Camila Rocha</div><div class="mk-det">68 sessões · 40%</div></div>
+                <b style="font-size:.72rem;color:var(--primary-deep);">R$ 3.808</b></div>
+              <div class="mk-row"><span class="mk-av" style="background:#2D7DD2;">RN</span>
+                <div style="flex:1;min-width:0;"><div class="mk-nome">Rafael Nunes</div><div class="mk-det">44 sessões · 40%</div></div>
+                <b style="font-size:.72rem;color:var(--primary-deep);">R$ 2.464</b></div>
+              <div class="mk-row"><span class="mk-av" style="background:#7C5CBF;">BM</span>
+                <div style="flex:1;min-width:0;"><div class="mk-nome">Bruna Martins</div><div class="mk-det">21 sessões · 35%</div></div>
+                <b style="font-size:.72rem;color:var(--primary-deep);">R$ 1.029</b></div>
+              <div class="mk-row"><span class="mk-av" style="background:#D9820B;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#casa"></use></svg></span>
+                <div style="flex:1;min-width:0;"><div class="mk-nome">Aluguel da sala</div><div class="mk-det">vence 10/08</div></div>
+                <b style="font-size:.72rem;color:var(--text);">R$ 2.200</b></div>
+            </div>
+          </div>
         </div>`,
     };
 
@@ -1083,22 +1403,30 @@
 
       const VEU_BRANCO = 0.45; // 0 = cores cheias · 1 = branco total
 
+      /* As cores ficam na vizinhança do teal da marca (matiz ~172). Antes os
+         orbs varriam o círculo inteiro — azul, roxo, rosa, amarelo — e o hero
+         virava um borrão de arco-íris que não era de lugar nenhum. Agora cada
+         orb oscila em volta do seu matiz, numa faixa estreita: o fundo respira
+         sem sair da marca. O único de fora é o areia, bem apagado, que serve
+         de calor para o teal não ficar frio demais. */
       const orbs = [
-        { x: 0.20, y: 0.30, r: 0.55, h: 210, s: 70, l: 62, vx:  0.00018, vy:  0.00012, vh: 0.040 },
-        { x: 0.70, y: 0.20, r: 0.50, h: 280, s: 65, l: 65, vx: -0.00015, vy:  0.00020, vh: 0.030 },
-        { x: 0.50, y: 0.80, r: 0.60, h: 160, s: 60, l: 60, vx:  0.00020, vy: -0.00014, vh: 0.050 },
-        { x: 0.85, y: 0.65, r: 0.45, h: 340, s: 68, l: 63, vx: -0.00013, vy: -0.00010, vh: 0.035 },
-        { x: 0.10, y: 0.75, r: 0.48, h:  50, s: 65, l: 65, vx:  0.00016, vy:  0.00008, vh: 0.045 },
-        { x: 0.55, y: 0.45, r: 0.42, h: 120, s: 62, l: 64, vx: -0.00019, vy:  0.00015, vh: 0.038 },
+        { x: 0.20, y: 0.30, r: 0.55, h0: 168, amp: 7, f: 0.00011, s: 58, l: 66, vx:  0.00018, vy:  0.00012 },
+        { x: 0.70, y: 0.20, r: 0.50, h0: 190, amp: 9, f: 0.00009, s: 52, l: 68, vx: -0.00015, vy:  0.00020 },
+        { x: 0.50, y: 0.80, r: 0.60, h0: 158, amp: 8, f: 0.00013, s: 55, l: 64, vx:  0.00020, vy: -0.00014 },
+        { x: 0.85, y: 0.65, r: 0.45, h0: 178, amp: 6, f: 0.00010, s: 60, l: 67, vx: -0.00013, vy: -0.00010 },
+        { x: 0.10, y: 0.75, r: 0.48, h0:  42, amp: 5, f: 0.00008, s: 48, l: 74, vx:  0.00016, vy:  0.00008 },
+        { x: 0.55, y: 0.45, r: 0.42, h0: 150, amp: 7, f: 0.00012, s: 50, l: 69, vx: -0.00019, vy:  0.00015 },
       ];
+      let relogio = 0;
 
       function desenhar(dt) {
+        relogio += dt;
         ctx.clearRect(0, 0, W, H);
-        ctx.fillStyle = '#f8f6ff';
+        ctx.fillStyle = '#F3FAF8';
         ctx.fillRect(0, 0, W, H);
         orbs.forEach(o => {
           o.x += o.vx * dt; o.y += o.vy * dt;
-          o.h = (o.h + o.vh * dt * 0.06 + 360) % 360;
+          o.h = o.h0 + o.amp * Math.sin(relogio * o.f);
           if (o.x < -0.15 || o.x > 1.15) o.vx *= -1;
           if (o.y < -0.15 || o.y > 1.15) o.vy *= -1;
           const cx = o.x * W, cy = o.y * H, rad = o.r * Math.max(W, H);
@@ -1166,6 +1494,6 @@
   <script src="/assets/js/indicacao.js?v=1"></script>
   <script src="/assets/js/logo.js?v=4"></script>
   <script src="/assets/js/titulo.js?v=1"></script>
-  <script src="/assets/js/menu.js?v=3"></script>
+  <script src="/assets/js/menu.js?v=4"></script>
 </body>
 </html>

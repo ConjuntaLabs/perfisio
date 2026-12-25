@@ -19,12 +19,18 @@
   /* Cores */
   --primary: #0DA189;
   --primary-dark: #0A8270;
+  --primary-deep: #07685A;  /* teal com contraste de texto (5,6:1 no branco) */
   --primary-soft: #E1F4F0;
+  --primary-soft-2: #F1FAF8;
   --ink: #0F2A2E;          /* petróleo escuro (sidebar) */
   --ink-2: #14363B;
+  --ink-3: #1C464C;
   --text: #26343A;
   --text-soft: #64737A;
-  --line: #E2E8E6;
+  --text-faint: #8A989E;
+  --line: #E4EAE8;
+  --line-soft: #EFF3F2;    /* divisórias internas de card */
+  --line-strong: #CFDAD7;  /* borda que precisa ser vista (input, hover) */
   --bg: #F4F7F6;
   --card: #FFFFFF;
   --accent: #5AD0BB;
@@ -40,10 +46,30 @@
   --purple: #7C5CBF;
   --purple-soft: #F0EBFA;
 
-  --radius: 12px;
+  /* Raios: uma escala só, do chip ao painel */
+  --r-xs: 6px;
   --radius-sm: 8px;
-  --shadow: 0 1px 3px rgba(15, 42, 46, .08), 0 4px 16px rgba(15, 42, 46, .05);
-  --shadow-lg: 0 8px 40px rgba(15, 42, 46, .18);
+  --radius: 12px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --r-2xl: 28px;
+  --r-pill: 999px;
+
+  /* Elevação: duas camadas (contato + difusa), ambas tingidas de petróleo.
+     Sombra cinza pura sobre fundo esverdeado suja; a tinta mantém limpo. */
+  --shadow-xs: 0 1px 2px rgba(12, 38, 41, .06);
+  --shadow-sm: 0 1px 2px rgba(12, 38, 41, .05), 0 2px 6px -1px rgba(12, 38, 41, .06);
+  --shadow: 0 1px 2px rgba(12, 38, 41, .05), 0 6px 16px -4px rgba(12, 38, 41, .08);
+  --shadow-md: 0 2px 4px rgba(12, 38, 41, .05), 0 12px 28px -8px rgba(12, 38, 41, .12);
+  --shadow-lg: 0 4px 10px rgba(12, 38, 41, .06), 0 24px 48px -14px rgba(12, 38, 41, .18);
+  --shadow-xl: 0 8px 18px rgba(12, 38, 41, .08), 0 44px 80px -24px rgba(12, 38, 41, .26);
+  --ring: 0 0 0 3px rgba(13, 161, 137, .26);
+
+  /* Movimento: uma curva para estado, uma para entrada */
+  --ease: cubic-bezier(.4, 0, .2, 1);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --dur: .18s;
+
   --sidebar-w: 248px;
   --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
@@ -125,20 +151,48 @@ input, select, textarea { font-family: inherit; font-size: .95rem; }
 .topbar .search input { border: none; background: none; outline: none; width: 100%; font-size: .85rem; }
 
 /* ============ BOTÕES ============ */
+/* transição por propriedade, nunca `all`: com `all` uma animação de entrada
+   que mexe em opacity deixa o botão invisível no fim, e é caça ao fantasma */
 .btn {
-  display: inline-flex; align-items: center; gap: 7px;
-  padding: 9px 16px; border-radius: 9px; border: none;
-  font-size: .88rem; font-weight: 600; transition: all .15s;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 10px 18px; border-radius: var(--radius); border: 1px solid transparent;
+  font-size: .88rem; font-weight: 650; line-height: 1.2; white-space: nowrap;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease),
+              color var(--dur) var(--ease), box-shadow var(--dur) var(--ease),
+              transform var(--dur) var(--ease);
 }
-.btn-primary { background: var(--primary); color: #fff; }
-.btn-primary:hover { background: var(--primary-dark); }
-.btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
-.btn-ghost:hover { background: var(--card); border-color: #C3CFCC; }
-.btn-soft { background: var(--primary-soft); color: var(--primary-dark); }
-.btn-soft:hover { background: #CFEDE6; }
-.btn-sm { padding: 6px 12px; font-size: .8rem; border-radius: 7px; }
+.btn:focus-visible { outline: none; box-shadow: var(--ring); }
+.btn:active { transform: translateY(1px); }
+
+.btn-primary {
+  background: linear-gradient(180deg, #11AE94, var(--primary-dark));
+  color: #fff; border-color: rgba(4, 72, 61, .22);
+  box-shadow: 0 1px 2px rgba(7, 104, 90, .24), inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+.btn-primary:hover {
+  background: linear-gradient(180deg, #13BAA0, #0A8A76);
+  box-shadow: 0 6px 18px -4px rgba(10, 130, 112, .5), inset 0 1px 0 rgba(255, 255, 255, .26);
+  transform: translateY(-1px);
+}
+.btn-primary:active { box-shadow: 0 1px 2px rgba(7, 104, 90, .3); }
+
+.btn-ghost { background: var(--card); color: var(--text); border-color: var(--line); box-shadow: var(--shadow-xs); }
+.btn-ghost:hover { border-color: var(--line-strong); color: var(--ink); box-shadow: var(--shadow-sm); transform: translateY(-1px); }
+
+.btn-soft { background: var(--primary-soft); color: var(--primary-deep); }
+.btn-soft:hover { background: #CFEDE6; transform: translateY(-1px); }
+
+.btn-dark { background: var(--ink); color: #fff; box-shadow: var(--shadow-sm); }
+.btn-dark:hover { background: var(--ink-3); box-shadow: var(--shadow-md); transform: translateY(-1px); }
+
+.btn-sm { padding: 7px 13px; font-size: .8rem; border-radius: var(--radius-sm); }
+.btn-lg { padding: 13px 24px; font-size: .96rem; border-radius: var(--r-lg); }
 .btn-icon { padding: 8px 10px; }
 .btn-danger { background: var(--red-soft); color: var(--red); }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .btn:hover, .btn:active { transform: none; }
+}
 
 /* ============ CARDS / STATS ============ */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }

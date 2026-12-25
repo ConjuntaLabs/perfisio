@@ -481,13 +481,12 @@ CREATE INDEX IF NOT EXISTS clinicas_mapa_nome_idx ON clinicas_mapa (lower(nome))
 -- passo é marcado sozinho pelo que a clínica faz (pediu claim, marcou conversa,
 -- terminou o cadastro). O superadmin move à mão o que a vida não marcar.
 ALTER TABLE clinicas_mapa ADD COLUMN IF NOT EXISTS funil text NOT NULL DEFAULT 'nova';
-ALTER TABLE clinicas_mapa ADD COLUMN IF NOT EXISTS responsavel_id uuid REFERENCES apresentadores(id) ON DELETE SET NULL;
 ALTER TABLE clinicas_mapa ADD COLUMN IF NOT EXISTS obs text;
 ALTER TABLE clinicas_mapa ADD COLUMN IF NOT EXISTS atualizado_em timestamptz NOT NULL DEFAULT now();
 CREATE INDEX IF NOT EXISTS clinicas_mapa_funil_idx ON clinicas_mapa (funil, atualizado_em DESC);
--- a conversa marcada pela ficha fica amarrada a ela (é o que o CRM mostra)
-ALTER TABLE demos ADD COLUMN IF NOT EXISTS clinica_mapa_id uuid REFERENCES clinicas_mapa(id) ON DELETE SET NULL;
-CREATE INDEX IF NOT EXISTS demos_clinica_mapa_idx ON demos (clinica_mapa_id);
+-- O que amarra a ficha às tabelas demos e apresentadores fica lá embaixo,
+-- depois das duas existirem. Num banco que já roda isso é indiferente, mas
+-- num banco novo a ordem é o que decide se o servidor sobe.
 -- apresentações do PerFisio na agenda da Mari (página /fale-com-a-mari)
 CREATE TABLE IF NOT EXISTS demos (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -528,6 +527,11 @@ ALTER TABLE demos ADD COLUMN IF NOT EXISTS apresentador_id uuid REFERENCES apres
 DROP INDEX IF EXISTS demos_horario_uniq;
 CREATE UNIQUE INDEX IF NOT EXISTS demos_horario_uniq
   ON demos (apresentador_id, data, hora) WHERE status <> 'cancelada';
+-- agora que demos e apresentadores existem, as amarrações da ficha do mapa:
+-- quem é o responsável por ela no comercial, e a conversa que ela marcou
+ALTER TABLE clinicas_mapa ADD COLUMN IF NOT EXISTS responsavel_id uuid REFERENCES apresentadores(id) ON DELETE SET NULL;
+ALTER TABLE demos ADD COLUMN IF NOT EXISTS clinica_mapa_id uuid REFERENCES clinicas_mapa(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS demos_clinica_mapa_idx ON demos (clinica_mapa_id);
 -- quem trouxe a clínica, e desde quando (o prazo da comissão conta daqui)
 ALTER TABLE clinicas ADD COLUMN IF NOT EXISTS apresentador_id uuid REFERENCES apresentadores(id) ON DELETE SET NULL;
 ALTER TABLE clinicas ADD COLUMN IF NOT EXISTS indicada_em timestamptz;

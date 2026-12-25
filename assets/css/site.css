@@ -21,17 +21,19 @@ body { background: #fff; }
 .lp-footer a { color: var(--primary-dark); font-weight: 600; }
 
 /* ---------- blog ---------- */
-.blog-hero { padding: 58px 6vw 34px; text-align: center; background: linear-gradient(180deg, #F0FAF7 0%, #fff 100%); }
-.blog-hero .kicker { font-size: .78rem; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase; color: var(--primary-dark); }
-.blog-hero h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 900; color: var(--ink); letter-spacing: -1px; margin-top: 12px; }
+.blog-hero { padding: 68px 6vw 40px; text-align: center; background: linear-gradient(180deg, #F0FAF7 0%, #fff 100%); }
+.blog-hero .kicker { font-size: .78rem; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase; color: var(--primary-deep); }
+.blog-hero h1 { font-size: clamp(1.9rem, 4vw, 2.7rem); font-weight: 900; color: var(--ink); letter-spacing: -1.2px; line-height: 1.15; margin-top: 12px; }
 .blog-hero p { color: var(--text-soft); font-size: 1rem; margin: 14px auto 0; max-width: 600px; line-height: 1.7; }
 
-.post-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; max-width: 1080px; margin: 40px auto 0; padding: 0 6vw; }
+.post-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; max-width: 1080px; margin: 44px auto 0; padding: 0 6vw; }
 .post-card {
-  display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px;
-  overflow: hidden; background: #fff; box-shadow: var(--shadow); transition: transform .15s, box-shadow .15s;
+  display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-lg);
+  overflow: hidden; background: #fff; box-shadow: var(--shadow-sm);
+  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
-.post-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+.post-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); border-color: var(--line-strong); }
+@media (prefers-reduced-motion: reduce) { .post-card:hover { transform: none; } }
 /* height:auto é obrigatório: sem ele o atributo height do <img> vence o aspect-ratio */
 .post-card .capa { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; background: var(--primary-soft); }
 .post-card .txt { padding: 22px 24px 26px; display: flex; flex-direction: column; flex: 1; }
@@ -77,8 +79,9 @@ body { background: #fff; }
 .post-body ul li b { color: var(--ink); }
 
 .post-cta {
-  max-width: 760px; margin: 46px auto 0; padding: 28px 6vw; border: 1px solid var(--line);
-  border-radius: 18px; background: linear-gradient(180deg, #F0FAF7, #fff); text-align: center;
+  max-width: 760px; margin: 52px auto 0; padding: 32px 6vw; border: 1px solid var(--line);
+  border-radius: var(--r-xl); background: linear-gradient(160deg, var(--primary-soft-2), #fff 72%);
+  text-align: center; box-shadow: var(--shadow-sm);
 }
 .post-cta h3 { font-size: 1.15rem; font-weight: 800; color: var(--ink); letter-spacing: -.3px; }
 .post-cta p { color: var(--text-soft); font-size: .92rem; line-height: 1.7; margin: 10px auto 18px; max-width: 500px; }
