@@ -67,7 +67,9 @@
     .search-bar select, .search-bar input { border: none; outline: none; padding: 12px 14px; font-size: .95rem; flex: 1; min-width: 150px; background: none; }
     .search-bar .divider { width: 1px; background: var(--line); margin: 6px 0; }
     .hero .tags { margin-top: 18px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-    .hero .kicker { font-size: .8rem; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase; color: var(--primary-dark); margin-bottom: 14px; }
+    /* --primary-deep, não --primary-dark: em 0,8rem isto é texto pequeno, e o
+       teal claro dava 3,5:1 sobre o fundo pintado (4,0:1 até no branco puro) */
+    .hero .kicker { font-size: .8rem; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase; color: var(--primary-deep); margin-bottom: 14px; }
     .filtros { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 28px; }
     /* chips de vidro sobre o fundo colorido do hero: o desfoque é baixo de
        propósito — passando de ~16px o fundo vira leite e o chip parece tinta
@@ -525,7 +527,9 @@
 
     <!-- DIRETÓRIO DE PROFISSIONAIS (logo abaixo da busca) -->
     <div id="profissionais" style="max-width:1180px;margin:34px auto 0;text-align:left;">
-      <p id="dirSub" style="text-align:center;font-size:.88rem;color:var(--text-soft);margin-bottom:20px;">Profissionais verificados — autônomos ou vinculados a clínicas.</p>
+      <!-- --text, não --text-soft: esta linha fica fora da clareira e, em
+           0,88rem sobre o fundo pintado, o cinza-claro dava 3,25:1 -->
+      <p id="dirSub" style="text-align:center;font-size:.88rem;color:var(--text);margin-bottom:20px;">Profissionais verificados — autônomos ou vinculados a clínicas.</p>
       <div class="dir-layout">
         <div id="mapaWrap" style="display:none;">
           <div id="mapa"></div>
@@ -1408,49 +1412,139 @@
       resize();
       new ResizeObserver(resize).observe(hero);
 
-      const VEU_BRANCO = 0.45; // 0 = cores cheias · 1 = branco total
+      const VEU_BRANCO = 0.12; // 0 = cores cheias · 1 = branco total
 
-      /* As cores ficam na vizinhança do teal da marca (matiz ~172). Antes os
-         orbs varriam o círculo inteiro — azul, roxo, rosa, amarelo — e o hero
-         virava um borrão de arco-íris que não era de lugar nenhum. Agora cada
-         orb oscila em volta do seu matiz, numa faixa estreita: o fundo respira
-         sem sair da marca. O único de fora é o areia, bem apagado, que serve
-         de calor para o teal não ficar frio demais. */
+      /* Paleta montada, não o círculo de cores inteiro: o teal da marca manda
+         (dois orbs, os maiores) e os outros são os vizinhos que combinam com
+         ele — azul piscina e menta de um lado, lilás, rosa e pêssego do outro
+         para o fundo não ficar frio. Varrer o círculo todo dava um borrão de
+         arco-íris; uma faixa estreita só de teal dava um fundo morto. */
       const orbs = [
-        { x: 0.20, y: 0.30, r: 0.55, h0: 168, amp: 7, f: 0.00011, s: 58, l: 66, vx:  0.00018, vy:  0.00012 },
-        { x: 0.70, y: 0.20, r: 0.50, h0: 190, amp: 9, f: 0.00009, s: 52, l: 68, vx: -0.00015, vy:  0.00020 },
-        { x: 0.50, y: 0.80, r: 0.60, h0: 158, amp: 8, f: 0.00013, s: 55, l: 64, vx:  0.00020, vy: -0.00014 },
-        { x: 0.85, y: 0.65, r: 0.45, h0: 178, amp: 6, f: 0.00010, s: 60, l: 67, vx: -0.00013, vy: -0.00010 },
-        { x: 0.10, y: 0.75, r: 0.48, h0:  42, amp: 5, f: 0.00008, s: 48, l: 74, vx:  0.00016, vy:  0.00008 },
-        { x: 0.55, y: 0.45, r: 0.42, h0: 150, amp: 7, f: 0.00012, s: 50, l: 69, vx: -0.00019, vy:  0.00015 },
+        //  casa (bx,by)  raio  matiz  sat luz  peso  giro       deriva  matiz no ponteiro
+        { bx: .22, by: .30, r: .58, h0: 172, s: 68, l: 64, peso: .30, vel: .00010, amp: .09, dh:  38 },
+        { bx: .74, by: .22, r: .50, h0: 196, s: 70, l: 66, peso: .40, vel: .00013, amp: .11, dh: -34 },
+        { bx: .52, by: .78, r: .60, h0: 158, s: 64, l: 66, peso: .26, vel: .00008, amp: .08, dh:  30 },
+        { bx: .88, by: .68, r: .44, h0: 262, s: 60, l: 74, peso: .50, vel: .00015, amp: .13, dh: -52 },
+        { bx: .10, by: .74, r: .46, h0:  34, s: 78, l: 74, peso: .44, vel: .00011, amp: .10, dh:  44 },
+        { bx: .58, by: .44, r: .40, h0: 334, s: 66, l: 76, peso: .56, vel: .00017, amp: .14, dh: -48 },
       ];
+      orbs.forEach(o => { o.x = o.bx; o.y = o.by; o.ang = Math.random() * 6.283; o.h = o.h0; });
+
+      /* O ponteiro em coordenadas do hero. `forca` sobe e desce sozinha, para
+         o fundo não dar um tranco quando o mouse entra ou sai. */
+      const pt = { x: .5, y: .42, alvo: 0, forca: 0 };
+      const halo = { x: .5, y: .42 };
       let relogio = 0;
+
+      /* O desenho é por multiplicação, como tinta na água: onde dois orbs se
+         cruzam a cor mistura e aprofunda em vez de um tapar o outro — é isso
+         que dá a impressão de líquido. Sobre branco, pastel multiplicado
+         continua claro, então o texto escuro em cima segue legível. */
+      function pintar(cx, cy, rad, h, s, l, a) {
+        const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+        g.addColorStop(0, `hsla(${h | 0},${s}%,${l}%,${a})`);
+        g.addColorStop(.38, `hsla(${h | 0},${s}%,${l}%,${a * 0.74})`);
+        g.addColorStop(.70, `hsla(${h | 0},${s}%,${l}%,${a * 0.30})`);
+        g.addColorStop(1, `hsla(${h | 0},${s}%,${l}%,0)`);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+      }
 
       function desenhar(dt) {
         relogio += dt;
-        ctx.clearRect(0, 0, W, H);
-        ctx.fillStyle = '#F3FAF8';
+        // a força persegue o alvo: entrada e saída do mouse viram uma onda
+        pt.forca += (pt.alvo - pt.forca) * (1 - Math.exp(-dt / 320));
+
+        const maior = Math.max(W, H);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, W, H);
+        ctx.globalCompositeOperation = 'multiply';
+
         orbs.forEach(o => {
-          o.x += o.vx * dt; o.y += o.vy * dt;
-          o.h = o.h0 + o.amp * Math.sin(relogio * o.f);
-          if (o.x < -0.15 || o.x > 1.15) o.vx *= -1;
-          if (o.y < -0.15 || o.y > 1.15) o.vy *= -1;
-          const cx = o.x * W, cy = o.y * H, rad = o.r * Math.max(W, H);
-          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
-          g.addColorStop(0, `hsla(${o.h | 0},${o.s}%,${o.l}%,0.75)`);
-          g.addColorStop(0.45, `hsla(${o.h | 0},${o.s}%,${o.l}%,0.30)`);
-          g.addColorStop(1, `hsla(${o.h | 0},${o.s}%,${o.l}%,0)`);
-          ctx.fillStyle = g;
-          ctx.fillRect(0, 0, W, H);
+          // deriva orbital: sem quicar em parede, o movimento não tem cantos
+          o.ang += o.vel * dt;
+          const ax = o.bx + Math.cos(o.ang) * o.amp;
+          const ay = o.by + Math.sin(o.ang * 1.3) * o.amp * .7;
+
+          // o ponteiro puxa o que está perto; longe, não sente nada
+          const dx = pt.x - ax, dy = pt.y - ay;
+          const perto = Math.exp(-(dx * dx + dy * dy) / 0.14);
+          const puxao = pt.forca * o.peso * perto;
+          const tx = ax + dx * puxao, ty = ay + dy * puxao;
+
+          /* A mola é o que faz parecer líquido: o orb não vai para o alvo,
+             ele persegue o alvo com atraso. Em exp(-dt/tau) para o atraso
+             não mudar com a taxa de quadros. */
+          const k = 1 - Math.exp(-dt / 260);
+          o.x += (tx - o.x) * k;
+          o.y += (ty - o.y) * k;
+
+          // e a cor anda junto: perto do mouse o matiz escorrega
+          o.h = o.h0 + 7 * Math.sin(relogio * 0.00012 + o.ang) + o.dh * puxao / o.peso;
+          pintar(o.x * W, o.y * H, (o.r + .10 * puxao / o.peso) * maior, o.h, o.s, o.l, .88);
         });
-        // véu branco por cima dos orbs: quanto maior, mais suaves as cores
+
+        ctx.globalCompositeOperation = 'source-over';
+
+        /* Clareira: o texto mora no meio, então o meio clareia e a tinta vai
+           para as bordas. Com a cor cheia no miolo o subtítulo cinza caía
+           para 3,8:1 e o sobrescrito teal para 2,2:1 — o fundo bonito estava
+           comendo a frase que vende a página. */
+        /* A elipse é medida nas DUAS dimensões. Presa só à largura, no celular
+           (estreito e alto) ela cobria a quinta parte de cima do hero e a nota
+           do rodapé caía na tinta cheia, em 1,13:1 — invisível. */
+        const rx = W * .78, ry = H * .58;
+        ctx.save();
+        ctx.translate(W * .5, H * .34);
+        ctx.scale(1, ry / rx);
+        const clareira = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+        clareira.addColorStop(0, 'rgba(255,255,255,.93)');
+        clareira.addColorStop(.50, 'rgba(255,255,255,.72)');
+        clareira.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = clareira;
+        ctx.fillRect(-W, -H * 2, W * 2, H * 4);
+        ctx.restore();
+
+        /* O halo do ponteiro vem DEPOIS da clareira, senão ela o apaga justo
+           onde o mouse está. Ele persegue o ponteiro com atraso — é o rastro
+           que dá o jeito de líquido — e o matiz vem de ONDE o mouse está, não
+           do relógio: atravessar o hero leva a cor do verde ao violeta. */
+        if (pt.forca > 0.004) {
+          const k = 1 - Math.exp(-dt / 190);
+          halo.x += (pt.x - halo.x) * k;
+          halo.y += (pt.y - halo.y) * k;
+          /* 'color' pega matiz e saturação daqui e mantém a LUMINOSIDADE do
+             que já está pintado. Com 'multiply' o halo escurecia o miolo e
+             jogava o sobrescrito para 3,65:1; assim ele recolore sem mexer no
+             contraste do texto, que é o que precisa ficar de pé. */
+          ctx.globalCompositeOperation = 'color';
+          const h = 150 + 150 * Math.min(Math.max(halo.x, 0), 1);
+          pintar(halo.x * W, halo.y * H, .42 * maior, h, 80, 60, .72 * pt.forca);
+          ctx.globalCompositeOperation = 'source-over';
+        }
+
+        // véu branco por cima: quanto maior, mais suaves as cores
         ctx.fillStyle = `rgba(255,255,255,${VEU_BRANCO})`;
         ctx.fillRect(0, 0, W, H);
       }
 
-      // quem pediu menos movimento vê o mesmo degradê, parado
+      /* Quem pediu menos movimento vê o mesmo degradê, parado — e sai antes
+         de ouvir o ponteiro: sem quadro novo, reagir ao mouse não pinta nada. */
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { desenhar(0); return; }
+
+      /* pointermove cobre mouse, caneta e o dedo arrastando; o toque solta a
+         força ao levantar, para o halo não ficar grudado onde o dedo saiu. */
+      hero.addEventListener('pointermove', e => {
+        const r = hero.getBoundingClientRect();
+        pt.x = (e.clientX - r.left) / r.width;
+        pt.y = (e.clientY - r.top) / r.height;
+        pt.alvo = 1;
+      }, { passive: true });
+      hero.addEventListener('pointerleave', () => { pt.alvo = 0; }, { passive: true });
+      hero.addEventListener('pointercancel', () => { pt.alvo = 0; }, { passive: true });
+      hero.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') pt.alvo = 0; }, { passive: true });
+
 
       let visivel = true, rodando = false;
       const frame = ts => {
