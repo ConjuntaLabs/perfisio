@@ -5,8 +5,14 @@
 window.Loja = (function () {
   const CHAVE = 'pf_carrinho';
   const ENTREGA = 'pf_entrega';
-  const ICO = n => `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#${n}"></use></svg>`;
-  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // o ícone do produto vem da API (p.icone): entra escapado no atributo
+  const ICO = n => `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#${esc(n)}"></use></svg>`;
+  // a cor do produto vai para um style: só #RRGGBB (PF.corSegura, quando a página tem o api.js)
+  const corSegura = c => (window.PF && PF.corSegura ? PF.corSegura(c)
+    : (/^#[0-9a-f]{6}$/i.test(String(c == null ? '' : c).trim()) ? String(c).trim() : '#0DA189'));
+  // o token anti-robô do pedido (App.captcha do app.js); sem ele na página, vai vazio
+  const captchaDe = el => (window.App && App.captcha ? App.captcha(el) : Promise.resolve(''));
   const moeda = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 });
   const arred = v => Math.round(Number(v) * 100) / 100;
 
@@ -40,7 +46,10 @@ window.Loja = (function () {
       body: opcoes.body !== undefined ? JSON.stringify(opcoes.body) : undefined,
     });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.erro || 'Não foi possível concluir');
+    if (!r.ok) {
+      throw Object.assign(new Error(d.erro || 'Não foi possível concluir'),
+        { status: r.status, codigo: d.codigo || null, campo: d.campo || null, requestId: d.requestId || '' });
+    }
     return d;
   }
 
@@ -70,33 +79,33 @@ window.Loja = (function () {
     const economia = p.preco_de && p.preco_de > p.preco;
     return `
       <article class="lj-card">
-        <a class="lj-art" style="--c:${esc(p.cor)}" href="/loja/${esc(p.slug)}"${alvo} aria-label="${esc(p.nome)}">
+        <a class="lj-art" style="--c:${corSegura(p.cor)}" href="/loja/${encodeURIComponent(p.slug)}"${alvo} aria-label="${esc(p.nome)}">
           ${ICO(p.icone || 'caixa')}
           ${economia ? '<span class="badge amber lj-tag">Oferta</span>'
             : (p.destaque ? '<span class="badge primary lj-tag">Destaque</span>' : '')}
         </a>
         <div class="lj-corpo">
           <div class="lj-cat">${esc(p.categoria)}${p.marca ? ' · ' + esc(p.marca) : ''}</div>
-          <a class="lj-nome" href="/loja/${esc(p.slug)}"${alvo}>${esc(p.nome)}</a>
+          <a class="lj-nome" href="/loja/${encodeURIComponent(p.slug)}"${alvo}>${esc(p.nome)}</a>
           <p class="lj-resumo">${esc(p.resumo || '')}</p>
           <div class="lj-precos">
             ${economia ? `<div class="lj-de">${moeda(p.preco_de)}</div>` : ''}
             <div class="lj-preco">${moeda(p.preco)}</div>
             <div class="lj-fisio">${resumo.profissional
-              ? `${moeda(precoFisio(p))} com seus ${resumo.loja.desconto}% de desconto`
+              ? `${moeda(precoFisio(p))} com seus ${esc(resumo.loja.desconto)}% de desconto`
               : `${moeda(precoFisio(p))} para quem usa o PerFisio`}</div>
           </div>
           <div class="lj-acoes">
             <button class="btn btn-primary btn-sm" type="button" data-loja-add="${esc(p.id)}">
               ${ICO('carrinho')} Adicionar</button>
-            <a class="btn btn-ghost btn-sm" href="/loja/${esc(p.slug)}"${alvo}>Detalhes</a>
+            <a class="btn btn-ghost btn-sm" href="/loja/${encodeURIComponent(p.slug)}"${alvo}>Detalhes</a>
           </div>
         </div>
       </article>`;
   }
 
   /* ---------- gaveta ---------- */
-  let veu, gaveta, etapa = 'carrinho', pedidoFeito = null, enviando = false;
+  let veu, gaveta, caixaCaptcha, etapa = 'carrinho', pedidoFeito = null, enviando = false;
 
   function montar() {
     if (gaveta) return;
@@ -111,8 +120,11 @@ window.Loja = (function () {
         <button class="fechar" type="button" aria-label="Fechar">${ICO('fechar')}</button>
       </div>
       <div class="lj-gaveta-corpo" id="ljCorpo"></div>
+      <div class="captcha" id="ljCaptcha" style="display:none;padding:10px 18px 0;min-height:0;background:#fff;"></div>
       <div class="lj-gaveta-pe" id="ljPe"></div>`;
     document.body.append(veu, gaveta);
+    // fora do corpo, que é redesenhado: o widget anti-robô não pode ser recriado a cada pintura
+    caixaCaptcha = gaveta.querySelector('#ljCaptcha');
     veu.addEventListener('click', fechar);
     gaveta.querySelector('.fechar').addEventListener('click', fechar);
     document.addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); });
@@ -137,18 +149,19 @@ window.Loja = (function () {
     const corpo = gaveta.querySelector('#ljCorpo');
     const pe = gaveta.querySelector('#ljPe');
     const c = conta();
+    caixaCaptcha.style.display = etapa === 'dados' && itens.length ? '' : 'none';
 
     if (etapa === 'ok' && pedidoFeito) {
       corpo.innerHTML = `
         <div class="lj-ok">
           <span style="display:inline-grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--green-soft);color:var(--green);">
             <svg class="i" style="width:28px;height:28px;" aria-hidden="true"><use href="/assets/img/icones.svg#confirmado"></use></svg></span>
-          <div class="codigo">${esc(pedidoFeito.codigo)}</div>
+          <div class="codigo" style="font-size:1.05rem;word-break:break-all;">${esc(pedidoFeito.codigo)}</div>
           <p style="font-size:.86rem;color:var(--text-soft);line-height:1.6;">
             Pedido registrado. Guarde este código: nossa equipe confirma o pagamento e o prazo de entrega
             pelo e-mail que você informou.</p>
           ${pedidoFeito.desconto > 0 ? `<p style="margin-top:12px;font-size:.84rem;font-weight:700;color:var(--green);">
-            Você economizou ${moeda(pedidoFeito.desconto)} com os ${pedidoFeito.desconto_pct}% de quem usa o PerFisio.</p>` : ''}
+            Você economizou ${moeda(pedidoFeito.desconto)} com os ${esc(pedidoFeito.desconto_pct)}% de quem usa o PerFisio.</p>` : ''}
           <div class="lj-conta" style="margin-top:18px;text-align:left;">
             <div><span>Produtos</span><span>${moeda(pedidoFeito.subtotal)}</span></div>
             ${pedidoFeito.desconto > 0 ? `<div class="desc"><span>Desconto PerFisio</span><span>− ${moeda(pedidoFeito.desconto)}</span></div>` : ''}
@@ -168,14 +181,14 @@ window.Loja = (function () {
     }
 
     const avisoDesconto = resumo.profissional
-      ? `<div class="lj-aviso">${ICO('desconto')}<span><b>${resumo.loja.desconto}% de desconto aplicado</b> — você usa o PerFisio${resumo.clinica_nome ? ' (' + esc(resumo.clinica_nome) + ')' : ''}.</span></div>`
-      : `<div class="lj-aviso">${ICO('desconto')}<span>Fisioterapeuta que usa o PerFisio tem <b>${resumo.loja.desconto}% de desconto</b> em todo o pedido.
+      ? `<div class="lj-aviso">${ICO('desconto')}<span><b>${esc(resumo.loja.desconto)}% de desconto aplicado</b> — você usa o PerFisio${resumo.clinica_nome ? ' (' + esc(resumo.clinica_nome) + ')' : ''}.</span></div>`
+      : `<div class="lj-aviso">${ICO('desconto')}<span>Fisioterapeuta que usa o PerFisio tem <b>${esc(resumo.loja.desconto)}% de desconto</b> em todo o pedido.
            <a href="/login.html">Entre na sua conta</a> ou <a href="/cadastro">crie a sua</a> antes de fechar.</span></div>`;
 
     const resumoConta = `
       <div class="lj-conta">
         <div><span>Produtos</span><span>${moeda(c.subtotal)}</span></div>
-        ${c.desconto > 0 ? `<div class="desc"><span>Desconto PerFisio (${c.pct}%)</span><span>− ${moeda(c.desconto)}</span></div>` : ''}
+        ${c.desconto > 0 ? `<div class="desc"><span>Desconto PerFisio (${esc(c.pct)}%)</span><span>− ${moeda(c.desconto)}</span></div>` : ''}
         <div><span>Frete</span><span>${c.frete ? moeda(c.frete) : 'grátis'}</span></div>
         ${c.frete ? `<div style="font-size:.75rem;color:var(--text-soft);display:block;">Frete grátis a partir de ${moeda(resumo.loja.freteGratis)}</div>` : ''}
         <div class="total"><span>Total</span><span>${moeda(c.total)}</span></div>
@@ -198,25 +211,26 @@ window.Loja = (function () {
         <div class="field" style="margin-bottom:10px;"><label>Cidade</label>
           <input type="text" id="ljCidade" value="${esc(g.cidade || '')}" placeholder="Pelotas/RS"></div>
         <div class="field"><label>Observação (opcional)</label>
-          <textarea id="ljObs" rows="2" placeholder="Horário para entrega, nota fiscal, etc."></textarea></div>`;
+          <textarea id="ljObs" rows="2" maxlength="500" placeholder="Horário para entrega, nota fiscal, etc."></textarea></div>`;
       pe.innerHTML = `${resumoConta}
         <button class="btn btn-primary" type="button" id="ljConfirmar" style="width:100%;justify-content:center;margin-top:12px;padding:11px;">
           Confirmar pedido · ${moeda(c.total)}</button>
         <button class="btn btn-ghost btn-sm" type="button" id="ljVoltar" style="width:100%;justify-content:center;margin-top:8px;">Voltar ao carrinho</button>`;
       pe.querySelector('#ljVoltar').addEventListener('click', () => { etapa = 'carrinho'; desenhar(); });
       pe.querySelector('#ljConfirmar').addEventListener('click', confirmar);
+      if (window.App && App.captcha) App.captcha.preparar(caixaCaptcha);
       return;
     }
 
     corpo.innerHTML = avisoDesconto + itens.map(i => `
       <div class="lj-item">
-        <span class="mini" style="--c:${esc(i.cor || '#0DA189')}">${ICO(i.icone || 'caixa')}</span>
+        <span class="mini" style="--c:${corSegura(i.cor)}">${ICO(i.icone || 'caixa')}</span>
         <div style="flex:1;min-width:0;">
           <div class="nome">${esc(i.nome)}</div>
           <div class="linha">
             <span class="lj-qtd">
               <button type="button" data-menos="${esc(i.id)}" aria-label="Menos um">${ICO('menos')}</button>
-              <span>${i.qtd}</span>
+              <span>${esc(i.qtd)}</span>
               <button type="button" data-mais="${esc(i.id)}" aria-label="Mais um">${ICO('mais')}</button>
             </span>
             <button class="tirar" type="button" data-tirar="${esc(i.id)}">remover</button>
@@ -245,12 +259,15 @@ window.Loja = (function () {
     };
     enviando = true; btn.disabled = true; btn.textContent = 'Enviando...';
     try {
+      const captcha = await captchaDe(caixaCaptcha);
       const r = await pedir('/api/loja/pedidos', {
         method: 'POST',
-        body: { ...dados, itens: itens.map(i => ({ id: i.id, qtd: i.qtd })) },
+        body: { ...dados, itens: itens.map(i => ({ id: i.id, qtd: i.qtd })), captcha },
       });
       try { localStorage.setItem(ENTREGA, JSON.stringify(dados)); } catch (e) {}
-      if (r.checkout) { location.href = r.checkout; return; }
+      // o Checkout da Stripe: só um endereço http(s) vira navegação
+      const checkout = r.checkout ? (window.PF && PF.urlSegura ? PF.urlSegura(r.checkout, '') : (/^https:\/\//i.test(r.checkout) ? r.checkout : '')) : '';
+      if (checkout) { location.href = checkout; return; }
       pedidoFeito = r; etapa = 'ok'; limpar(); desenhar();
       document.dispatchEvent(new CustomEvent('loja:pedido', { detail: r }));
     } catch (e) {

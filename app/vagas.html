@@ -323,7 +323,7 @@
             <a href="mailto:${esc(c.email)}">${ICO('email')} ${esc(c.email)}</a>
             ${zap ? `<a href="https://wa.me/55${esc(zap)}" target="_blank">${ICO('whatsapp')} ${esc(c.telefone)}</a>` : ''}
             ${c.fisio_slug ? `<a href="/fisioterapeuta/${esc(c.fisio_slug)}" target="_blank">${ICO('pessoa')} perfil no PerFisio</a>`
-              : c.perfil_url ? `<a href="${esc(c.perfil_url)}" target="_blank" rel="noopener">${ICO('link')} currículo</a>` : ''}
+              : c.perfil_url ? `<a href="${PF.urlSegura(c.perfil_url)}" target="_blank" rel="noopener">${ICO('link')} currículo</a>` : ''}
           </div>
           ${c.mensagem ? `<div class="cand-msg">${esc(c.mensagem)}</div>` : ''}
         </div>`;

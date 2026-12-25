@@ -1,0 +1,69 @@
+# CI do PerFisio: o backend (lint, formato, tipos, a regra das migrations, os
+# privilégios em dia, os testes com Postgres real e o build) e o front (os
+# testes do servidor/ e a varredura de escape das páginas).
+#
+# O deploy não passa por aqui: os apps `api` e `front` do ambiente
+# `production` do projeto perfisio no Dokploy puxam a main do GitHub e
+# constroem sozinhos (backend/Dockerfile e Dockerfile.front).
+name: ci
+
+on:
+  push:
+    branches: ['main']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      # A base: o destino do PR, ou o commit de antes do push
+      - name: Migrations (numeração e nenhuma aplicada editada)
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="origin/${{ github.base_ref }}"
+          elif [ -n "${{ github.event.before }}" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            BASE="${{ github.event.before }}"
+          else
+            BASE="HEAD~1"
+          fi
+          node scripts/conferir-migracoes.mjs "$BASE"
+      # Os dois sobem um Postgres 17 pelo Testcontainers (o Docker do runner)
+      - run: npm run privilegios -- --conferir
+      - run: npm test -- --maxWorkers=3
+      - run: npm run build
+
+  front:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Só módulos do Node: sem npm ci
+      - run: node --test servidor/testes/
+      - run: node servidor/testes/varredura.mjs

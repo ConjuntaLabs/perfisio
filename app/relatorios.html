@@ -97,7 +97,7 @@
     }
 
     function hbars(el, dados, fmt = v => v) {
-      // dados: [[nome, valor, cor?]]
+      // dados: [[nome em HTML (já escapado), valor, cor?]]
       const max = Math.max(...dados.map(d => d[1]), 1);
       document.getElementById(el).innerHTML = dados.map(([n, v, c]) => `
         <div class="hbar">
@@ -136,14 +136,14 @@
       hbars('chartFisios', fisios.filter(f => f.ativo).map(f => {
         const idsPacs = pacientes.filter(p => p.fisio_id === f.id).map(p => p.id);
         const v = pagos.filter(p => idsPacs.includes(p.paciente_id)).reduce((a, p) => a + Number(p.valor), 0);
-        return [f.nome, v, f.cor];
+        return [PF.esc(f.nome), v, PF.corSegura(f.cor)]; // hbars recebe o nome já escapado
       }).sort((a, b) => b[1] - a[1]), v => App.money(v));
 
       /* origem dos leads */
       const ORIG_ICO = { 'Site PerFisio': '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#globo"></use></svg>', 'Instagram': '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#instagram"></use></svg>', 'Google': '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#lupa"></use></svg>', 'Indicação médica': '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#estetoscopio"></use></svg>', 'Indicação de paciente': '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#pessoas"></use></svg>', 'Convênio': '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#cartao"></use></svg>' };
       const origens = {};
       leads.forEach(l => { origens[l.origem || 'Outro'] = (origens[l.origem || 'Outro'] || 0) + 1; });
-      hbars('chartOrigem', Object.entries(origens).map(([n, v]) => [(ORIG_ICO[n] || '•') + ' ' + n, v]).sort((a, b) => b[1] - a[1]), v => v + ' lead(s)');
+      hbars('chartOrigem', Object.entries(origens).map(([n, v]) => [(ORIG_ICO[n] || '•') + ' ' + PF.esc(n), v]).sort((a, b) => b[1] - a[1]), v => v + ' lead(s)');
 
       /* status dos pacientes */
       const ST = { tratamento: ['Em tratamento', 'var(--green)'], avaliacao: ['Em avaliação', 'var(--blue)'], alta: ['Alta', 'var(--purple)'], inativo: ['Inativos', '#94A8A5'] };

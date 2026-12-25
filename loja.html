@@ -197,9 +197,9 @@
         const p = await Loja.pedir('/api/public/loja/pedido/' + encodeURIComponent(codigo));
         const rotulo = { novo: 'aguardando confirmação', pago: 'pago', enviado: 'enviado', entregue: 'entregue', cancelado: 'cancelado' }[p.status] || p.status;
         box.className = 'loja-pedido';
-        box.innerHTML = `<b>Pedido ${Loja.esc(p.codigo)} · ${rotulo}</b><br>
-          ${p.itens.reduce((s, i) => s + i.qtd, 0)} item(ns) · total de ${Loja.moeda(p.total)}
-          ${p.desconto > 0 ? ` (com ${p.desconto_pct}% de desconto do PerFisio)` : ''}.
+        box.innerHTML = `<b style="word-break:break-all;">Pedido ${Loja.esc(p.codigo)} · ${Loja.esc(rotulo)}</b><br>
+          ${(p.itens || []).reduce((s, i) => s + Number(i.qtd || 0), 0)} item(ns) · total de ${Loja.moeda(p.total)}
+          ${p.desconto > 0 ? ` (com ${Loja.esc(p.desconto_pct)}% de desconto do PerFisio)` : ''}.
           Nossa equipe confirma o pagamento e o prazo de entrega por e-mail.`;
         box.hidden = false;
       } catch (e) { /* código inválido: não mostra nada */ }

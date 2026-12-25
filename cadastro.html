@@ -106,7 +106,8 @@
           <div class="field" id="campoClinica" style="display:none;"><label>Nome da clínica</label><input type="text" id="cClinica" placeholder="Ex.: Clínica Movimente"></div>
           <div class="field"><label>Seu nome completo *</label><input type="text" id="cNome" autocomplete="name" placeholder="Ex.: Camila Rocha"></div>
           <div class="field"><label>E-mail *</label><input type="email" id="cEmail" autocomplete="email" placeholder="voce@email.com.br"></div>
-          <div class="field"><label>Senha * (mín. 6 caracteres)</label><input type="password" id="cSenha" autocomplete="new-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')criarConta()"></div>
+          <div class="field"><label>Senha * (mín. 8 caracteres)</label><input type="password" id="cSenha" autocomplete="new-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')criarConta()"></div>
+          <div class="captcha" id="cCaptcha" style="margin:10px 0;min-height:0"></div>
           <div class="cad-acoes"><button class="btn btn-primary" id="btn1" onclick="criarConta()">Continuar →</button></div>
           <div style="font-size:.75rem;color:var(--text-soft);margin-top:12px;line-height:1.5;">
             Ao criar a conta você concorda em receber o e-mail de confirmação. Já tem conta?
@@ -198,6 +199,7 @@
   </div>
 
   <script src="assets/js/app.js"></script>
+  <script src="/assets/js/ambiente.js"></script>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/localidade.js"></script>
   <script src="assets/js/indicacao.js?v=1"></script>
@@ -207,6 +209,9 @@
        a ficha do profissional, então ninguém perde o cadastro no meio do caminho. */
     let passo = 1, tipo = 'autonomo', EU = null, FISIO_ID = null, SLUG_SALVO = '';
     const loc = ligarLocalidade({ uf: cUf, cidade: cCidade });
+    // o endereço curto é o do ambiente (perfis.io em produção)
+    document.querySelectorAll('.link-campo .pref').forEach(el => { el.textContent = PF.linkCurto('', true); });
+    App.captcha.preparar('cCaptcha');
 
     const ACENTOS = new RegExp('[' + String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f) + ']', 'g');
     const slugificar = s => String(s || '').toLowerCase().normalize('NFD').replace(ACENTOS, '')
@@ -265,12 +270,13 @@
       const btn = document.getElementById('btn1');
       const nome = cNome.value.trim(), email = cEmail.value.trim();
       if (!nome || !email || !cSenha.value) { erro('Preencha nome, e-mail e senha'); return; }
-      if (cSenha.value.length < 6) { erro('A senha precisa de ao menos 6 caracteres'); return; }
+      if (cSenha.value.length < 8) { erro('A senha precisa de pelo menos 8 caracteres'); return; }
       btn.disabled = true; btn.textContent = 'Criando…';
       try {
+        const captcha = await App.captcha('cCaptcha');
         const r = await PF.api('/api/auth/register', { method: 'POST', body: {
           clinica: tipo === 'clinica' ? (cClinica.value.trim() || nome) : nome,
-          nome, email, senha: cSenha.value,
+          nome, email, senha: cSenha.value, captcha,
           ref: Indicacao.atual(),   // quem apresentou o PerFisio para esta pessoa
           claim: CLAIM.codigo,      // veio de "é a minha clínica" em /clinicas
         } });
@@ -371,7 +377,7 @@
           const r = await PF.api(`/api/fisios/slug-disponivel?slug=${encodeURIComponent(v)}&id=${FISIO_ID}`);
           if (cSlug.value !== v) return;
           slugOk = !!r.disponivel;
-          aviso(r.disponivel ? `perfis.io/${r.slug} está livre` : r.motivo, r.disponivel ? 'ok' : 'erro');
+          aviso(r.disponivel ? `${PF.linkCurto(r.slug, true)} está livre` : r.motivo, r.disponivel ? 'ok' : 'erro');
         } catch (e) { aviso(e.message, 'erro'); }
       }, 350);
     }
@@ -399,8 +405,11 @@
       try {
         const img = await comprimirImagem(f);
         await PF.api(`/api/fisios/${FISIO_ID}/foto`, { method: 'POST', body: img });
+        // a foto nova no CDN (foto_url da ficha); o perfil ainda fora do ar não passa pela rota pública
+        const ficha = (await PF.get('fisios').catch(() => [])).find(x => x.id === FISIO_ID);
+        const urlFoto = ficha && ficha.foto_url ? ficha.foto_url : `/api/public/fisio-foto/${FISIO_ID}?v=${Date.now()}`;
         const prev = document.getElementById('cFotoPrev');
-        prev.style.backgroundImage = `url(/api/public/fisio-foto/${FISIO_ID}?v=${Date.now()})`;
+        prev.style.backgroundImage = `url("${PF.urlSegura(urlFoto)}")`;
         prev.textContent = '';
         App.toast('Foto enviada!');
       } catch (err) { erro(err.message); }
@@ -420,8 +429,8 @@
         const f = (await PF.get('fisios')).find(x => x.id === FISIO_ID) || {};
         SLUG_SALVO = f.slug || SLUG_SALVO;
         document.getElementById('fimNome').textContent = (EU.nome || '').split(' ')[0];
-        document.getElementById('fimLink').textContent = 'perfis.io/' + SLUG_SALVO;
-        document.getElementById('fimVer').href = 'https://perfis.io/' + SLUG_SALVO;
+        document.getElementById('fimLink').textContent = PF.linkCurto(SLUG_SALVO, true);
+        document.getElementById('fimVer').href = PF.linkCurto(SLUG_SALVO);
         document.getElementById('fimSub').textContent = cPublico.checked
           ? 'Seu perfil já está no ar. Divulgue o link abaixo.'
           : 'Sua conta está pronta. O perfil público está desligado — você liga quando quiser, em Equipe.';
@@ -431,7 +440,7 @@
     }
 
     function copiarLink() {
-      const url = 'https://perfis.io/' + SLUG_SALVO;
+      const url = PF.linkCurto(SLUG_SALVO);
       navigator.clipboard.writeText(url).then(() => App.toast('Link copiado!')).catch(() => prompt('Copie o link:', url));
     }
 

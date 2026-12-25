@@ -82,18 +82,21 @@
   <div class="folha" id="folha"></div>
 
   <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/ambiente.js"></script>
   <script src="../assets/js/api.js"></script>
   <script>
     const params = new URLSearchParams(location.search);
     const slugFisio = params.get('p');
     let modelo = 'claro', CARTAO = '';
 
-    const esc = t => String(t == null ? '' : t).replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
+    const esc = PF.esc;
+    // o site do ambiente, sem o "www." (é o que cabe no cartão): perfisio.com.br
+    const hostDoSite = new URL(PF.urls().site).host.replace(/^www\./, '');
 
     async function boot() {
       const clinica = await PF.api('/api/clinica');
       const logo = clinica.tem_logo
-        ? `<img class="c-logo" src="/api/public/clinica-logo/${clinica.slug || clinica.id}" alt="${esc(clinica.nome)}">`
+        ? `<img class="c-logo" src="/api/public/clinica-logo/${encodeURIComponent(clinica.slug || clinica.id)}" alt="${esc(clinica.nome)}">`
         : '';
       // no cartão do profissional a marca é a clínica; no da clínica, só o logo (o nome vem em destaque abaixo)
       const marcaFisio = `<div class="c-topo">${logo}<div class="c-marca">${esc(clinica.nome)}<small>Fisioterapia</small></div></div>`;
@@ -112,18 +115,18 @@
               <div class="c-nome">${esc(f.nome)}</div>
               <div class="c-cargo">${esc(f.esp || 'Fisioterapeuta')}${f.crefito ? ' · CREFITO ' + esc(f.crefito) : ''}</div>
             </div>
-            ${podeQr ? `<div class="c-qr"><img src="/api/public/qrcode/${f.slug}.svg" alt="QR do perfil"></div>` : ''}
+            ${podeQr ? `<div class="c-qr"><img src="/api/public/qrcode/${encodeURIComponent(f.slug)}.svg" alt="QR do perfil"></div>` : ''}
           </div>
           <div class="c-base">
             ${f.whatsapp ? `<div class="c-linha"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#celular"></use></svg> ${esc(f.whatsapp)}</div>` : (clinica.telefone ? `<div class="c-linha"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#telefone"></use></svg> ${esc(clinica.telefone)}</div>` : '')}
-            ${podeQr ? `<div class="c-linha"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#globo"></use></svg> <b>perfis.io/${f.slug}</b></div>` : ''}
+            ${podeQr ? `<div class="c-linha"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#globo"></use></svg> <b>${esc(PF.linkCurto(f.slug, true))}</b></div>` : ''}
             ${clinica.endereco ? `<div class="c-linha"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#local"></use></svg> ${esc(clinica.endereco)}</div>` : ''}
           </div>`;
       } else {
         document.getElementById('tituloBarra').textContent = `Cartão da clínica · A4 com 10 unidades`;
         document.title = `Cartão de visita — ${clinica.nome}`;
         const site = clinica.dominio && clinica.dominio_status === 'ativo'
-          ? clinica.dominio : `perfisio.com.br/clinica/${clinica.slug}`;
+          ? clinica.dominio : `${hostDoSite}/clinica/${clinica.slug}`;
         CARTAO = `
           ${marcaClinica}
           <div class="c-meio">
@@ -131,7 +134,7 @@
               <div class="c-nome">${esc(clinica.nome)}</div>
               <div class="c-cargo">${clinica.resp_tecnico ? 'Resp. técnico: ' + esc(clinica.resp_tecnico) : 'Fisioterapia e reabilitação'}</div>
             </div>
-            <div class="c-qr"><img src="/api/public/qrcode-clinica/${clinica.slug || clinica.id}.svg" alt="QR da clínica"></div>
+            <div class="c-qr"><img src="/api/public/qrcode-clinica/${encodeURIComponent(clinica.slug || clinica.id)}.svg" alt="QR da clínica"></div>
           </div>
           <div class="c-base">
             ${clinica.telefone ? `<div class="c-linha"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#telefone"></use></svg> ${esc(clinica.telefone)}</div>` : ''}
@@ -151,7 +154,7 @@
     function trocarModelo() { modelo = document.getElementById('selModelo').value; render(); }
 
     boot().catch(e => {
-      document.getElementById('folha').innerHTML = `<p style="padding:20mm;">${e.message}</p>`;
+      document.getElementById('folha').innerHTML = `<p style="padding:20mm;">${esc(e.message)}</p>`;
     });
   </script>
 </body>

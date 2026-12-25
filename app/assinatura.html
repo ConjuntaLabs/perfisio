@@ -118,6 +118,8 @@
   <script src="../assets/js/sidebar.js"></script>
   <script>
     let B = null;
+    // a impersonação só consulta: checkout, portal, licenças, add-ons e sincronizar são @SemImpersonacao
+    const IMPERSONANDO = (PF.user() || {}).impersonando === true;
     const brl = c => Number(c).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
     const params = new URLSearchParams(location.search);
 
@@ -221,6 +223,12 @@
       const bl = document.getElementById('btnLic');
       bl.style.display = desalinhado ? '' : 'none';
       bl.textContent = `Ajustar para ${Math.max(B.fisios_ativos, 1)} licença(s)`;
+      if (IMPERSONANDO) {
+        document.querySelectorAll('#planoAcoes button, #btnSocial, #btnCursos, #btnLic').forEach(b => {
+          b.disabled = true; b.title = 'Na impersonação a assinatura fica só para consulta';
+        });
+        aviso('Você está vendo como a clínica: a assinatura fica só para consulta. Checkout, portal, licenças e add-ons são do gestor.', 'info');
+      }
     }
 
     async function assinar(social) {
@@ -228,14 +236,14 @@
         aviso('Abrindo o checkout seguro da Stripe...', 'info');
         const r = await PF.api('/api/billing/checkout', { method: 'POST', body: { social: !!social } });
         location.href = r.url;
-      } catch (e) { aviso('' + e.message, 'erro'); }
+      } catch (e) { aviso(PF.esc(e.message), 'erro'); }
     }
 
     async function portal() {
       try {
         const r = await PF.api('/api/billing/portal', { method: 'POST' });
         location.href = r.url;
-      } catch (e) { aviso('' + e.message, 'erro'); }
+      } catch (e) { aviso(PF.esc(e.message), 'erro'); }
     }
 
     async function atualizarLicencas() {
@@ -243,7 +251,7 @@
         const r = await PF.api('/api/billing/licencas', { method: 'POST' });
         App.toast(r.mudou ? `Licenças atualizadas para ${r.licencas}` : 'Licenças já estavam corretas');
         carregar();
-      } catch (e) { aviso('' + e.message, 'erro'); }
+      } catch (e) { aviso(PF.esc(e.message), 'erro'); }
     }
 
     async function alternarCursos() {
@@ -253,7 +261,7 @@
         await PF.api('/api/billing/cursos', { method: 'POST', body: { ativo: ligar } });
         App.toast(ligar ? 'Add-on contratado!' : 'Add-on cancelado');
         carregar();
-      } catch (e) { aviso('' + e.message, 'erro'); }
+      } catch (e) { aviso(PF.esc(e.message), 'erro'); }
     }
 
     async function alternarSocial() {
@@ -263,18 +271,18 @@
         await PF.api('/api/billing/social', { method: 'POST', body: { ativo: ligar } });
         App.toast(ligar ? 'Add-on contratado!' : 'Add-on cancelado');
         carregar();
-      } catch (e) { aviso('' + e.message, 'erro'); }
+      } catch (e) { aviso(PF.esc(e.message), 'erro'); }
     }
 
     (async function inicio() {
-      if (params.get('ok')) {
+      if (params.get('ok') && !IMPERSONANDO) {
         aviso('<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#verificado"></use></svg> <b>Assinatura confirmada!</b> Já pode usar o PerFisio sem limites.', 'ok');
         try { await PF.api('/api/billing/sincronizar', { method: 'POST' }); } catch (e) {}
       } else if (params.get('cancelado')) {
         aviso('Checkout cancelado — nada foi cobrado. Você segue no plano gratuito.', 'info');
       }
       await carregar();
-      if (params.get('assinar') && !B.assinante) assinar(params.get('social') === '1');
+      if (params.get('assinar') && !B.assinante && !IMPERSONANDO) assinar(params.get('social') === '1');
     })();
   </script>
 </body>

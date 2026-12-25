@@ -74,20 +74,24 @@
   </div>
 
   <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/ambiente.js"></script>
   <script src="../assets/js/api.js"></script>
   <script>
     const slug = new URLSearchParams(location.search).get('p');
+    const esc = PF.esc;
 
     async function boot() {
       if (!slug) { document.getElementById('folha').innerHTML = '<p>Profissional não informado.</p>'; return; }
       let p;
-      try { p = await PF.api('/api/public/profissionais/' + slug); }
+      try { p = await PF.api('/api/public/profissionais/' + encodeURIComponent(slug)); }
       catch (e) {
-        document.getElementById('folha').innerHTML =
-          '<p style="padding:20mm;">Este profissional não está com o perfil público — ative o perfil em Equipe para gerar o cartaz.</p>';
+        // 404: a ficha não é pública; o resto (fora do ar, 5xx) mostra a frase da API
+        document.getElementById('folha').innerHTML = e.status === 404
+          ? '<p style="padding:20mm;">Este profissional não está com o perfil público — ative o perfil em Equipe para gerar o cartaz.</p>'
+          : `<p style="padding:20mm;">${esc(e.message)}</p>`;
         return;
       }
-      const endereco = 'perfis.io/' + (p.slug || slug);
+      const endereco = PF.linkCurto(p.slug || slug, true); // o link curto do ambiente, sem o https://
       document.title = `Cartaz de avaliação — ${p.nome}`;
       document.getElementById('folha').innerHTML = `
         <img class="logo" src="../assets/img/logo-perfisio.svg" alt="PerFisio">
@@ -95,7 +99,7 @@
         <div class="sub">Sua avaliação ajuda outros pacientes a encontrarem<br>o fisioterapeuta certo perto de casa.</div>
 
         <div class="qr-box"><img src="/api/public/qrcode/${encodeURIComponent(p.slug || slug)}.svg" alt="QR code do perfil"></div>
-        <div class="endereco">ou acesse <span>${endereco}</span></div>
+        <div class="endereco">ou acesse <span>${esc(endereco)}</span></div>
 
         <div class="passos">
           <div class="passo"><div class="n">1</div><p>Aponte a câmera do celular para o código</p></div>
@@ -104,8 +108,8 @@
         </div>
 
         <div class="prof">
-          <div class="nome">${p.nome}</div>
-          <div class="esp">${p.esp || 'Fisioterapeuta'}${p.clinica_nome ? ' · ' + p.clinica_nome : ''}${p.crefito ? ' · CREFITO ' + p.crefito : ''}</div>
+          <div class="nome">${esc(p.nome)}</div>
+          <div class="esp">${esc(p.esp || 'Fisioterapeuta')}${p.clinica_nome ? ' · ' + esc(p.clinica_nome) : ''}${p.crefito ? ' · CREFITO ' + esc(p.crefito) : ''}</div>
           <div class="rodape">Avaliações no PerFisio são feitas por contas reais de pacientes.</div>
         </div>`;
       // imprime direto quando vem com ?imprimir=1

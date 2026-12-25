@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Nova senha — PerFisio</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="/assets/img/simbolo-perfisio.svg">
+  <link rel="stylesheet" href="/assets/css/app.css">
+  <!-- tamanho dos ícones não pode depender do CSS externo: se ele demorar,
+       falhar ou vier velho do cache, o <svg> cresce para 300x150 -->
+  <style>.i{width:1.15em;height:1.15em;fill:currentColor;vertical-align:-.22em;flex:none}</style>
+  <style>
+    body { background: var(--bg); display: grid; place-items: center; min-height: 100vh; padding: 24px; }
+    .box { background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow-lg);
+      max-width: 470px; width: 100%; padding: 40px 36px; text-align: center; }
+    .box img.logo { height: 30px; width: auto; margin-bottom: 26px; }
+    .ico { font-size: 2.8rem; line-height: 1; }
+    .box h1 { font-size: 1.4rem; font-weight: 900; color: var(--ink); letter-spacing: -.5px; margin: 14px 0 8px; }
+    .box p { font-size: .93rem; color: var(--text); line-height: 1.7; }
+    .box .btn { margin-top: 24px; }
+    .box form { text-align: left; margin-top: 22px; }
+    .box form .field { margin-bottom: 14px; }
+    .box form .btn { width: 100%; justify-content: center; padding: 12px; margin-top: 6px; }
+    .erro-box { background: var(--red-soft); color: var(--red); border-radius: 9px; padding: 10px 14px; font-size: .85rem;
+      font-weight: 600; margin-top: 14px; display: none; text-align: left; line-height: 1.55; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <img class="logo" src="/assets/img/logo-perfisio.svg" alt="PerFisio">
+    <div class="ico" id="ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#cadeado"></use></svg></div>
+    <h1 id="titulo">Crie sua nova senha</h1>
+    <p id="texto">Escolha uma senha com pelo menos 8 caracteres. Ao salvar, as outras sessões abertas da sua conta são encerradas.</p>
+
+    <form id="form" style="display:none;" onsubmit="event.preventDefault(); salvar();">
+      <div class="field"><label for="senha">Nova senha (mín. 8 caracteres)</label>
+        <input type="password" id="senha" autocomplete="new-password" minlength="8" maxlength="128" placeholder="••••••••" required></div>
+      <div class="field"><label for="senha2">Repita a nova senha</label>
+        <input type="password" id="senha2" autocomplete="new-password" minlength="8" maxlength="128" placeholder="••••••••" required></div>
+      <button class="btn btn-primary" id="btnSalvar" type="submit">Salvar nova senha</button>
+      <div class="erro-box" id="erroBox"></div>
+    </form>
+
+    <a class="btn btn-primary" id="acao" href="/login.html" style="display:none;">Entrar no PerFisio</a>
+  </div>
+
+  <script src="/assets/js/ambiente.js"></script>
+  <script src="/assets/js/api.js"></script>
+  <script>
+    /* O link do e-mail ("Esqueci a senha" ou "crie sua senha") traz o token em
+       ?t=. Ele sai da barra de endereço na hora e segue por POST com a senha
+       nova. A mesma rota serve à equipe (staff) e à conta de paciente (conta):
+       a resposta diz qual era, e o botão leva para a entrada certa. */
+    const TOKEN = new URLSearchParams(location.search).get('t');
+    if (TOKEN) { try { history.replaceState(null, '', location.pathname); } catch (e) { /* segue */ } }
+
+    const $ = id => document.getElementById(id);
+    function tela(ico, titulo, texto) {
+      $('ico').innerHTML = `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#${ico}"></use></svg>`; // esc: nome de ícone fixo
+      $('titulo').textContent = titulo;
+      $('texto').textContent = texto;
+      document.title = titulo + ' — PerFisio';
+    }
+    function erro(msg) {
+      $('erroBox').textContent = msg;
+      $('erroBox').style.display = 'block';
+    }
+    /* o botão de entrada: a equipe entra pelo login do sistema, o paciente pelo
+       site. Sem a resposta da API, vale o host (o link da equipe vem do APP_URL) */
+    function botaoDeEntrada(tipo) {
+      let daConta = tipo === 'conta';
+      if (!tipo) { try { daConta = location.origin !== new URL(PF.urls().app).origin; } catch (e) { daConta = false; } }
+      $('acao').textContent = daConta ? 'Voltar ao PerFisio' : 'Entrar no PerFisio';
+      $('acao').href = daConta ? '/' : '/login.html';
+      $('acao').style.display = '';
+    }
+
+    if (!TOKEN) {
+      tela('aviso', 'Link incompleto',
+        'Este endereço chegou sem o código para criar a senha. Abra de novo o link do e-mail, ou copie o endereço inteiro para o navegador. Se ele não funcionar, peça um novo em "Esqueci a senha".');
+      botaoDeEntrada(null);
+    } else {
+      $('form').style.display = '';
+      setTimeout(() => $('senha').focus(), 50);
+    }
+
+    async function salvar() {
+      const senha = $('senha').value, repetida = $('senha2').value;
+      $('erroBox').style.display = 'none';
+      if (senha.length < 8) { erro('A senha precisa de pelo menos 8 caracteres.'); return; }
+      if (senha !== repetida) { erro('As duas senhas não são iguais.'); return; }
+      const btn = $('btnSalvar');
+      btn.disabled = true; btn.textContent = 'Salvando…';
+      try {
+        const r = await PF.api('/api/auth/redefinir-senha', { method: 'POST', body: { token: TOKEN, senha } });
+        const daConta = r && r.tipo === 'conta';
+        $('form').style.display = 'none';
+        tela('confirmado', 'Senha alterada!', daConta
+          ? 'Pronto: entre na sua conta do PerFisio com a senha nova. Por segurança, as outras sessões foram encerradas.'
+          : 'Pronto: entre no PerFisio com a senha nova. Por segurança, as outras sessões foram encerradas.');
+        botaoDeEntrada(r && r.tipo);
+      } catch (e) {
+        // LINK_EXPIRADO (410): venceu (vale 1 hora) ou já foi usado; SENHA_FRACA (422): a política da senha
+        if (e.codigo === 'LINK_EXPIRADO' || e.status === 410) {
+          erro(e.message + ' Para pedir outro, use "Esqueci a senha" na tela de entrada.');
+          botaoDeEntrada(null);
+        } else {
+          erro(e.message);
+        }
+        btn.disabled = false; btn.textContent = 'Salvar nova senha';
+      }
+    }
+  </script>
+</body>
+</html>

@@ -145,7 +145,7 @@
     .bk-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
     .bk-form .full { grid-column: 1 / -1; }
     .bk-ok { text-align: center; padding: 18px 10px; }
-    .bk-ok .cod { font-size: 1.7rem; font-weight: 900; letter-spacing: 2px; color: var(--primary-dark); background: var(--primary-soft); border-radius: 12px; padding: 12px 22px; display: inline-block; margin: 12px 0; }
+    .bk-ok .cod { font-size: 1.15rem; font-weight: 900; letter-spacing: 1px; word-break: break-all; max-width: 100%; color: var(--primary-dark); background: var(--primary-soft); border-radius: 12px; padding: 12px 22px; display: inline-block; margin: 12px 0; }
     .bk-sessao { display: flex; align-items: center; gap: 10px; border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-bottom: 8px; cursor: pointer; }
     .bk-sessao.sel { border-color: var(--primary); background: var(--primary-soft); }
     @media (max-width: 640px) { .bk-form { grid-template-columns: 1fr; } .bk-strip { grid-template-columns: repeat(4, 1fr); } .bk-strip .bk-dia:nth-child(n+5) { display: none; } }
@@ -180,8 +180,9 @@
         <div class="form-grid">
           <div class="field"><label>Seu nome *</label><input type="text" id="avNome"></div>
           <div class="field"><label>Telefone / WhatsApp</label><input type="text" id="avTel"></div>
-          <div class="field full"><label>O que você está sentindo?</label><textarea id="avObs" placeholder="Ex.: dor no joelho ao subir escadas há 2 meses"></textarea></div>
+          <div class="field full"><label>O que você está sentindo?</label><textarea id="avObs" maxlength="200" placeholder="Ex.: dor no joelho ao subir escadas há 2 meses"></textarea></div>
         </div>
+        <div class="captcha" id="avCaptcha" style="margin:10px 0;min-height:0"></div>
         <div style="margin-top:10px;font-size:.78rem;color:var(--text-soft);">O profissional recebe seu contato e retorna para agendar a avaliação.</div>
       </div>
       <div class="modal-foot">
@@ -195,6 +196,7 @@
   <script src="/assets/js/api.js"></script>
   <script src="/assets/js/conta.js"></script>
   <script>
+    const esc = PF.esc;
     const LABEL = {
       esportiva: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#corrida"></use></svg> Esportiva', ortopedia: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#osso"></use></svg> Ortopedia', pilates: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#pilates"></use></svg> Pilates', neuro: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#neuro"></use></svg> Neuro',
       rpg: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#postura"></use></svg> RPG', respiratoria: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#pulmao"></use></svg> Respiratória', pelvica: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#pelvica"></use></svg> Pélvica', geriatrica: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#idoso"></use></svg> Geriátrica',
@@ -228,8 +230,9 @@
       // mesmo título que o servidor entrega (SEO local: "Fisioterapeuta em Cidade - UF")
       const ondeTitulo = p.cidade ? p.cidade.replace(/\s*\/\s*/, ' - ') : (p.bairro || '');
       document.title = ondeTitulo ? `Fisioterapeuta em ${ondeTitulo} — ${p.nome} | PerFisio` : `${p.nome} — Fisioterapeuta | PerFisio`;
-      const cor2 = escurecer(p.cor);
-      const ini = p.nome.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
+      const cor = PF.corSegura(p.cor);
+      const cor2 = escurecer(cor);
+      const ini = esc(p.nome.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase());
       const espNomes = p.especialidades.map(e => NOME_ESP[e] || e);
       const subtitulo = `Fisioterapia${espNomes.length ? ', ' + espNomes.join(', ') : ''}${p.cidade ? ' em ' + p.cidade.split('/')[0] : ''}`;
       const numWpp = p.whatsapp || p.clinica_telefone;
@@ -245,20 +248,20 @@
       const reais = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
       document.getElementById('conteudo').innerHTML = `
         <!-- HERO -->
-        <div class="pf-banner" style="background:linear-gradient(135deg,${p.cor},${cor2});"></div>
+        <div class="pf-banner" style="background:linear-gradient(135deg,${cor},${cor2});"></div>
         <div class="pf-card">
-          <div class="pf-avatar" style="background:${cor2};">${ini}${p.tem_foto ? `<img src="/api/public/fisio-foto/${p.id}" alt="${p.nome}" onerror="this.remove()">` : ''}</div>
-          <div class="pf-nome">${p.nome}</div>
-          <div class="pf-sub">${subtitulo}</div>
+          <div class="pf-avatar" style="background:${cor2};">${ini}${p.tem_foto ? `<img src="/api/public/fisio-foto/${encodeURIComponent(p.id)}" alt="${esc(p.nome)}" onerror="this.remove()">` : ''}</div>
+          <div class="pf-nome">${esc(p.nome)}</div>
+          <div class="pf-sub">${esc(subtitulo)}</div>
           <div class="pf-badges">
-            ${p.crefito ? `<span class="badge green"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#verificado"></use></svg> ${p.crefito}</span>` : ''}
+            ${p.crefito ? `<span class="badge green"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#verificado"></use></svg> ${esc(p.crefito)}</span>` : ''}
             ${p.domiciliar ? '<span class="badge amber"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#casa"></use></svg> Atendimento domiciliar</span>' : ''}
             ${p.clinica_nome ? `<span class="badge blue"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#hospital"></use></svg> Clínica parceira</span>` : ''}
             <span class="badge primary"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#brilho"></use></svg> Novo no PerFisio</span>
           </div>
           <div class="pf-cta">
-            <span class="pf-preco">${p.preco || ''}</span>
-            ${numWpp ? `<a class="btn btn-wpp" href="${wpp(numWpp, msgPadrao)}" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#whatsapp"></use></svg> WhatsApp</a>` : ''}
+            <span class="pf-preco">${esc(p.preco || '')}</span>
+            ${numWpp ? `<a class="btn btn-wpp" href="${wpp(numWpp, msgPadrao) /* esc: wa.me com dígitos e texto codificado */}" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#whatsapp"></use></svg> WhatsApp</a>` : ''}
             <button class="btn btn-primary" style="padding:12px 24px;" onclick="irAgenda()">Agendar horário</button>
           </div>
         </div>
@@ -267,16 +270,18 @@
         <div class="pf-sec" id="secAgenda">
           <h2><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg> Agende seu horário</h2>
           <div id="bkComponente"></div>
+          <!-- remarcar e cancelar pelo código pedem a verificação anti-robô -->
+          <div class="captcha" id="bkCaptcha" style="margin:10px 0;min-height:0;display:none;"></div>
           <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:14px;font-size:.8rem;">
             <span class="ler-mais" onclick="abrirRemarcar()">Já agendou? Remarcar ou cancelar →</span>
-            <span class="ler-mais" style="color:var(--text-soft);" onclick="App.openModal('mAvaliacao')">Prefere que a clínica entre em contato?</span>
+            <span class="ler-mais" style="color:var(--text-soft);" onclick="abrirSolicitacao()">Prefere que a clínica entre em contato?</span>
           </div>
         </div>
 
         <!-- SOBRE -->
         <div class="pf-sec">
           <h2>Sobre</h2>
-          <p class="sobre-txt fechado" id="sobreTxt">${p.bio ? p.bio.replace(/\n/g, '<br>') : 'Este profissional ainda não escreveu a apresentação.'}</p>
+          <p class="sobre-txt fechado" id="sobreTxt">${p.bio ? esc(p.bio).replace(/\n/g, '<br>') : 'Este profissional ainda não escreveu a apresentação.'}</p>
           ${p.bio && p.bio.length > 180 ? '<span class="ler-mais" id="lerMais" onclick="toggleSobre()">Ler mais</span>' : ''}
         </div>
 
@@ -285,9 +290,9 @@
           <h2>Tratamentos</h2>
           <div class="trat-grid">
             ${trats.map(t => `<div class="trat-card">
-              <b>${t}</b>
-              ${numWpp ? `<a class="btn btn-soft btn-sm" href="${wpp(numWpp, `Olá! Vi no PerFisio que ${p.nome} trata "${t}" e gostaria de mais informações.`)}" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#whatsapp"></use></svg> Mensagem</a>`
-                : `<button class="btn btn-soft btn-sm" onclick="App.openModal('mAvaliacao')">Mensagem</button>`}
+              <b>${esc(t)}</b>
+              ${numWpp ? `<a class="btn btn-soft btn-sm" href="${wpp(numWpp, `Olá! Vi no PerFisio que ${p.nome} trata "${t}" e gostaria de mais informações.`) /* esc: wa.me com dígitos e texto codificado */}" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#whatsapp"></use></svg> Mensagem</a>`
+                : `<button class="btn btn-soft btn-sm" onclick="abrirSolicitacao()">Mensagem</button>`}
             </div>`).join('')}
           </div>
         </div>
@@ -297,9 +302,9 @@
           <h2>Pacotes de atendimento</h2>
           <div class="pac-grid">
             ${p.pacotes.map((pc, i) => `<div class="pac-card${i === 1 ? ' destaque' : ''}">
-              <div class="pn">${pc.tipo === 'consulta' ? 'Consulta individual' : pc.nome}</div>
-              <div class="pv">${pc.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}${pc.tipo === 'mensal' ? '<span style="font-size:.75rem;font-weight:600;color:var(--text-soft);">/mês</span>' : ''}</div>
-              <div class="pd">${pc.sessoes > 1 ? pc.sessoes + ' sessões' : '1 sessão'}${pc.descricao ? ' · ' + pc.descricao : ''}</div>
+              <div class="pn">${pc.tipo === 'consulta' ? 'Consulta individual' : esc(pc.nome)}</div>
+              <div class="pv">${Number(pc.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}${pc.tipo === 'mensal' ? '<span style="font-size:.75rem;font-weight:600;color:var(--text-soft);">/mês</span>' : ''}</div>
+              <div class="pd">${Number(pc.sessoes) > 1 ? esc(pc.sessoes) + ' sessões' : '1 sessão'}${pc.descricao ? ' · ' + esc(pc.descricao) : ''}</div>
             </div>`).join('')}
           </div>
           <div style="text-align:center;margin-top:16px;">
@@ -319,7 +324,7 @@
         ${p.galeria.length ? `<div class="pf-sec">
           <h2>Fotos</h2>
           <div class="galeria">
-            ${p.galeria.map(g => `<img src="/api/public/galeria-foto/${g.id}" alt="${g.nome || 'Foto'}" loading="lazy" onclick="abrirFoto('/api/public/galeria-foto/${g.id}')">`).join('')}
+            ${p.galeria.map(g => `<img src="/api/public/galeria-foto/${encodeURIComponent(g.id)}" alt="${esc(g.nome || 'Foto')}" loading="lazy" onclick="abrirFoto(this.src)">`).join('')}
           </div>
         </div>` : ''}
 
@@ -327,17 +332,17 @@
         <div class="pf-sec">
           <h2>Atendimento</h2>
           <div style="display:flex;gap:7px;flex-wrap:wrap;">
-            ${p.especialidades.map(e => `<span class="badge primary">${LABEL[e] || e}</span>`).join('')}
+            ${p.especialidades.map(e => `<span class="badge primary">${LABEL[e] || esc(e)}</span>`).join('')}
             ${p.domiciliar ? '<span class="badge amber"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#casa"></use></svg> Domiciliar</span>' : ''}
             <span class="badge gray"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#hospital"></use></svg> Na clínica</span>
           </div>
-          ${p.clinica_horario ? `<p style="margin-top:12px;font-size:.84rem;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#relogio"></use></svg> ${p.clinica_horario}</p>` : ''}
+          ${p.clinica_horario ? `<p style="margin-top:12px;font-size:.84rem;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#relogio"></use></svg> ${esc(p.clinica_horario)}</p>` : ''}
         </div>
 
         <!-- REGIÕES ATENDIDAS -->
         <div class="pf-sec">
           <h2>Regiões atendidas</h2>
-          <p><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#local"></use></svg> ${p.regioes || [p.bairro, p.cidade].filter(Boolean).join(', ') || 'Consulte pelo WhatsApp'}</p>
+          <p><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#local"></use></svg> ${esc(p.regioes || [p.bairro, p.cidade].filter(Boolean).join(', ') || 'Consulte pelo WhatsApp')}</p>
           <div id="mapaFisio"></div>
         </div>
 
@@ -346,15 +351,15 @@
           <h2>${locais.length > 1 ? 'Onde atende' : 'Clínica associada'}</h2>
           ${locais.map((l, i) => `
           <div class="clin-card"${i ? ' style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line);"' : ''}>
-            <div class="clin-av">${l.nome.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase()}</div>
+            <div class="clin-av">${esc(String(l.nome || '').split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase())}</div>
             <div style="flex:1;min-width:200px;">
-              <div style="font-weight:800;color:var(--ink);">${l.nome}</div>
-              <div style="font-size:.8rem;color:var(--text-soft);margin-top:2px;">${l.endereco || ''}</div>
+              <div style="font-weight:800;color:var(--ink);">${esc(l.nome)}</div>
+              <div style="font-size:.8rem;color:var(--text-soft);margin-top:2px;">${esc(l.endereco || '')}</div>
               ${locais.length > 1 && l.valor_consulta != null ? `<div style="font-size:.8rem;margin-top:4px;font-weight:700;color:var(--primary-dark);">Consulta: ${reais(l.valor_consulta)}</div>` : ''}
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <a class="btn btn-ghost btn-sm" href="${l.slug ? '/clinica/' + l.slug : '/clinica.html?id=' + l.clinica_id}">Ver clínica</a>
-              ${l.telefone ? `<a class="btn btn-soft btn-sm" href="${wpp(l.telefone, 'Olá! Vim pelo PerFisio e gostaria de informações sobre a ' + l.nome + '.')}" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#whatsapp"></use></svg> Enviar mensagem</a>` : ''}
+              <a class="btn btn-ghost btn-sm" href="${PF.urlSegura(l.slug ? '/clinica/' + encodeURIComponent(l.slug) : '/clinica.html?id=' + encodeURIComponent(l.clinica_id))}">Ver clínica</a>
+              ${l.telefone ? `<a class="btn btn-soft btn-sm" href="${wpp(l.telefone, 'Olá! Vim pelo PerFisio e gostaria de informações sobre a ' + l.nome + '.') /* esc: wa.me com dígitos e texto codificado */}" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#whatsapp"></use></svg> Enviar mensagem</a>` : ''}
             </div>
           </div>`).join('')}
         </div>
@@ -363,25 +368,25 @@
         <div class="pf-sec">
           <h2>Redes sociais e planos</h2>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-            ${p.instagram ? `<a class="btn btn-ghost btn-sm" href="https://instagram.com/${p.instagram.replace('@', '')}" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#instagram"></use></svg> @${p.instagram.replace('@', '')}</a>` : ''}
-            ${numWpp ? `<a class="btn btn-soft btn-sm" href="${wpp(numWpp, `Olá! Gostaria de saber se ${p.nome} atende pelo meu plano de saúde.`)}" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#hospital"></use></svg> Atende meu plano? Perguntar</a>` : ''}
+            ${p.instagram ? `<a class="btn btn-ghost btn-sm" href="https://instagram.com/${encodeURIComponent(p.instagram.replace('@', ''))}" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#instagram"></use></svg> @${esc(p.instagram.replace('@', ''))}</a>` : ''}
+            ${numWpp ? `<a class="btn btn-soft btn-sm" href="${wpp(numWpp, `Olá! Gostaria de saber se ${p.nome} atende pelo meu plano de saúde.`) /* esc: wa.me com dígitos e texto codificado */}" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#hospital"></use></svg> Atende meu plano? Perguntar</a>` : ''}
           </div>
         </div>
 
         ${p.colegas.length ? `<div class="pf-sec">
-          <h2>Também na ${p.clinica_nome}</h2>
+          <h2>Também na ${esc(p.clinica_nome)}</h2>
           <div class="colegas">
             ${p.colegas.map(c => `
-              <a class="colega" href="${c.url || (c.slug ? '/fisioterapeuta/' + c.slug : '/fisio.html?id=' + c.id)}">
-                <span class="av" style="background:${c.cor};">${c.nome.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase()}${c.tem_foto ? `<img src="/api/public/fisio-foto/${c.id}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
-                <span><span class="n">${c.nome}</span><br><span class="s">${c.esp || ''}</span></span>
+              <a class="colega" href="${PF.urlSegura(c.url || (c.slug ? '/fisioterapeuta/' + encodeURIComponent(c.slug) : '/fisio.html?id=' + encodeURIComponent(c.id)))}">
+                <span class="av" style="background:${PF.corSegura(c.cor)};">${esc(c.nome.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase())}${c.tem_foto ? `<img src="/api/public/fisio-foto/${encodeURIComponent(c.id)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
+                <span><span class="n">${esc(c.nome)}</span><br><span class="s">${esc(c.esp || '')}</span></span>
               </a>`).join('')}
           </div>
         </div>` : ''}`;
 
       document.getElementById('avTitulo').textContent = 'Solicitar avaliação — ' + p.nome;
       document.getElementById('ctaFixa').innerHTML = `
-        ${numWpp ? `<a class="btn btn-wpp" href="${wpp(numWpp, msgPadrao)}" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#whatsapp"></use></svg> WhatsApp</a>` : ''}
+        ${numWpp ? `<a class="btn btn-wpp" href="${wpp(numWpp, msgPadrao) /* esc: wa.me com dígitos e texto codificado */}" target="_blank" rel="noopener"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#whatsapp"></use></svg> WhatsApp</a>` : ''}
         <button class="btn btn-primary" onclick="irAgenda()">Agendar horário</button>`;
       iniciarMapa();
       bkInit();
@@ -394,6 +399,8 @@
     const estrelas = n => [1, 2, 3, 4, 5].map(i =>
       `<svg class="i${i <= n ? '' : ' vazia'}" aria-hidden="true"><use href="/assets/img/icones.svg#estrela"></use></svg>`).join('');
     const ROTULO = { 5: 'Excelente', 4: 'Muito bom', 3: 'Bom', 2: 'Regular', 1: 'Ruim' };
+    // R18: a avaliação pública traz só o primeiro nome, sem foto (foto_url vem nula; o shape fica)
+    const nomeDaAvaliacao = a => String(a.primeiro_nome || a.nome || 'Paciente');
     let MINHA = null;
 
     async function carregarAvaliacoes() {
@@ -403,21 +410,21 @@
       if (Conta.token()) {
         try { MINHA = await Conta.api('/api/avaliacoes/' + PRO.id + '/minha'); } catch (e) { MINHA = null; }
       }
-      const primeiro = PRO.nome.split(' ')[0];
+      const primeiro = esc(PRO.nome.split(' ')[0]);
       const box = document.getElementById('avalBox');
       const resumo = d.total ? `
         <div class="aval-wrap">
           <div class="aval-circ">
-            <span><b style="font-size:1.7rem;color:var(--ink);display:block;">${String(d.media).replace('.', ',')}</b>
+            <span><b style="font-size:1.7rem;color:var(--ink);display:block;">${esc(String(d.media).replace('.', ','))}</b>
               <span class="estrelas" style="font-size:.8rem;">${estrelas(Math.round(d.media))}</span><br>
-              <span style="font-size:.7rem;">${d.total} avaliação(ões)</span></span>
+              <span style="font-size:.7rem;">${esc(d.total)} avaliação(ões)</span></span>
           </div>
           <div class="aval-bars">
             ${d.distribuicao.map(x => `
               <div class="aval-bar">
                 <span class="lb">${ROTULO[x.nota]}</span>
                 <span class="tr"><span class="fl" style="width:${d.total ? Math.round(x.total / d.total * 100) : 0}%;"></span></span>
-                <span>${x.total}</span>
+                <span>${esc(x.total)}</span>
               </div>`).join('')}
           </div>
         </div>`
@@ -430,13 +437,13 @@
           ${d.avaliacoes.map(a => `
             <div class="aval-item">
               <div class="topo">
-                <span class="av">${a.foto_url ? `<img src="${a.foto_url}" alt="">` : a.primeiro_nome[0].toUpperCase()}</span>
-                <span class="nome">${a.primeiro_nome}</span>
+                <span class="av">${a.foto_url ? `<img src="${PF.urlSegura(a.foto_url)}" alt="">` : esc(nomeDaAvaliacao(a)[0].toUpperCase())}</span>
+                <span class="nome">${esc(nomeDaAvaliacao(a))}</span>
                 ${a.paciente ? '<span class="badge green" style="font-size:.64rem;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#check"></use></svg> paciente</span>' : ''}
                 <span class="estrelas" style="font-size:.9rem;">${estrelas(a.nota)}</span>
                 <span class="quando" style="margin-left:auto;">${PF.fmtData(String(a.criado_em).slice(0, 10))}</span>
               </div>
-              ${a.comentario ? `<p>${a.comentario.replace(/</g, '&lt;')}</p>` : ''}
+              ${a.comentario ? `<p>${esc(a.comentario)}</p>` : ''}
             </div>`).join('')}
         </div>` : '';
 
@@ -537,9 +544,12 @@
     const isoDia = off => { const d = new Date(); d.setDate(d.getDate() + off); return d.toISOString().slice(0, 10); };
     const fmtBR = iso => `${iso.slice(8,10)}/${iso.slice(5,7)}`;
 
+    /* a agenda pública responde no máximo 62 dias por pedido: os ~13 semanas
+       da navegação (bkNav vai até o dia 90) saem em dois pedidos */
     async function bkCarregarOcupados() {
       try {
-        const r = await PF.api(`/api/public/agenda/${PRO.id}?from=${isoDia(0)}&to=${isoDia(90)}`);
+        const faixa = (de, ate) => PF.api(`/api/public/agenda/${encodeURIComponent(PRO.id)}?from=${isoDia(de)}&to=${isoDia(ate)}`);
+        const r = [].concat(...await Promise.all([faixa(0, 45), faixa(46, 90)]));
         bkOcupados = r.map(s => { const ini = minDe(s.hora); return { data: s.data, ini, fim: ini + duracaoMin(s.duracao) }; });
       } catch (e) { bkOcupados = []; }
     }
@@ -565,7 +575,7 @@
 
       /* aviso do modo remarcação */
       const aviso = bkModo === 'remarcar' && bkReserva && bkReserva.sessaoSel
-        ? `<div class="bk-aviso"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#repetir"></use></svg> Remarcando a sessão de <b>${fmtBR(bkReserva.sessoes.find(s => s.id === bkReserva.sessaoSel).data)} às ${bkReserva.sessoes.find(s => s.id === bkReserva.sessaoSel).hora}</b> — escolha o novo horário abaixo.
+        ? `<div class="bk-aviso"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#repetir"></use></svg> Remarcando a sessão de <b>${esc(fmtBR(bkReserva.sessoes.find(s => s.id === bkReserva.sessaoSel).data))} às ${esc(bkReserva.sessoes.find(s => s.id === bkReserva.sessaoSel).hora)}</b> — escolha o novo horário abaixo.
            <span class="ler-mais" onclick="bkSairRemarcar()">cancelar</span></div>`
         : '';
 
@@ -599,7 +609,7 @@
         } else {
           rodape = `
             <div class="bk-form">
-              <div class="field full"><label>O que você está sentindo? (opcional)</label><input type="text" id="bkObs" placeholder="Ex.: dor no joelho ao subir escadas"></div>
+              <div class="field full"><label>O que você está sentindo? (opcional)</label><input type="text" id="bkObs" maxlength="200" placeholder="Ex.: dor no joelho ao subir escadas"></div>
               <div class="full" id="bkQuem" style="font-size:.8rem;color:var(--text-soft);"></div>
               <div class="full" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
                 <button class="btn btn-primary" style="padding:12px 26px;" id="bkBtn" onclick="bkConfirmar()">
@@ -615,7 +625,7 @@
         <div class="field" style="margin-bottom:14px;max-width:460px;">
           <label>Onde você quer ser atendido?</label>
           <select onchange="bkLocal=this.value;bkRender()">
-            ${locais.map(l => `<option value="${l.fisio_id}"${l.fisio_id === bkLocal ? ' selected' : ''}>${l.nome}${l.endereco ? ' — ' + l.endereco : ''}</option>`).join('')}
+            ${locais.map(l => `<option value="${esc(l.fisio_id)}"${l.fisio_id === bkLocal ? ' selected' : ''}>${esc(l.nome)}${l.endereco ? ' — ' + esc(l.endereco) : ''}</option>`).join('')}
           </select>
         </div>` : '';
       el.innerHTML = `${aviso}${seletorLocal}
@@ -635,7 +645,7 @@
       const c = Conta.atual();
       if (!el) return;
       el.innerHTML = c
-        ? `Agendando como <b style="color:var(--ink);">${c.nome}</b> · <a href="#" onclick="event.preventDefault();Conta.sair();mostrarQuem();" style="color:var(--primary-dark);font-weight:700;">trocar de conta</a>`
+        ? `Agendando como <b style="color:var(--ink);">${esc(c.nome)}</b> · <a href="#" onclick="event.preventDefault();Conta.sair();mostrarQuem();" style="color:var(--primary-dark);font-weight:700;">trocar de conta</a>`
         : 'Ao confirmar, você entra na sua conta ou cria uma em 30 segundos.';
     }
 
@@ -655,12 +665,12 @@
         document.getElementById('bkComponente').innerHTML = `
           <div class="bk-ok">
             <div style="font-size:2.2rem;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#verificado"></use></svg></div>
-            <div style="font-size:1.05rem;font-weight:800;color:var(--ink);margin-top:6px;">Agendamento confirmado com ${r.fisio_nome.split(' ')[0]}!</div>
-            <div class="cod">${r.codigo}</div>
-            <div style="font-size:.82rem;color:var(--text-soft);">Guarde este código — com ele você remarca ou cancela quando precisar.</div>
+            <div style="font-size:1.05rem;font-weight:800;color:var(--ink);margin-top:6px;">Agendamento confirmado com ${esc(String(r.fisio_nome || '').split(' ')[0])}!</div>
+            <div class="cod">${esc(r.codigo)}</div>
+            <div style="font-size:.82rem;color:var(--text-soft);">Guarde este código: com ele você remarca ou cancela quando precisar. Ele também está no e-mail da reserva.</div>
             <div class="bk-preview" style="justify-content:center;margin-top:14px;">
-              ${r.criadas.map(d => `<span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg> ${fmtBR(d)} às ${r.hora}</span>`).join('')}
-              ${r.conflitos.map(d => `<span class="conf">${fmtBR(d)} ocupado</span>`).join('')}
+              ${r.criadas.map(d => `<span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg> ${esc(fmtBR(d))} às ${esc(r.hora)}</span>`).join('')}
+              ${r.conflitos.map(d => `<span class="conf">${esc(fmtBR(d))} ocupado</span>`).join('')}
             </div>
             <div style="margin-top:18px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
               <button class="btn btn-ghost btn-sm" onclick="bkInit()">Fazer outro agendamento</button>
@@ -675,12 +685,15 @@
 
     /* ---------- remarcar / cancelar ---------- */
     async function abrirRemarcar() {
-      const codigo = prompt('Digite o código do seu agendamento (ex.: PF-AB12CD):');
-      if (!codigo) return;
+      const digitado = prompt('Digite o código da sua reserva, inteiro: PF- e mais 26 letras e números (ex.: PF-7K2M9QX4R1T8VB3N6WZ5HC0DFE). Ele está no e-mail da reserva.');
+      if (!digitado) return;
+      const codigo = digitado.replace(/\s+/g, '').toUpperCase();
       try {
-        const sessoes = await PF.api('/api/public/reserva/' + codigo.trim().toUpperCase());
-        bkReserva = { codigo: codigo.trim().toUpperCase(), sessoes, sessaoSel: null };
+        const sessoes = await PF.api('/api/public/reserva/' + encodeURIComponent(codigo));
+        bkReserva = { codigo, sessoes, sessaoSel: null };
         bkModo = 'remarcar';
+        document.getElementById('bkCaptcha').style.display = '';
+        App.captcha.preparar('bkCaptcha');
         bkRenderReserva();
         irAgenda();
       } catch (e) { App.toast(e.message, 'error'); }
@@ -689,12 +702,12 @@
     function bkRenderReserva() {
       const r = bkReserva;
       document.getElementById('bkComponente').innerHTML = `
-        <div class="bk-aviso"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#chave"></use></svg> Reserva <b>${r.codigo}</b> · ${r.sessoes.length} sessão(ões) futura(s). Escolha uma para remarcar ou cancelar:</div>
+        <div class="bk-aviso" style="word-break:break-word;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#chave"></use></svg> Reserva <b>${esc(r.codigo)}</b> · ${r.sessoes.length} sessão(ões) futura(s). Escolha uma para remarcar ou cancelar:</div>
         ${r.sessoes.map(s => `
           <div class="bk-sessao">
-            <span style="flex:1;font-size:.88rem;"><b>${fmtBR(s.data)}</b> às <b>${s.hora}</b> · ${s.tipo}</span>
-            <button class="btn btn-soft btn-sm" onclick="bkEscolherRemarcar('${s.id}')"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#repetir"></use></svg> Remarcar</button>
-            <button class="btn btn-danger btn-sm" onclick="bkCancelarSessao('${s.id}')">Cancelar</button>
+            <span style="flex:1;font-size:.88rem;"><b>${esc(fmtBR(s.data))}</b> às <b>${esc(s.hora)}</b> · ${esc(s.tipo)}</span>
+            <button class="btn btn-soft btn-sm" onclick="bkEscolherRemarcar(${esc(JSON.stringify(String(s.id)))})"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#repetir"></use></svg> Remarcar</button>
+            <button class="btn btn-danger btn-sm" onclick="bkCancelarSessao(${esc(JSON.stringify(String(s.id)))})">Cancelar</button>
           </div>`).join('')}
         <div style="margin-top:10px;"><span class="ler-mais" onclick="bkSairRemarcar()">← Voltar ao agendamento</span></div>`;
     }
@@ -707,12 +720,13 @@
 
     async function bkConfirmarRemarcacao() {
       try {
-        const r = await PF.api(`/api/public/reserva/${bkReserva.codigo}/remarcar`, { method: 'POST', body: {
-          sessao_id: bkReserva.sessaoSel, data: bkData, hora: bkHora,
+        const captcha = await App.captcha('bkCaptcha');
+        const r = await PF.api(`/api/public/reserva/${encodeURIComponent(bkReserva.codigo)}/remarcar`, { method: 'POST', body: {
+          sessao_id: bkReserva.sessaoSel, data: bkData, hora: bkHora, captcha,
         }});
         App.toast(`Sessão remarcada para ${fmtBR(r.data)} às ${r.hora}!`);
         await bkCarregarOcupados();
-        const sessoes = await PF.api('/api/public/reserva/' + bkReserva.codigo);
+        const sessoes = await PF.api('/api/public/reserva/' + encodeURIComponent(bkReserva.codigo));
         bkReserva = { ...bkReserva, sessoes, sessaoSel: null };
         bkRenderReserva();
       } catch (e) {
@@ -725,11 +739,12 @@
     async function bkCancelarSessao(id) {
       if (!confirm('Cancelar esta sessão?')) return;
       try {
-        await PF.api(`/api/public/reserva/${bkReserva.codigo}/cancelar`, { method: 'POST', body: { sessao_id: id } });
+        const captcha = await App.captcha('bkCaptcha');
+        await PF.api(`/api/public/reserva/${encodeURIComponent(bkReserva.codigo)}/cancelar`, { method: 'POST', body: { sessao_id: id, captcha } });
         App.toast('Sessão cancelada.');
         await bkCarregarOcupados();
         try {
-          const sessoes = await PF.api('/api/public/reserva/' + bkReserva.codigo);
+          const sessoes = await PF.api('/api/public/reserva/' + encodeURIComponent(bkReserva.codigo));
           bkReserva.sessoes = sessoes;
           bkRenderReserva();
         } catch (e) { bkSairRemarcar(); }
@@ -738,6 +753,7 @@
 
     function bkSairRemarcar() {
       bkModo = 'novo'; bkReserva = null; bkData = null; bkHora = null;
+      document.getElementById('bkCaptcha').style.display = 'none';
       bkRender();
     }
 
@@ -770,12 +786,18 @@
       new mapboxgl.Marker({ color: '#0DA189' }).setLngLat([PRO.lng, PRO.lat]).addTo(m);
     }
 
+    function abrirSolicitacao() {
+      App.openModal('mAvaliacao');
+      App.captcha.preparar('avCaptcha');
+    }
+
     async function enviarSolicitacao() {
       if (!avNome.value.trim()) { App.toast('Informe seu nome', 'error'); return; }
       const btn = document.getElementById('btnAv'); btn.disabled = true;
       try {
+        const captcha = await App.captcha('avCaptcha');
         await PF.api('/api/public/leads-profissional', { method: 'POST', body: {
-          fisio_id: PRO.id, nome: avNome.value.trim(), telefone: avTel.value.trim() || null, obs: avObs.value.trim() || null,
+          fisio_id: PRO.id, nome: avNome.value.trim(), telefone: avTel.value.trim() || null, obs: avObs.value.trim() || null, captcha,
         }});
         App.closeModal('mAvaliacao');
         App.toast('Solicitação enviada! ' + PRO.nome.split(' ')[0] + ' entrará em contato.');

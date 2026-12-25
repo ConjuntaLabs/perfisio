@@ -1,0 +1,52 @@
+# Serviços de desenvolvimento. As senhas daqui valem só na máquina local.
+#
+#   docker compose up -d     sobe tudo
+#   npm run migrar           cria as tabelas (como pf_dono)
+#   npm run dev              sobe a API (como pf_app) em http://localhost:3200
+#
+# As portas da máquina fogem das de outros projetos (3000, 3010, 3100, 5433,
+# 8333, 8025 e 1025 já têm dono): Postgres na 5434, S3 na 8334, Mailpit na
+# 8026 (web) e 1026 (SMTP).
+name: perfisio
+
+services:
+  postgres:
+    image: postgres:17.11-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      PF_DONO_SENHA: pf_dono
+      PF_APP_SENHA: pf_app
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./scripts/postgres/01-papeis.sh:/docker-entrypoint-initdb.d/01-papeis.sh:ro
+      # fora do initdb.d: o entrypoint rodaria o .sql sozinho, sem as senhas
+      - ./scripts/postgres/papeis.sql:/etc/perfisio/papeis.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d perfisio"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  s3:
+    # Armazenamento compatível com S3. O código fala só o protocolo S3, então
+    # trocar de provedor (o da Magalu em produção) não muda nada.
+    image: chrislusf/seaweedfs:4.48
+    command: server -s3 -s3.config=/etc/seaweedfs/s3.json -dir=/data -master.volumeSizeLimitMB=64
+    ports:
+      - "8334:8333"
+    volumes:
+      - s3:/data
+      - ./scripts/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+
+  mailpit:
+    # Recebe os e-mails do desenvolvimento: http://localhost:8026
+    image: axllent/mailpit:v1.31.3
+    ports:
+      - "8026:8025"
+      - "1026:1025"
+
+volumes:
+  postgres:
+  s3:

@@ -66,6 +66,17 @@
       <div class="field" style="margin-bottom:14px;"><label>E-mail</label><input type="email" id="loEmail"></div>
       <div class="field" style="margin-bottom:18px;"><label>Senha</label><input type="password" id="loSenha" onkeydown="if(event.key==='Enter')entrar()"></div>
       <button class="btn btn-primary" style="width:100%;justify-content:center;padding:12px;" id="btnEntrar" onclick="entrar()">Entrar</button>
+      <div style="text-align:center;margin-top:14px;">
+        <a href="#" id="linkEsqueci" onclick="abrirEsqueci(event)" style="font-size:.82rem;color:var(--primary-dark);font-weight:600;">Esqueci a senha</a>
+      </div>
+      <!-- esqueci a senha: e-mail + captcha -> POST /api/auth/esqueci-senha (desenho §8.1, item 10) -->
+      <div id="esqueciBox" style="display:none;margin-top:16px;padding-top:16px;border-top:1px solid var(--line);">
+        <div style="font-size:.84rem;color:var(--text-soft);line-height:1.6;margin-bottom:12px;">Mandamos um link para você criar uma senha nova.</div>
+        <div class="field" style="margin-bottom:6px;"><label>E-mail</label><input type="email" id="esEmail" onkeydown="if(event.key==='Enter')pedirNovaSenha()"></div>
+        <div class="captcha" id="esCaptcha" style="margin:10px 0;min-height:0"></div>
+        <button class="btn btn-soft" style="width:100%;justify-content:center;padding:11px;" id="btnEsqueci" onclick="pedirNovaSenha()">Enviar o link</button>
+        <div id="esqueciOk" style="display:none;background:var(--green-soft);color:var(--green);border-radius:9px;padding:10px 14px;font-size:.84rem;font-weight:600;margin-top:12px;line-height:1.5;"></div>
+      </div>
     </div>
   </div>
 
@@ -613,7 +624,7 @@
           <div class="field"><label>Senha provisória *</label>
             <div style="display:flex;gap:6px;">
               <input type="text" id="ncSenha" style="flex:1;">
-              <button class="btn btn-soft btn-sm" onclick="ncSenha.value = 'pf' + Math.random().toString(36).slice(2, 10)"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#sorte"></use></svg></button>
+              <button class="btn btn-soft btn-sm" onclick="ncSenha.value = senhaAleatoria()"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#sorte"></use></svg></button>
             </div>
           </div>
           <div class="field"><label>Telefone</label><input type="text" id="ncTel"></div>
@@ -712,6 +723,7 @@
   </div>
 
   <script src="../assets/js/app.js"></script>
+  <script src="../assets/js/ambiente.js"></script>
   <script src="../assets/js/api.js"></script>
   <script src="../assets/js/localidade.js"></script>
   <script>
@@ -750,6 +762,12 @@
       if (acao) { botao.textContent = acao[0]; botao.onclick = acao[1]; }
     }
 
+    /* senha provisória: 10 caracteres sem os que se confundem (a política pede 8 ou mais, e não só números) */
+    function senhaAleatoria() {
+      const letras = 'abcdefghjkmnpqrstuvwxyz23456789';
+      return 'pf' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => letras[b % letras.length]).join('');
+    }
+
     function erro(msg) {
       const b = document.getElementById('erroBox');
       b.textContent = msg; b.style.display = 'block';
@@ -767,14 +785,51 @@
       } catch (e) { erro(e.message); btn.disabled = false; btn.textContent = 'Entrar'; }
     }
 
-    function sair() {
+    async function sair() {
+      const tok = PF.token();
       localStorage.removeItem('pf_token'); localStorage.removeItem('pf_user');
+      await PF.encerrarNoServidor(tok); // a sessão cai no servidor também (senão vale até vencer)
       location.reload();
+    }
+
+    /* ---------- esqueci a senha: a resposta é sempre a mesma (202), exista a conta ou não ---------- */
+    function abrirEsqueci(ev) {
+      ev.preventDefault();
+      const box = document.getElementById('esqueciBox');
+      box.style.display = box.style.display === 'none' ? '' : 'none';
+      if (box.style.display === 'none') return;
+      document.getElementById('esEmail').value = loEmail.value.trim();
+      App.captcha.preparar('esCaptcha');
+      document.getElementById('esEmail').focus();
+    }
+
+    async function pedirNovaSenha() {
+      const email = document.getElementById('esEmail').value.trim();
+      if (!email) { erro('Informe o e-mail da conta.'); return; }
+      const btn = document.getElementById('btnEsqueci');
+      btn.disabled = true; btn.textContent = 'Enviando...';
+      try {
+        const captcha = await App.captcha('esCaptcha');
+        await PF.api('/api/auth/esqueci-senha', { method: 'POST', body: { email, captcha } });
+        const ok = document.getElementById('esqueciOk');
+        ok.textContent = 'Se houver conta com esse e-mail, enviamos um link para criar uma nova senha.';
+        ok.style.display = '';
+      } catch (e) { erro(e.message); }
+      btn.disabled = false; btn.textContent = 'Enviar o link';
     }
 
     const fmtDataHora = iso => iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
 
     async function boot() {
+      /* Voltou ao painel sem passar por "Voltar ao painel" (pelo endereço, ou a impersonação
+         venceu e a API limpou a sessão): a sessão do superadmin guardada em entrarComo volta. */
+      const tokenAdmin = localStorage.getItem('pf_admin_token');
+      if (tokenAdmin && (!PF.token() || (PF.user() || {}).impersonando === true)) {
+        if (PF.token()) await PF.encerrarNoServidor(PF.token());
+        localStorage.setItem('pf_token', tokenAdmin);
+        localStorage.setItem('pf_user', localStorage.getItem('pf_admin_user') || '{}');
+        ['pf_admin_token', 'pf_admin_user', 'pf_clinica'].forEach(k => localStorage.removeItem(k));
+      }
       let me = null;
       if (PF.token()) { try { me = await PF.api('/api/me'); } catch (e) {} }
       if (!me || !me.superadmin) {
@@ -821,7 +876,7 @@
       carregarComissoes().catch(e => console.error('comissões:', e.message));
       carregarProdutos().catch(e => console.error('loja (produtos):', e.message));
       carregarPedidos().catch(e => console.error('loja (pedidos):', e.message));
-      const opts = clinicas.filter(c => c.ativa).map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+      const opts = clinicas.filter(c => c.ativa).map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
       document.getElementById('mfClinica').innerHTML = opts;
       preencherClinicasSocial();
     }
@@ -831,7 +886,7 @@
       const comPlano = CLINICAS.filter(c => c.ativa && c.plano_social);
       const sel = document.getElementById('psClinica');
       sel.innerHTML = comPlano.length
-        ? comPlano.map(c => `<option value="${c.id}">${c.nome}</option>`).join('')
+        ? comPlano.map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')
         : '<option value="">Nenhuma clínica com o plano contratado</option>';
       sel.disabled = !comPlano.length;
       document.getElementById('psAviso').style.display = comPlano.length ? 'none' : '';
@@ -862,13 +917,13 @@
           '<tr><th>Clínica</th><th>Excluída em</th><th>Usuários</th><th>Pacientes</th><th>Receita</th><th>Assinatura</th><th></th></tr>';
         document.getElementById('clinRows').innerHTML = excluidas.map(c => `
           <tr onclick="abrirDetalhe('${c.id}')" style="cursor:pointer;opacity:.85;">
-            <td><div class="cell-person"><span class="avatar-sm" style="background:#94A8A5;">${App.iniciais(c.nome)}</span>
-              <div><div class="p-name">${c.nome}</div><div class="p-sub">${c.email || ''}</div></div></div></td>
+            <td><div class="cell-person"><span class="avatar-sm" style="background:#94A8A5;">${esc(App.iniciais(c.nome))}</span>
+              <div><div class="p-name">${esc(c.nome)}</div><div class="p-sub">${esc(c.email || '')}</div></div></div></td>
             <td><span class="badge gray"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#lixeira"></use></svg> ${new Date(c.excluida_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span></td>
             <td>${c.usuarios}</td>
             <td>${c.pacientes}</td>
             <td style="font-weight:700;">${App.money(Number(c.receita))}</td>
-            <td>${c.assinante ? '<span class="badge amber" title="A assinatura na Stripe não é cancelada pela exclusão"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#cartao"></use></svg> ainda assinante</span>' : '<span class="badge gray">—</span>'}</td>
+            <td>${c.assinante ? '<span class="badge amber" title="A exclusão cancela a assinatura na Stripe; o cancelamento ainda não terminou e a rotina tenta de novo"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#cartao"></use></svg> cancelando assinatura</span>' : '<span class="badge gray">—</span>'}</td>
             <td onclick="event.stopPropagation()"><button class="btn btn-soft btn-sm" onclick="restaurarClinica('${c.id}')">↩ Restaurar</button></td>
           </tr>`).join('') || '<tr><td colspan="7" class="empty">Nenhuma clínica excluída.</td></tr>';
         return;
@@ -878,10 +933,10 @@
         '<tr><th>Clínica</th><th>Equipe</th><th>Pacientes</th><th>Sessões 30d</th><th>Receita</th><th>Diretório</th><th>Redes sociais</th><th>Assinatura</th><th>Status</th><th></th></tr>';
       document.getElementById('clinRows').innerHTML = vivas.map((c, i) => `
         <tr onclick="abrirDetalhe('${c.id}')" style="cursor:pointer;">
-          <td><div class="cell-person"><span class="avatar-sm" style="background:${CORES[i % 6]};">${App.iniciais(c.nome)}</span>
-            <div><div class="p-name">${c.nome}</div><div class="p-sub">${c.dominio
-              ? `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#globo"></use></svg> ${c.dominio}${c.dominio_status === 'ativo' ? '' : ' (DNS pendente)'}`
-              : (c.email || '')}</div></div></div></td>
+          <td><div class="cell-person"><span class="avatar-sm" style="background:${CORES[i % 6]};">${esc(App.iniciais(c.nome))}</span>
+            <div><div class="p-name">${esc(c.nome)}</div><div class="p-sub">${c.dominio
+              ? `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#globo"></use></svg> ${esc(c.dominio)}${c.dominio_status === 'ativo' ? '' : ' (DNS pendente)'}`
+              : esc(c.email || '')}</div></div></div></td>
           <td>${c.usuarios}</td>
           <td>${c.pacientes}</td>
           <td>${c.sessoes_30d}</td>
@@ -891,10 +946,10 @@
           <td>${c.assinante ? `<span class="badge green"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#cartao"></use></svg> ${c.licencas} licença${c.licencas > 1 ? 's' : ''}</span>` : '<span class="badge gray">Grátis</span>'}</td>
           <td>${c.ativa ? '<span class="badge green">Ativa</span>' : '<span class="badge red">Desativada</span>'}</td>
           <td onclick="event.stopPropagation()" style="white-space:nowrap;">
-            ${c.ativa ? `<button class="btn btn-soft btn-sm" onclick="entrarComo('${c.id}', '${c.nome.replace(/'/g, '')}')" title="Abrir o sistema logado como esta clínica"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#trocar"></use></svg> Entrar como</button>` : ''}
+            ${c.ativa ? `<button class="btn btn-soft btn-sm" onclick="entrarComo('${c.id}')" title="Abrir o sistema logado como esta clínica"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#trocar"></use></svg> Entrar como</button>` : ''}
             ${c.ativa
-              ? `<button class="btn btn-danger btn-sm" onclick="mudar('${c.id}', false, '${c.nome.replace(/'/g, '')}')">Desativar</button>`
-              : `<button class="btn btn-soft btn-sm" onclick="mudar('${c.id}', true, '${c.nome.replace(/'/g, '')}')">Reativar</button>`}
+              ? `<button class="btn btn-danger btn-sm" onclick="mudar('${c.id}', false)">Desativar</button>`
+              : `<button class="btn btn-soft btn-sm" onclick="mudar('${c.id}', true)">Reativar</button>`}
             <button class="btn btn-ghost btn-sm" title="Excluir (vai para Excluídas)" onclick="excluirClinica('${c.id}')"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#lixeira"></use></svg></button>
           </td>
         </tr>`).join('') || '<tr><td colspan="10" class="empty">Nenhuma clínica.</td></tr>';
@@ -904,12 +959,13 @@
       const c = CLINICAS.find(x => x.id === id);
       if (!c) return;
       const stripe = c.assinante
-        ? '\n\nEsta clínica tem assinatura na Stripe. A exclusão NÃO cancela a cobrança — cancele na Stripe se for o caso.' : '';
+        ? '\n\nEsta clínica tem assinatura na Stripe: a exclusão CANCELA a assinatura e a cobrança para. Restaurar a clínica depois não recria a assinatura.' : '';
       if (!confirm(`Excluir ${c.nome}?\n\n• ${c.usuarios} usuário(s) perdem o acesso na hora\n• sai do diretório, e o domínio próprio para de responder\n`
         + `• pacientes (${c.pacientes}), prontuários e financeiro ficam guardados\n\nFica em "Excluídas" e pode ser restaurada.${stripe}`)) return;
       try {
         const r = await PF.api('/api/admin/clinicas/' + id, { method: 'DELETE' });
-        App.toast(`${r.nome} foi para Excluídas · ${r.usuarios_bloqueados} acesso(s) bloqueado(s)`);
+        App.toast(`${r.nome} foi para Excluídas · ${r.usuarios_bloqueados} acesso(s) bloqueado(s)`
+          + (r.assinante ? ' · assinatura na Stripe sendo cancelada' : ''));
         await carregar();
       } catch (e) { App.toast(e.message, 'error'); }
     }
@@ -926,7 +982,7 @@
     function abrirNovaClinica() {
       ['ncNome', 'ncGestor', 'ncEmail', 'ncTel', 'ncEnd'].forEach(id => document.getElementById(id).value = '');
       document.getElementById('ncSocial').checked = false;
-      ncSenha.value = 'pf' + Math.random().toString(36).slice(2, 10);
+      ncSenha.value = senhaAleatoria();
       document.getElementById('ncResultado').style.display = 'none';
       document.getElementById('btnNc').style.display = '';
       App.openModal('mClinica');
@@ -943,10 +999,10 @@
         }});
         const res = document.getElementById('ncResultado');
         res.style.display = '';
-        res.innerHTML = `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#verificado"></use></svg> <b>${r.nome}</b> criada com os pacotes de sessões prontos!<br><br>
+        res.innerHTML = `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#verificado"></use></svg> <b>${esc(r.nome)}</b> criada com os pacotes de sessões prontos!<br><br>
           <b>Acessos do gestor</b> (copie e envie):<br>
-          <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#link"></use></svg> <code>${location.origin}/login.html</code><br>
-          <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#email"></use></svg> <code>${r.email}</code> &nbsp; <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#chave"></use></svg> <code>${ncSenha.value.trim()}</code>`;
+          <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#link"></use></svg> <code>${esc(location.origin)}/login.html</code><br>
+          <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#email"></use></svg> <code>${esc(r.email)}</code> &nbsp; <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#chave"></use></svg> <code>${esc(ncSenha.value.trim())}</code>`;
         document.getElementById('btnNc').style.display = 'none';
         App.toast('Clínica criada!');
         CLINICAS = await PF.api('/api/admin/clinicas');
@@ -971,15 +1027,15 @@
           <button class="btn btn-soft btn-sm" onclick="restaurarClinica('${d.id}', true)">↩ Restaurar</button>
         </div>` : ''}
         <div class="form-grid" style="margin-bottom:18px;">
-          <div class="field"><label>Nome</label><input type="text" id="dcNome" value="${d.nome || ''}"></div>
-          <div class="field"><label>E-mail</label><input type="text" id="dcEmail" value="${d.email || ''}"></div>
-          <div class="field"><label>Telefone</label><input type="text" id="dcTel" value="${d.telefone || ''}"></div>
-          <div class="field"><label>CNPJ</label><input type="text" id="dcCnpj" value="${d.cnpj || ''}"></div>
-          <div class="field full"><label>Endereço</label><input type="text" id="dcEnd" value="${d.endereco || ''}"></div>
+          <div class="field"><label>Nome</label><input type="text" id="dcNome" value="${esc(d.nome || '')}"></div>
+          <div class="field"><label>E-mail</label><input type="text" id="dcEmail" value="${esc(d.email || '')}"></div>
+          <div class="field"><label>Telefone</label><input type="text" id="dcTel" value="${esc(d.telefone || '')}"></div>
+          <div class="field"><label>CNPJ</label><input type="text" id="dcCnpj" value="${esc(d.cnpj || '')}"></div>
+          <div class="field full"><label>Endereço</label><input type="text" id="dcEnd" value="${esc(d.endereco || '')}"></div>
           <div class="field full"><label>Domínio próprio</label>
             <div style="display:flex;align-items:center;gap:10px;font-size:.88rem;padding:10px 0;">
               ${d.dominio
-                ? `<a href="https://${d.dominio}" target="_blank" style="font-weight:700;color:var(--primary-dark);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#globo"></use></svg> ${d.dominio}</a>
+                ? `<a href="${PF.urlSegura('https://' + d.dominio)}" target="_blank" rel="noopener" style="font-weight:700;color:var(--primary-dark);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#globo"></use></svg> ${esc(d.dominio)}</a>
                    <span class="badge ${d.dominio_status === 'ativo' ? 'green' : 'amber'}">${d.dominio_status === 'ativo' ? 'ativo' : 'DNS pendente'}</span>
                    <span style="color:var(--text-soft);font-size:.78rem;">Adicione em Dokploy → Application → Domains (HTTPS + Let's Encrypt) para emitir o certificado.</span>`
                 : '<span style="color:var(--text-soft);">Nenhum — a clínica configura em Configurações → Domínio próprio</span>'}
@@ -993,7 +1049,7 @@
             <b style="color:var(--ink);">${d.assinante ? 'Assinatura ativa na Stripe' : 'Plano gratuito'}</b>
             <span style="display:block;font-weight:500;color:var(--text-soft);font-size:.78rem;">
               ${d.assinante
-                ? `${d.licencas} licença(s) · status ${d.assinatura_status}${d.assinatura_fim ? ' · próxima cobrança ' + new Date(d.assinatura_fim).toLocaleDateString('pt-BR') : ''}`
+                ? `${d.licencas} licença(s) · status ${esc(d.assinatura_status)}${d.assinatura_fim ? ' · próxima cobrança ' + new Date(d.assinatura_fim).toLocaleDateString('pt-BR') : ''}`
                 : 'A clínica ainda não assinou pela página de planos.'}
             </span>
           </div>
@@ -1024,14 +1080,14 @@
         <h4 style="font-size:.85rem;color:var(--ink);margin-bottom:8px;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#estetoscopio"></use></svg> Equipe (${d.fisios.filter(f => !f.excluido_em).length})</h4>
         ${d.fisios.map(f => f.excluido_em ? `
           <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #F0F4F3;font-size:.86rem;opacity:.6;">
-            <span class="avatar-sm" style="background:#94A8A5;">${App.iniciais(f.nome)}</span>
-            <div style="flex:1;"><b style="color:var(--ink);text-decoration:line-through;">${f.nome}</b> <span style="color:var(--text-soft);">· ${f.esp || '—'}</span></div>
+            <span class="avatar-sm" style="background:#94A8A5;">${esc(App.iniciais(f.nome))}</span>
+            <div style="flex:1;"><b style="color:var(--ink);text-decoration:line-through;">${esc(f.nome)}</b> <span style="color:var(--text-soft);">· ${esc(f.esp || '—')}</span></div>
             <span class="badge gray"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#lixeira"></use></svg> excluído em ${new Date(f.excluido_em).toLocaleDateString('pt-BR')}</span>
             <button class="btn btn-soft btn-sm" onclick="restaurarFisio('${f.id}', true)">↩ Restaurar</button>
           </div>` : `
           <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #F0F4F3;font-size:.86rem;">
-            <span class="avatar-sm" style="background:${f.cor};">${App.iniciais(f.nome)}</span>
-            <div style="flex:1;"><b style="color:var(--ink);">${f.nome}</b> <span style="color:var(--text-soft);">· ${f.esp || '—'}${f.cidade ? ' · ' + f.cidade : ''}</span></div>
+            <span class="avatar-sm" style="background:${PF.corSegura(f.cor)};">${esc(App.iniciais(f.nome))}</span>
+            <div style="flex:1;"><b style="color:var(--ink);">${esc(f.nome)}</b> <span style="color:var(--text-soft);">· ${esc(f.esp || '—')}${f.cidade ? ' · ' + esc(f.cidade) : ''}</span></div>
             ${f.publico ? '<span class="badge green"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#globo"></use></svg> público</span>' : '<span class="badge gray">oculto</span>'}
             ${f.ativo ? '' : '<span class="badge red">inativo</span>'}
             <button class="btn btn-ghost btn-sm" onclick="App.closeModal('mDetalhe');abrirFisioDeDetalhe('${f.id}')">Editar</button>
@@ -1040,10 +1096,10 @@
         <h4 style="font-size:.85rem;color:var(--ink);margin:18px 0 8px;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#chave"></use></svg> Usuários com acesso (${d.usuarios.length})</h4>
         ${d.usuarios.map(u => `
           <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #F0F4F3;font-size:.86rem;">
-            <div style="flex:1;"><b style="color:var(--ink);">${u.nome}</b> <span style="color:var(--text-soft);">· ${u.email}</span></div>
-            <span class="badge ${BADGE_U[u.perfil] || 'gray'}">${u.perfil}</span>
+            <div style="flex:1;"><b style="color:var(--ink);">${esc(u.nome)}</b> <span style="color:var(--text-soft);">· ${esc(u.email)}</span></div>
+            <span class="badge ${BADGE_U[u.perfil] || 'gray'}">${esc(u.perfil)}</span>
             <span style="font-size:.72rem;color:var(--text-soft);">${fmtDataHora(u.ultimo_acesso)}</span>
-            <button class="btn btn-ghost btn-sm" onclick="resetSenha('${u.id}', '${u.nome.replace(/'/g, '')}')"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#chave"></use></svg> Nova senha</button>
+            <button class="btn btn-ghost btn-sm" onclick="resetSenha('${u.id}', ${esc(JSON.stringify(u.nome))})"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#chave"></use></svg> Nova senha</button>
           </div>`).join('')}
         <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
           <div class="field" style="flex:1;min-width:130px;"><label>Novo usuário</label><input type="text" id="nuNome" placeholder="Nome"></div>
@@ -1072,10 +1128,12 @@
       } catch (e) { App.toast(e.message, 'error'); }
     }
 
-    async function entrarComo(id, nome) {
+    async function entrarComo(id) {
+      const nome = (CLINICAS.find(c => c.id === id) || {}).nome || 'a clínica';
       try {
         const r = await PF.api(`/api/admin/clinicas/${id}/impersonar`, { method: 'POST' });
-        // guarda a sessão de superadmin para poder voltar
+        /* guarda a sessão de superadmin para poder voltar: assets/js/sidebar.js ("Voltar ao
+           painel") encerra a impersonação no servidor e devolve este token */
         PF.setClinica(null);
         localStorage.setItem('pf_admin_token', PF.token());
         localStorage.setItem('pf_admin_user', localStorage.getItem('pf_user'));
@@ -1086,8 +1144,9 @@
     }
 
     async function resetSenha(userId, nome) {
-      const senha = prompt(`Nova senha para ${nome} (mín. 6 caracteres):`, 'pf' + Math.random().toString(36).slice(2, 10));
+      const senha = prompt(`Nova senha para ${nome} (mín. 8 caracteres):`, senhaAleatoria());
       if (!senha) return;
+      if (senha.length < 8) { App.toast('A senha precisa de pelo menos 8 caracteres', 'error'); return; }
       try {
         await PF.api(`/api/admin/usuarios/${userId}/senha`, { method: 'PUT', body: { senha } });
         alert(`Senha de ${nome} alterada para:\n\n${senha}\n\nCopie e envie ao usuário.`);
@@ -1095,7 +1154,7 @@
     }
 
     async function criarUsuario() {
-      const senha = 'pf' + Math.random().toString(36).slice(2, 10);
+      const senha = senhaAleatoria();
       if (!nuNome.value.trim() || !nuEmail.value.trim()) { App.toast('Preencha nome e e-mail', 'error'); return; }
       try {
         const r = await PF.api('/api/admin/usuarios', { method: 'POST', body: {
@@ -1127,11 +1186,11 @@
       document.getElementById('fisioCount').textContent = '· ' + vivos.length + ' no total';
       document.querySelector('#fisioAbas [data-aba="ativos"]').textContent = `Cadastrados (${vivos.length})`;
       document.querySelector('#fisioAbas [data-aba="excluidos"]').textContent = `Excluídos (${excluidos.length})`;
-      const pessoa = f => `<td><div class="cell-person"><span class="avatar-sm" style="background:${f.cor};">${App.iniciais(f.nome)}</span>
-            <div><div class="p-name">${f.nome}</div><div class="p-sub">${f.crefito || ''}</div></div></div></td>
-          <td>${f.clinica_nome}</td>
-          <td>${f.esp || '—'}</td>
-          <td>${[f.bairro, f.cidade].filter(Boolean).join(', ') || '—'}</td>`;
+      const pessoa = f => `<td><div class="cell-person"><span class="avatar-sm" style="background:${PF.corSegura(f.cor)};">${esc(App.iniciais(f.nome))}</span>
+            <div><div class="p-name">${esc(f.nome)}</div><div class="p-sub">${esc(f.crefito || '')}</div></div></div></td>
+          <td>${esc(f.clinica_nome)}</td>
+          <td>${esc(f.esp || '—')}</td>
+          <td>${esc([f.bairro, f.cidade].filter(Boolean).join(', ') || '—')}</td>`;
 
       if (ABA_FISIOS === 'excluidos') {
         document.getElementById('fisioHead').innerHTML =
@@ -1164,13 +1223,13 @@
     /* link curto (perfis.io) e perfil no site: só funcionam com perfil público, profissional ativo e clínica ativa */
     function celulaLinks(f) {
       if (!f.slug) return '<span style="color:var(--text-soft);font-size:.78rem;">gerando endereço…</span>';
-      const curta = f.url_curta.replace(/^https?:\/\//, '');
+      const curta = esc(f.url_curta.replace(/^https?:\/\//, ''));
       if (f.publico && f.ativo && f.clinica_ativa) return `
         <div class="lk">
-          <code title="${f.url_curta}">${curta}</code>
-          <button class="btn btn-ghost btn-sm" title="Copiar link curto" onclick="copiarLink('${f.url_curta}', this)"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#prontuario"></use></svg></button>
+          <code title="${esc(f.url_curta)}">${curta}</code>
+          <button class="btn btn-ghost btn-sm" title="Copiar link curto" onclick="copiarLinkCurto('${f.id}', this)"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#prontuario"></use></svg></button>
           <button class="btn btn-ghost btn-sm" title="Trocar o username" onclick="editarUsername('${f.id}')"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#editar"></use></svg></button>
-          <a class="btn btn-ghost btn-sm" href="${f.url_publica}" target="_blank" rel="noopener" title="${f.url_publica}">Site ↗</a>
+          <a class="btn btn-ghost btn-sm" href="${PF.urlSegura(f.url_publica)}" target="_blank" rel="noopener" title="${esc(f.url_publica)}">Site ↗</a>
         </div>`;
       const motivo = !f.clinica_ativa ? 'A clínica está desativada'
         : 'O link curto e a página no site só funcionam com o perfil público e o profissional ativo';
@@ -1184,22 +1243,27 @@
         </div>`;
     }
 
-    function copiarLink(url, botao) {
+    /* o link curto de um profissional (o copiarLink de mais abaixo é o de "Quem apresenta":
+       os dois tinham o mesmo nome, e o segundo valia para os dois botões) */
+    function copiarLinkCurto(id, botao) {
+      const f = FISIOS.find(x => x.id === id);
+      if (!f || !f.url_curta) return;
+      const url = f.url_curta;
       navigator.clipboard.writeText(url).then(() => {
         App.toast('Link copiado: ' + url.replace(/^https?:\/\//, ''));
-        if (botao) { const antes = botao.textContent; botao.innerHTML = '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#check"></use></svg>'; setTimeout(() => botao.textContent = antes, 1600); }
+        if (botao) { const antes = botao.innerHTML; botao.innerHTML = '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#check"></use></svg>'; setTimeout(() => { botao.innerHTML = antes; }, 1600); }
       }).catch(() => prompt('Copie o link:', url));
     }
 
     async function editarUsername(id) {
       const f = FISIOS.find(x => x.id === id);
       if (!f) return;
-      const novo = prompt(`Novo username de ${f.nome}\n\nperfis.io/…  (letras, números e hífen)\n`
+      const novo = prompt(`Novo username de ${f.nome}\n\n${PF.linkCurto('', true)}…  (letras, números e hífen)\n`
         + `O endereço atual continua redirecionando para o novo.`, f.slug);
       if (novo === null || novo.trim().toLowerCase() === f.slug) return;
       try {
         const r = await PF.api(`/api/admin/fisios/${id}/slug`, { method: 'PUT', body: { slug: novo } });
-        App.toast(`Link atualizado: perfis.io/${r.slug}` + (r.anterior ? ` · perfis.io/${r.anterior} redireciona` : ''));
+        App.toast(`Link atualizado: ${PF.linkCurto(r.slug, true)}` + (r.anterior ? ` · ${PF.linkCurto(r.anterior, true)} redireciona` : ''));
         await carregarFisios();
       } catch (e) { App.toast(e.message, 'error'); }
     }
@@ -1304,14 +1368,14 @@
       const posts = await PF.api('/api/admin/social');
       document.getElementById('socialRows').innerHTML = posts.map(p => `
         <tr>
-          <td style="font-weight:600;">${p.clinica_nome}</td>
+          <td style="font-weight:600;">${esc(p.clinica_nome)}</td>
           <td><div style="display:flex;align-items:center;gap:9px;">
-            <span style="width:26px;height:26px;border-radius:6px;background:${p.cor};flex-shrink:0;"></span>
-            <div><div class="p-name">${p.titulo || 'Post'}</div>
-            <div class="p-sub">${p.legenda.slice(0, 60)}${p.legenda.length > 60 ? '…' : ''}</div></div></div></td>
+            <span style="width:26px;height:26px;border-radius:6px;background:${PF.corSegura(p.cor)};flex-shrink:0;"></span>
+            <div><div class="p-name">${esc(p.titulo || 'Post')}</div>
+            <div class="p-sub">${esc(p.legenda.slice(0, 60))}${p.legenda.length > 60 ? '…' : ''}</div></div></div></td>
           <td>${p.data_prevista ? PF.fmtData(p.data_prevista.slice(0,10)) : '—'}</td>
-          <td>${ST_POST[p.status] || p.status}</td>
-          <td style="max-width:260px;font-size:.8rem;">${p.status === 'ajustes' && p.comentario ? '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#conversa"></use></svg> ' + p.comentario : '—'}</td>
+          <td>${ST_POST[p.status] || esc(p.status)}</td>
+          <td style="max-width:260px;font-size:.8rem;">${p.status === 'ajustes' && p.comentario ? '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#conversa"></use></svg> ' + esc(p.comentario) : '—'}</td>
           <td style="white-space:nowrap;">
             ${p.status === 'ajustes' ? `<button class="btn btn-soft btn-sm" onclick="reenviarPost('${p.id}')"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#sincronizar"></use></svg> Reenviar</button>` : ''}
             <button class="btn btn-ghost btn-sm" onclick="excluirPost('${p.id}')"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#lixeira"></use></svg></button>
@@ -1365,7 +1429,8 @@
       catch (e) { App.toast(e.message, 'error'); }
     }
 
-    async function mudar(id, ativa, nome) {
+    async function mudar(id, ativa) {
+      const nome = (CLINICAS.find(c => c.id === id) || {}).nome || 'a clínica';
       if (!ativa && !confirm(`Desativar "${nome}"? Os usuários da clínica não conseguirão mais entrar e ela sai do diretório.`)) return;
       try {
         await PF.api(`/api/admin/clinicas/${id}`, { method: 'PATCH', body: { ativa } });
@@ -1442,7 +1507,7 @@
         return `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;">
   <tr>
     <td style="padding:0 16px 0 0;vertical-align:top;">
-      <img src="${MARCA.logo}" width="${MARCA.largura}" height="${MARCA.altura}" alt="${MARCA.nome}" style="display:block;border:0;outline:none;text-decoration:none;">
+      <img src="${MARCA.logo /* esc: constante da marca */}" width="${MARCA.largura}" height="${MARCA.altura}" alt="${MARCA.nome /* esc: constante da marca */}" style="display:block;border:0;outline:none;text-decoration:none;">
     </td>
     <td width="3" style="width:3px;background-color:${COR};font-size:1px;line-height:1px;">&nbsp;</td>
     <td style="padding:0 0 0 16px;vertical-align:top;">
@@ -1504,7 +1569,8 @@
 
     /* ---------- LOJA: produtos e pedidos ---------- */
     let PRODUTOS = [], LOJA_CFG = { desconto: 5 }, produtoEditId = null;
-    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    // o esc() de toda a página (as telas de cima também usam; elas rodam depois do script carregar)
+    const esc = PF.esc;
     const dinheiro = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 });
     const comDesconto = v => dinheiro(Number(v) * (1 - LOJA_CFG.desconto / 100));
 
@@ -1519,7 +1585,7 @@
       document.getElementById('prodRows').innerHTML = PRODUTOS.map(p => `
         <tr>
           <td><div style="display:flex;align-items:center;gap:10px;">
-            <span style="width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;background:${esc(p.cor)}22;color:${esc(p.cor)};">
+            <span style="width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;background:${PF.corSegura(p.cor)}22;color:${PF.corSegura(p.cor)};">
               <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#${esc(p.icone || 'caixa')}"></use></svg></span>
             <div><div class="p-name" style="font-weight:600;">${esc(p.nome)}${p.destaque ? ' <span class="badge primary">destaque</span>' : ''}</div>
               <div class="p-sub" style="font-size:.74rem;color:var(--text-soft);">${esc(p.marca || '')}${p.teste ? ' · produto de teste' : ''}</div></div>
@@ -1760,7 +1826,7 @@
           <td style="font-weight:700;">${reais(a.a_pagar)}<div class="p-sub" style="font-size:.72rem;color:var(--text-soft);font-weight:500;">${reais(a.pago)} pago</div></td>
           <td style="text-align:right;white-space:nowrap;">
             <button class="btn btn-ghost btn-sm" onclick="abrirApres('${a.id}')">Editar</button>
-            <button class="btn btn-ghost btn-sm" onclick="copiarLink('${esc(a.slug)}')" title="Copiar o link de indicação">${ICO('copiar')}</button>
+            <button class="btn btn-ghost btn-sm" onclick="copiarLink(${esc(JSON.stringify(a.slug))})" title="Copiar o link de indicação">${ICO('copiar')}</button>
           </td>
         </tr>`).join('') || '<tr><td colspan="7" class="empty">Ninguém cadastrado ainda.</td></tr>';
     }

@@ -391,13 +391,31 @@
        pelo superadmin. O que não for preenchido cai num texto padrão. */
     const MARI = Object.assign({ slug: 'mari', nome: 'Mari', artigo: 'a', papel: 'fisioterapeuta',
       fisioterapeuta: true, duracao: 30, whatsapp: '' }, DADOS.apresentador || DADOS.mari || {});
-    const ELE = MARI.artigo === 'o' ? 'ele' : 'ela';
-    const QUEM = `${MARI.artigo} ${MARI.nome}`;                 // "a Mari"
-    const DE_QUEM = `d${MARI.artigo} ${MARI.nome}`;             // "da Mari"
+    /* Sem o window.__PF (a API estava fora quando o front montou a página), o
+       slug vem do endereço: /fale-com/<slug>. Em /fale-com-a-mari ficam os
+       padrões acima, e a agenda usa as rotas antigas da Mari (/api/public/mari). */
+    const SEM_DADOS = !DADOS.apresentador && !DADOS.mari;
+    const doEndereco = location.pathname.match(/^\/fale-com\/([a-z0-9-]{1,70})\/?$/i);
+    if (SEM_DADOS && doEndereco) MARI.slug = doEndereco[1].toLowerCase();
+    const ROTA = SEM_DADOS && !doEndereco
+      ? '/api/public/mari'
+      : `/api/public/apresentadores/${encodeURIComponent(MARI.slug)}`;
+    let ELE, QUEM, DE_QUEM;
+    function derivar() {
+      ELE = MARI.artigo === 'o' ? 'ele' : 'ela';
+      QUEM = `${MARI.artigo} ${MARI.nome}`;                     // "a Mari"
+      DE_QUEM = `d${MARI.artigo} ${MARI.nome}`;                 // "da Mari"
+    }
+    derivar();
     const maiuscula = s => s.charAt(0).toUpperCase() + s.slice(1);
     const MIDIA = DADOS.midia || {};
-    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const esc = PF.esc;
     const ICO = n => `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#${n}"></use></svg>`;
+    /* a foto é a foto_url do cadastro (URL inteira, no balde público) ou um
+       arquivo do site (assets/img/<slug>.jpg, sem a barra do começo) */
+    const caminhoDaMidia = x => (/^https?:\/\//i.test(String(x)) ? String(x) : '/' + String(x).replace(/^\/+/, ''));
+    // o id do vídeo do YouTube entra em URL e em atributo: só letras, números, _ e -
+    const youtubeValido = () => (/^[\w-]{6,20}$/.test(String(MIDIA.youtube || '')) ? MIDIA.youtube : '');
 
     /* ================= vídeo, retrato ou cartão com a fala dela ================= */
     /* ---------- cartão do herói ----------
@@ -405,30 +423,30 @@
        houver). O vídeo mora na faixa logo abaixo, de ponta a ponta.
        A frase da própria Mari entra pela env MARI_FRASE, e aí vira citação de
        verdade (com aspas e assinatura). */
-    (function cartaoDoHeroi() {
+    function cartaoDoHeroi() {
       const box = document.getElementById('midia');
       box.classList.add('mari-cartao');
       box.innerHTML = `
         <div>
           ${MARI.frase
             ? `<div class="aspas">&ldquo;</div><blockquote>${esc(MARI.frase)}</blockquote>`
-            : `<blockquote>${MARI.duracao} minutos, uma tela compartilhada e as suas perguntas —
+            : `<blockquote>${esc(MARI.duracao)} minutos, uma tela compartilhada e as suas perguntas —
                  do jeito que você explicaria para uma colega de consultório.</blockquote>
                <p style="color:#9FB4B1;font-size:.92rem;line-height:1.7;margin-top:16px;">
                  Sem apresentação pronta, sem gravação genérica: a conversa vai para onde a sua
                  dúvida levar.</p>`}
         </div>
         <div class="quem">
-          <span class="av">${MIDIA.foto ? `<img src="/${esc(MIDIA.foto)}" alt="${esc(MARI.nome)}">` : esc(MARI.nome[0] || 'M')}</span>
+          <span class="av">${MIDIA.foto ? `<img src="${PF.urlSegura(caminhoDaMidia(MIDIA.foto))}" alt="${esc(MARI.nome)}">` : esc(MARI.nome[0] || 'M')}</span>
           <span><b>${esc(MARI.nome)}</b><span>${esc(maiuscula(MARI.papel || 'quem conduz a conversa'))} · quem conduz a conversa</span></span>
         </div>`;
-    })();
+    }
 
     /* ---------- faixa do vídeo ----------
        Arquivo em assets/video/mari.* tem prioridade; senão vale o YouTube
        (MARI_VIDEO_YOUTUBE ou, enquanto não houver, o vídeo de exemplo). Sem
        nada disso a seção inteira some. */
-    (function faixaDoVideo() {
+    function faixaDoVideo() {
       const secao = document.getElementById('faixaVideo');
       const box = document.getElementById('midiaVideo');
       const nota = document.getElementById('notaVideo');
@@ -436,19 +454,20 @@
       const selo = exemplo ? '<span class="marca-exemplo">prévia</span>' : '';
       const titulo = exemplo ? 'Vídeo de exemplo' : `Vídeo ${esc(DE_QUEM)}`;
 
+      const youtube = youtubeValido();
       if (MIDIA.video) {
-        box.innerHTML = `<video controls preload="metadata" playsinline ${MIDIA.poster ? `poster="${esc(MIDIA.poster)}"` : ''}>
-            <source src="/${esc(MIDIA.video)}" type="video/${MIDIA.video.endsWith('webm') ? 'webm' : 'mp4'}">
+        box.innerHTML = `<video controls preload="metadata" playsinline ${MIDIA.poster ? `poster="${PF.urlSegura(caminhoDaMidia(MIDIA.poster))}"` : ''}>
+            <source src="${PF.urlSegura(caminhoDaMidia(MIDIA.video))}" type="video/${String(MIDIA.video).endsWith('webm') ? 'webm' : 'mp4' /* esc: só webm ou mp4 */}">
           </video>`;
-      } else if (MIDIA.youtube) {
+      } else if (youtube) {
         // só carrega o player (e os cookies do YouTube) depois do clique
         box.innerHTML = `${selo}
-          <img src="https://i.ytimg.com/vi/${esc(MIDIA.youtube)}/maxresdefault.jpg" alt="${titulo}"
-               onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${esc(MIDIA.youtube)}/hqdefault.jpg'">
+          <img src="https://i.ytimg.com/vi/${esc(youtube)}/maxresdefault.jpg" alt="${titulo}"
+               onerror="this.onerror=null;this.src='https://i.ytimg.com/vi/${esc(youtube)}/hqdefault.jpg'">
           <button class="mari-play" type="button" aria-label="Assistir ao vídeo"><span><svg class="i" viewBox="0 -960 960 960" aria-hidden="true"><path d="M320-273v-414q0-17 12-28.5t28-11.5q5 0 10.5 1.5T381-721l326 207q9 6 13.5 15t4.5 19q0 10-4.5 19T707-446L381-239q-5 3-10.5 4.5T360-233q-16 0-28-11.5T320-273Z"/></svg></span></button>`;
         box.querySelector('.mari-play').addEventListener('click', () => {
           box.innerHTML = `${selo}
-            <iframe src="https://www.youtube-nocookie.com/embed/${esc(MIDIA.youtube)}?autoplay=1&rel=0"
+            <iframe src="https://www.youtube-nocookie.com/embed/${esc(youtube)}?autoplay=1&rel=0"
             title="${titulo}" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
         });
       } else {
@@ -460,26 +479,28 @@
            até lá, é só marcar um horário que ela mostra tudo ao vivo.`
         : `Gravado uma vez. A conversa ao vivo é onde ela abre o sistema com o seu caso.`;
       secao.hidden = false;
-    })();
-
-    if (MIDIA.foto) {
-      const av = document.getElementById('avMari');
-      av.innerHTML = `<img src="/${esc(MIDIA.foto)}" alt="${esc(MARI.nome)}">`;
-    } else {
-      document.getElementById('avMari').textContent = (MARI.nome[0] || 'P').toUpperCase();
     }
-    document.getElementById('nomeMari').textContent = MARI.nome;
+
+    function avatar() {
+      if (MIDIA.foto) {
+        const av = document.getElementById('avMari');
+        av.innerHTML = `<img src="${PF.urlSegura(caminhoDaMidia(MIDIA.foto))}" alt="${esc(MARI.nome)}">`;
+      } else {
+        document.getElementById('avMari').textContent = (MARI.nome[0] || 'P').toUpperCase();
+      }
+      document.getElementById('nomeMari').textContent = MARI.nome;
+    }
 
     /* ---------- o texto da página fala o nome de quem apresenta ----------
        Precisa acontecer antes da GSAP dividir o título em palavras. */
-    (function preencherTextos() {
+    function preencherTextos() {
       const h1 = document.getElementById('chamada');
       h1.innerHTML = MARI.chamada ? esc(MARI.chamada)
         : `Quem vai te mostrar o PerFisio é ${esc(MARI.artigo)} <em>${esc(MARI.nome)}</em>`
           + (MARI.fisioterapeuta ? ' — fisioterapeuta, como você.' : ' — e ela conhece o sistema por dentro.')
             .replace('ela conhece', ELE + ' conhece');
       document.getElementById('lead').innerHTML = MARI.lead ? esc(MARI.lead)
-        : `São ${MARI.duracao} minutos por vídeo, sem compromisso. ${maiuscula(ELE)} abre o sistema com o `
+        : `São ${esc(MARI.duracao)} minutos por vídeo, sem compromisso. ${maiuscula(ELE)} abre o sistema com o `
           + `<b>seu</b> caso na frente: a sua semana de atendimentos, os seus pacotes, o seu jeito de `
           + `registrar evolução. E responde o que você quiser — inclusive preço.`;
       document.getElementById('tituloRotina').textContent = MARI.fisioterapeuta
@@ -489,6 +510,31 @@
       const texto = { quem: QUEM, Quem: maiuscula(QUEM), ele: ELE, Ele: maiuscula(ELE), 'de-quem': DE_QUEM, nome: MARI.nome };
       document.querySelectorAll('[data-pf]').forEach(el => { el.textContent = texto[el.dataset.pf] || ''; });
       document.querySelectorAll('[data-duracao]').forEach(el => { el.textContent = MARI.duracao; });
+    }
+
+    function desenharApresentador() {
+      cartaoDoHeroi();
+      faixaDoVideo();
+      avatar();
+      preencherTextos();
+    }
+    desenharApresentador();
+
+    /* sem o window.__PF: o cadastro público de quem apresenta completa a página */
+    (async function completarSemDados() {
+      if (!SEM_DADOS || !doEndereco) return;
+      let a = null;
+      try { a = (await PF.api('/api/public/apresentadores')).find(x => x.slug === MARI.slug); } catch (e) { return; }
+      if (!a) return;
+      Object.assign(MARI, {
+        nome: a.nome || MARI.nome, artigo: a.artigo === 'o' ? 'o' : 'a',
+        papel: a.papel || (a.fisioterapeuta ? 'fisioterapeuta' : 'do time do PerFisio'),
+        fisioterapeuta: !!a.fisioterapeuta, duracao: a.duracao || MARI.duracao, frase: a.frase || null,
+      });
+      if (a.foto_url || a.foto) MIDIA.foto = a.foto_url || a.foto;
+      derivar();
+      desenharApresentador();
+      if (AG) desenharAgenda();
     })();
 
     /* ================= agenda ================= */
@@ -507,7 +553,9 @@
 
     async function carregar() {
       try {
-        AG = await (await fetch(`/api/public/apresentadores/${encodeURIComponent(MARI.slug)}/agenda`)).json();
+        const r = await fetch(`${ROTA}/agenda`);
+        if (!r.ok) throw new Error('agenda');
+        AG = await r.json();
       } catch (e) {
         painel.innerHTML = `<div style="padding:40px 10px;text-align:center;color:var(--text-soft);font-size:.9rem;">
           Não consegui carregar a agenda agora. Recarregue a página em instantes.</div>`;
@@ -553,11 +601,11 @@
             ${diaSel
               ? `<div class="tit">Horários<span>${porExtenso(diaSel)}</span></div>
                  <div class="slots">${livres.length
-                   ? livres.map(h => `<button type="button" data-hora="${h}">${h}</button>`).join('')
+                   ? livres.map(h => `<button type="button" data-hora="${esc(h)}">${esc(h)}</button>`).join('')
                    : '<div class="nenhum">Nenhum horário livre nesse dia. Escolha outro no calendário.</div>'}</div>`
               : `<div class="tit">Escolha um dia<span>Os dias em verde têm horário livre</span></div>
                  <div class="nenhum" style="font-size:.82rem;color:var(--text-soft);line-height:1.6;">
-                   A conversa dura ${MARI.duracao} minutos.</div>`}
+                   A conversa dura ${esc(MARI.duracao)} minutos.</div>`}
           </div>
         </div>`;
 
@@ -577,7 +625,7 @@
       painel.innerHTML = `
         <div class="form-demo">
           <div class="resumo">
-            ${ICO('agenda')} ${porExtenso(diaSel)}, ${horaSel} · ${MARI.duracao} min
+            ${ICO('agenda')} ${esc(porExtenso(diaSel))}, ${esc(horaSel)} · ${esc(MARI.duracao)} min
             <button type="button" id="trocar">trocar</button>
           </div>
           <div class="campos">
@@ -597,8 +645,9 @@
               </select>
             </div>
             <div class="field full"><label>Quer adiantar alguma coisa? (opcional)</label>
-              <textarea id="dObs" rows="2" placeholder="Ex.: atendo domiciliar e divido a agenda com uma colega"></textarea></div>
+              <textarea id="dObs" rows="2" maxlength="500" placeholder="Ex.: atendo domiciliar e divido a agenda com uma colega"></textarea></div>
           </div>
+          <div class="captcha" id="dCaptcha" style="margin:14px 0 0;min-height:0"></div>
           <button class="btn btn-primary" type="button" id="dEnviar" style="width:100%;justify-content:center;padding:13px;margin-top:18px;">
             Confirmar conversa com ${esc(QUEM)}</button>
           <div style="font-size:.76rem;color:var(--text-soft);text-align:center;margin-top:10px;line-height:1.6;">
@@ -606,6 +655,7 @@
         </div>`;
       document.getElementById('trocar').addEventListener('click', () => { horaSel = null; desenharAgenda(); });
       document.getElementById('dEnviar').addEventListener('click', enviar);
+      App.captcha.preparar('dCaptcha');
     }
 
     async function enviar() {
@@ -620,8 +670,9 @@
       };
       enviando = true; btn.disabled = true; btn.textContent = 'Marcando...';
       try {
-        const r = await fetch(`/api/public/apresentadores/${encodeURIComponent(MARI.slug)}/agendar`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo),
+        const captcha = await App.captcha('dCaptcha');
+        const r = await fetch(`${ROTA}/agendar`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...corpo, captcha }),
         });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.erro || 'Não consegui marcar agora');
@@ -638,7 +689,7 @@
         <div class="pronto">
           <span class="marca">${ICO('confirmado')}</span>
           <h3>Está marcado, ${esc(nome.split(' ')[0])}!</h3>
-          <p>${esc(d.quando)}, às <b>${esc(d.hora)}</b> (horário de Brasília). São ${d.duracao} minutos por
+          <p>${esc(d.quando)}, às <b>${esc(d.hora)}</b> (horário de Brasília). São ${esc(d.duracao)} minutos por
             vídeo — o link chega no seu e-mail antes da conversa.</p>
           <div class="codigo">${esc(d.codigo)}</div>
           <div class="depois">

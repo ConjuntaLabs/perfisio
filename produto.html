@@ -90,7 +90,7 @@
       pagina.innerHTML = `
         <div class="pr-trilha"><a href="/loja">Loja</a> › <a href="/loja?cat=${encodeURIComponent(p.categoria)}">${Loja.esc(p.categoria)}</a> › ${Loja.esc(p.nome)}</div>
         <div class="pr-topo">
-          <div class="pr-art" style="--c:${Loja.esc(p.cor)}">${Loja.ICO(p.icone || 'caixa')}</div>
+          <div class="pr-art" style="--c:${PF.corSegura(p.cor)}">${Loja.ICO(p.icone || 'caixa')}</div>
           <div>
             <div class="pr-cat">${Loja.esc(p.categoria)}${p.marca ? ' · ' + Loja.esc(p.marca) : ''}</div>
             <h1 class="pr-nome">${Loja.esc(p.nome)}</h1>
@@ -101,8 +101,8 @@
               <div class="pr-fisio">
                 ${Loja.ICO('desconto')}
                 <span>${r.profissional
-                  ? `<b>${Loja.moeda(Loja.precoFisio(p))}</b> com os seus ${r.loja.desconto}% de quem usa o PerFisio — já aplicados no carrinho.`
-                  : `<b>${Loja.moeda(Loja.precoFisio(p))}</b> para fisioterapeuta que usa o PerFisio (−${r.loja.desconto}%).
+                  ? `<b>${Loja.moeda(Loja.precoFisio(p))}</b> com os seus ${PF.esc(r.loja.desconto)}% de quem usa o PerFisio — já aplicados no carrinho.`
+                  : `<b>${Loja.moeda(Loja.precoFisio(p))}</b> para fisioterapeuta que usa o PerFisio (−${PF.esc(r.loja.desconto)}%).
                      <a href="/login.html">Entre na sua conta</a> ou <a href="/cadastro">crie a sua grátis</a>.`}</span>
               </div>
               <div class="pr-compra">
@@ -136,7 +136,7 @@
         <div class="pr-bloco" style="margin-bottom:10px;">
           <div class="lj-faixa">
             ${Loja.ICO('desconto')}
-            <span style="flex:1;min-width:260px;"><b>Fisioterapeuta que usa o PerFisio tem ${r.loja.desconto}% de desconto</b>
+            <span style="flex:1;min-width:260px;"><b>Fisioterapeuta que usa o PerFisio tem ${PF.esc(r.loja.desconto)}% de desconto</b>
               em todos os pedidos da loja — sem cupom e sem valor mínimo.</span>
             <a href="/cadastro">Criar conta grátis →</a>
           </div>

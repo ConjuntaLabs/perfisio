@@ -13,11 +13,6 @@
 </head>
 <body data-page="marketing" data-title="Marketing" data-subtitle="Campanhas de e-mail para seus pacientes">
 
-  <div id="smtpBanner" style="display:none;background:var(--amber-soft);border:1px solid #EED9B8;border-radius:12px;padding:14px 18px;margin-bottom:20px;font-size:.86rem;color:var(--amber);">
-    <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#aviso"></use></svg> <b>SMTP não configurado</b> — as campanhas rodam em <b>modo simulado</b> (nada é enviado de verdade).
-    Para ativar o envio real, defina as variáveis <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code> (e opcionalmente <code>SMTP_FROM</code>) no app do Dokploy e faça o redeploy.
-  </div>
-
   <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);">
     <div class="stat-card">
       <div class="s-top"><span class="s-label">Pacientes com e-mail</span><div class="s-ico" style="background:var(--blue-soft);"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#email"></use></svg></div></div>
@@ -76,7 +71,10 @@
   <script src="../assets/js/api.js"></script>
   <script src="../assets/js/sidebar.js"></script>
   <script>
-    let PACS = [], CAMPS = [], SMTP = false;
+    let PACS = [], CAMPS = [];
+    const esc = PF.esc;
+    // a impersonação vê as campanhas mas não dispara (POST /api/campanhas/enviar é @SemImpersonacao)
+    const IMPERSONANDO = (PF.user() || {}).impersonando === true;
 
     const TEMPLATES = [
       { nome: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#repetir"></use></svg> Reativação', filtro: 'inativo', assunto: '{{nome}}, que tal retomar seu tratamento?', corpo: 'Olá {{nome}},\n\nNotamos que faz um tempinho desde sua última sessão na {{clinica}}. Cuidar da recuperação até o fim faz toda a diferença no resultado.\n\nQue tal agendar uma reavaliação? Responda este e-mail ou chame a gente no WhatsApp.\n\nUm abraço,\nEquipe {{clinica}}' },
@@ -85,16 +83,18 @@
     ];
 
     async function boot() {
-      const [pacs, camps, status] = await Promise.all([
-        PF.get('pacientes'), PF.api('/api/campanhas'), PF.api('/api/marketing/status'),
-      ]);
-      PACS = pacs; CAMPS = camps; SMTP = status.smtp;
-      if (!SMTP) document.getElementById('smtpBanner').style.display = '';
+      // o e-mail existe em todo ambiente (desenho P4): não há mais o aviso de "modo simulado"
+      const [pacs, camps] = await Promise.all([PF.get('pacientes'), PF.api('/api/campanhas')]);
+      PACS = pacs; CAMPS = camps;
 
       document.getElementById('templates').innerHTML = TEMPLATES.map((t, i) =>
-        `<button class="chip" onclick="usarTemplate(${i})">${t.nome}</button>`).join('');
+        `<button class="chip" onclick="usarTemplate(${i})">${t.nome /* esc: rótulo fixo com ícone */}</button>`).join('');
 
       document.getElementById('cFiltro').addEventListener('change', atualizarAlcance);
+      if (IMPERSONANDO) {
+        const b = document.getElementById('btnEnviar');
+        b.disabled = true; b.title = 'Na impersonação as campanhas ficam só para consulta';
+      }
       render();
       atualizarAlcance();
     }
@@ -110,7 +110,8 @@
       const t = TEMPLATES[i];
       cAssunto.value = t.assunto; cCorpo.value = t.corpo; cFiltro.value = t.filtro;
       atualizarAlcance();
-      App.toast(`Template "${t.nome}" aplicado — revise antes de enviar`, 'info');
+      // o nome do template leva o ícone (HTML): no aviso, que é texto, vai só o rótulo
+      App.toast(`Template "${t.nome.replace(/<[^>]*>/g, '').trim()}" aplicado — revise antes de enviar`, 'info');
     }
 
     function render() {
@@ -118,23 +119,29 @@
       document.getElementById('stEmails').textContent = totalEmail;
       document.getElementById('stEmailsSub').textContent = `de ${PACS.length} pacientes cadastrados`;
       document.getElementById('stCamps').textContent = CAMPS.length;
-      document.getElementById('stCampsSub').textContent = CAMPS.filter(c => c.status === 'enviada').length + ' com envio real';
+      const naFila = CAMPS.filter(c => c.status === 'enviando').length;
+      document.getElementById('stCampsSub').textContent = CAMPS.filter(c => c.status === 'enviada').length + ' concluída(s)'
+        + (naFila ? ` · ${naFila} na fila` : '');
       const env = CAMPS.reduce((a, c) => a + c.enviados, 0);
       const falhas = CAMPS.reduce((a, c) => a + c.falhas, 0);
       document.getElementById('stEnviados').textContent = env;
       document.getElementById('stEnviadosSub').textContent = falhas ? falhas + ' falha(s)' : 'sem falhas';
 
       const FILTRO_TXT = { todos: 'Todos', tratamento: 'Em tratamento', avaliacao: 'Em avaliação', alta: 'Alta', inativo: 'Inativos' };
+      /* a campanha entra na fila com status 'enviando' e a rotina manda em lotes;
+         'enviada' quando a fila esvazia (o modo simulado não existe mais) */
       document.getElementById('histList').innerHTML = CAMPS.map(c => `
         <div class="dl-item">
           <div class="dl-bar" style="background:${c.status === 'enviada' ? 'var(--green)' : 'var(--amber)'};"></div>
           <div style="flex:1;">
-            <div class="dl-title">${c.assunto}</div>
-            <div class="dl-sub">${PF.fmtData(c.criado_em.slice(0,10))} · ${FILTRO_TXT[c.filtro] || c.filtro} · ${c.total} destinatário(s)</div>
+            <div class="dl-title">${esc(c.assunto)}</div>
+            <div class="dl-sub">${PF.fmtData(c.criado_em.slice(0,10))} · ${esc(FILTRO_TXT[c.filtro] || c.filtro)} · ${c.total} destinatário(s)</div>
           </div>
           ${c.status === 'enviada'
             ? `<span class="badge green"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#check"></use></svg> ${c.enviados}/${c.total}${c.falhas ? ' · ' + c.falhas + ' falhas' : ''}</span>`
-            : `<span class="badge amber">Simulada</span>`}
+            : c.status === 'enviando'
+              ? `<span class="badge amber" title="Na fila: os e-mails saem em lotes">enviando · ${c.enviados}/${c.total}</span>`
+              : `<span class="badge gray">${esc(c.status)}</span>`}
         </div>`).join('') || '<div class="empty">Nenhuma campanha ainda. Monte a primeira ao lado.</div>';
     }
 
@@ -142,15 +149,12 @@
       if (!cAssunto.value.trim() || !cCorpo.value.trim()) { App.toast('Preencha assunto e mensagem', 'error'); return; }
       const n = comEmail(cFiltro.value).length;
       if (!n) { App.toast('Nenhum paciente com e-mail nesse filtro — cadastre e-mails em Pacientes', 'error'); return; }
-      const aviso = SMTP
-        ? `Enviar e-mail real para ${n} paciente(s)?`
-        : `SMTP não configurado: a campanha será registrada como SIMULADA (nada será enviado). Continuar?`;
-      if (!confirm(aviso)) return;
+      if (!confirm(`Enviar e-mail para ${n} paciente(s)?`)) return;
       const btn = document.getElementById('btnEnviar');
       btn.disabled = true; btn.textContent = 'Enviando…';
       try {
         const c = await PF.api('/api/campanhas/enviar', { method: 'POST', body: { assunto: cAssunto.value.trim(), corpo: cCorpo.value, filtro: cFiltro.value } });
-        App.toast(c.status === 'enviada' ? `Campanha enviada: ${c.enviados}/${c.total} e-mails!` : 'Campanha registrada em modo simulado');
+        App.toast(c.status === 'enviando' ? `Campanha na fila: ${c.total} e-mails` : `Campanha enviada: ${c.enviados}/${c.total} e-mails!`);
         cAssunto.value = ''; cCorpo.value = '';
         CAMPS = await PF.api('/api/campanhas');
         render();

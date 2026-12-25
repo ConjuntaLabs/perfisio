@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+# Não entram na imagem: os testes (o build compila só src/ e scripts/migrar.ts, tsconfig.build.json)
+test

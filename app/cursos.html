@@ -170,7 +170,7 @@
       const grade = document.getElementById('grade');
       grade.innerHTML = CURSOS.length ? CURSOS.map(c => `
         <article class="cur-item">
-          <div class="faixa" style="--c:${esc(c.cor)}">
+          <div class="faixa" style="--c:${PF.corSegura(c.cor)}">
             ${ICO(c.icone || 'ideia')}
             <div>
               <div class="quando">${esc(quando(c))} · ${c.modalidade === 'online' ? 'online' : 'presencial'}</div>
@@ -412,7 +412,14 @@
         await carregar();
         document.getElementById('painelCursos').style.display = '';
       } catch (e) {
-        if (/plano/i.test(e.message)) document.getElementById('semPlano').style.display = '';
+        if (e.codigo === 'sem_plano_cursos' || /plano/i.test(e.message)) {
+          document.getElementById('semPlano').style.display = '';
+          // a assinatura é do gestor: a recepção não abre essa tela
+          if ((PF.user() || {}).perfil === 'recepcao') {
+            const ativar = document.querySelector('#semPlano a[href="assinatura.html"]');
+            if (ativar) ativar.style.display = 'none';
+          }
+        }
         else App.toast(e.message, 'error');
       }
       // link direto vindo do aviso do sino: /app/cursos.html?curso=slug

@@ -31,26 +31,52 @@
     <a class="btn btn-primary" id="acao" href="/login.html">Entrar no PerFisio</a>
   </div>
 
+  <script src="/assets/js/api.js"></script>
   <script>
-    const estado = (window.__PF && window.__PF.estado) || 'invalido';
-    const TELAS = {
-      ok: ['', 'E-mail confirmado!',
-        'Tudo certo — sua conta está verificada. Agora é só entrar e começar a usar o PerFisio.',
-        'Entrar no PerFisio', '/login.html'],
-      expirado: ['', 'Este link expirou',
-        'Por segurança, o link de confirmação vale 48 horas. Entre na sua conta e clique em "reenviar" no aviso do topo para receber um novo.',
-        'Ir para o login', '/login.html'],
-      invalido: ['', 'Link inválido',
-        'Não encontramos essa confirmação. O link pode ter sido usado, cortado pelo aplicativo de e-mail ou já confirmado antes — tente entrar normalmente.',
-        'Ir para o login', '/login.html'],
-    };
-    const [ico, titulo, texto, rotulo, href] = TELAS[estado] || TELAS.invalido;
-    document.getElementById('ico').textContent = ico;
-    document.getElementById('titulo').textContent = titulo;
-    document.getElementById('texto').textContent = texto;
-    document.getElementById('acao').textContent = rotulo;
-    document.getElementById('acao').href = href;
-    document.title = titulo + ' — PerFisio';
+    /* O link do e-mail traz o token em ?t=. Ele sai da barra de endereço na
+       hora (não fica no histórico nem vai no Referer) e segue por POST; a API
+       diz o estado e de quem é a conta: equipe (staff) ou paciente (conta). */
+    const TOKEN = new URLSearchParams(location.search).get('t');
+    if (TOKEN) { try { history.replaceState(null, '', location.pathname); } catch (e) { /* segue */ } }
+
+    const ICONES = { ok: 'confirmado', expirado: 'relogio', invalido: 'aviso' };
+    function mostrar(estado, tipo) {
+      const daConta = tipo === 'conta';
+      const TELAS = {
+        ok: ['E-mail confirmado!', daConta
+          ? 'Tudo certo: sua conta está verificada. Agora você já pode agendar e avaliar pelo PerFisio.'
+          : 'Tudo certo: sua conta está verificada. Agora é só entrar e começar a usar o PerFisio.'],
+        expirado: ['Este link expirou', daConta
+          ? 'Por segurança, o link de confirmação vale 48 horas. Entre na sua conta no PerFisio e peça um novo link no aviso "confirme seu e-mail".'
+          : 'Por segurança, o link de confirmação vale 48 horas. Entre na sua conta e clique em "reenviar" no aviso do topo para receber um novo.'],
+        invalido: ['Link inválido',
+          'Não encontramos essa confirmação. O link pode ter sido usado, cortado pelo aplicativo de e-mail ou já confirmado antes. Tente entrar normalmente.'],
+        incompleto: ['Link incompleto',
+          'Este endereço chegou sem o código de confirmação. Abra de novo o link do e-mail, ou copie o endereço inteiro para o navegador.'],
+        falha: ['Não foi possível confirmar agora', ''],
+      };
+      const [titulo, texto] = TELAS[estado] || TELAS.invalido;
+      const ico = ICONES[estado] || 'aviso';
+      document.getElementById('ico').innerHTML = `<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#${ico}"></use></svg>`; // esc: nome de ícone fixo
+      document.getElementById('titulo').textContent = titulo;
+      if (texto) document.getElementById('texto').textContent = texto;
+      document.getElementById('acao').textContent = daConta ? 'Voltar ao PerFisio' : 'Entrar no PerFisio';
+      document.getElementById('acao').href = daConta ? '/' : '/login.html';
+      document.title = titulo + ' — PerFisio';
+    }
+
+    (async function confirmar() {
+      if (!TOKEN) { mostrar('incompleto', null); return; }
+      try {
+        const r = await PF.api('/api/auth/verificar-email', { method: 'POST', body: { token: TOKEN } });
+        mostrar(r && r.estado, r && r.tipo);
+      } catch (e) {
+        document.getElementById('texto').textContent = e.status === 429
+          ? e.message
+          : e.message + ' Tente abrir o link de novo daqui a pouco.';
+        mostrar('falha', null);
+      }
+    })();
   </script>
 </body>
 </html>

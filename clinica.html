@@ -89,8 +89,9 @@
         <div class="form-grid">
           <div class="field"><label>Seu nome *</label><input type="text" id="avNome"></div>
           <div class="field"><label>Telefone / WhatsApp</label><input type="text" id="avTel"></div>
-          <div class="field full"><label>O que você está sentindo?</label><textarea id="avObs" placeholder="Ex.: dor no joelho ao subir escadas há 2 meses"></textarea></div>
+          <div class="field full"><label>O que você está sentindo?</label><textarea id="avObs" maxlength="2000" placeholder="Ex.: dor no joelho ao subir escadas há 2 meses"></textarea></div>
         </div>
+        <div class="captcha" id="avCaptcha" style="margin:10px 0;min-height:0"></div>
         <div style="margin-top:10px;font-size:.78rem;color:var(--text-soft);">A clínica recebe seu contato e retorna para agendar a avaliação.</div>
       </div>
       <div class="modal-foot">
@@ -103,6 +104,7 @@
   <script src="/assets/js/app.js"></script>
   <script src="/assets/js/api.js"></script>
   <script>
+    const esc = PF.esc;
     const LABEL = {
       esportiva: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#corrida"></use></svg> Esportiva', ortopedia: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#osso"></use></svg> Ortopedia', pilates: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#pilates"></use></svg> Pilates', neuro: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#neuro"></use></svg> Neuro',
       rpg: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#postura"></use></svg> RPG', respiratoria: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#pulmao"></use></svg> Respiratória', pelvica: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#pelvica"></use></svg> Pélvica', geriatrica: '<svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#idoso"></use></svg> Geriátrica',
@@ -130,31 +132,32 @@
       const c = CLI;
       const perfil = c.perfil || {};
       document.title = `${c.nome} — PerFisio`;
-      const ini = c.nome.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
-      const todasEsp = [...new Set(c.equipe.flatMap(f => f.especialidades))];
+      const ini = esc(c.nome.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase());
+      const todasEsp = [...new Set(c.equipe.flatMap(f => f.especialidades || []))];
+      const urlDoFisio = f => PF.urlSegura(f.url || (f.slug ? '/fisioterapeuta/' + encodeURIComponent(f.slug) : '/fisio.html?id=' + encodeURIComponent(f.id)));
       document.getElementById('conteudo').innerHTML = `
         <div class="pf-banner"></div>
         <div class="pf-card">
           <div class="pf-avatar">${ini}</div>
-          <div class="pf-nome">${perfil.titulo || c.nome}</div>
+          <div class="pf-nome">${esc(perfil.titulo || c.nome)}</div>
           <div class="pf-sub">${c.equipe.length} fisioterapeuta(s) no PerFisio</div>
           <div class="pf-meta">
-            ${c.endereco ? `<span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#local"></use></svg> ${c.endereco}</span>` : ''}
-            ${c.horario ? `<span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#relogio"></use></svg> ${c.horario}</span>` : ''}
-            ${c.telefone ? `<span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#telefone"></use></svg> ${c.telefone}</span>` : ''}
+            ${c.endereco ? `<span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#local"></use></svg> ${esc(c.endereco)}</span>` : ''}
+            ${c.horario ? `<span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#relogio"></use></svg> ${esc(c.horario)}</span>` : ''}
+            ${c.telefone ? `<span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#telefone"></use></svg> ${esc(c.telefone)}</span>` : ''}
           </div>
           <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:14px;">
-            ${todasEsp.map(e => `<span class="badge primary">${LABEL[e] || e}</span>`).join('')}
+            ${todasEsp.map(e => `<span class="badge primary">${LABEL[e] || esc(e)}</span>`).join('')}
             ${c.equipe.some(f => f.domiciliar) ? '<span class="badge amber"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#casa"></use></svg> Domiciliar</span>' : ''}
           </div>
           <div class="pf-cta">
-            <span class="pf-preco">${perfil.faixa_preco || ''}</span>
+            <span class="pf-preco">${esc(perfil.faixa_preco || '')}</span>
             <button class="btn btn-primary" style="padding:12px 26px;" onclick="irAgendar()"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg> Agendar horário</button>
-            <button class="btn btn-ghost" style="padding:12px 22px;" onclick="App.openModal('mAvaliacao')">Falar com a clínica</button>
+            <button class="btn btn-ghost" style="padding:12px 22px;" onclick="abrirSolicitacao()">Falar com a clínica</button>
           </div>
         </div>
 
-        ${perfil.bio ? `<div class="pf-sec"><h2>Sobre a clínica</h2><p>${perfil.bio.replace(/\n/g, '<br>')}</p></div>` : ''}
+        ${perfil.bio ? `<div class="pf-sec"><h2>Sobre a clínica</h2><p>${esc(perfil.bio).replace(/\n/g, '<br>')}</p></div>` : ''}
 
         <div class="pf-sec" id="secAgendar">
           <h2>Agende sua sessão</h2>
@@ -162,22 +165,23 @@
             Escolha o profissional e o horário — a confirmação sai na hora, sem precisar ligar.</p>
           <div class="equipe">
             ${c.equipe.map(f => {
-              const fi = f.nome.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
+              const fi = esc(f.nome.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase());
+              const cor = PF.corSegura(f.cor);
               return `<div class="eq-card">
-                <a href="${f.url || (f.slug ? '/fisioterapeuta/' + f.slug : '/fisio.html?id=' + f.id)}" style="display:block;color:inherit;">
-                  <div class="eq-top" style="background:linear-gradient(135deg,${f.cor},${f.cor}CC);"><span class="eq-av" style="background:${f.cor};">${fi}${f.tem_foto ? `<img src="/api/public/fisio-foto/${f.id}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span></div>
+                <a href="${urlDoFisio(f)}" style="display:block;color:inherit;">
+                  <div class="eq-top" style="background:linear-gradient(135deg,${cor},${cor}CC);"><span class="eq-av" style="background:${cor};">${fi}${f.tem_foto ? `<img src="/api/public/fisio-foto/${encodeURIComponent(f.id)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span></div>
                   <div class="eq-body" style="padding-bottom:6px;">
-                    <div class="eq-nome">${f.nome}</div>
-                    <div class="eq-esp">${f.esp || 'Fisioterapeuta'}${f.bairro ? ' · ' + f.bairro : ''}</div>
+                    <div class="eq-nome">${esc(f.nome)}</div>
+                    <div class="eq-esp">${esc(f.esp || 'Fisioterapeuta')}${f.bairro ? ' · ' + esc(f.bairro) : ''}</div>
                     <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:8px;">
-                      ${f.especialidades.slice(0, 3).map(e => `<span class="badge primary" style="font-size:.64rem;">${LABEL[e] || e}</span>`).join('')}
+                      ${(f.especialidades || []).slice(0, 3).map(e => `<span class="badge primary" style="font-size:.64rem;">${LABEL[e] || esc(e)}</span>`).join('')}
                       ${f.domiciliar ? '<span class="badge amber" style="font-size:.64rem;"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#casa"></use></svg></span>' : ''}
                     </div>
-                    ${f.preco ? `<div style="font-size:.78rem;font-weight:700;color:var(--ink);margin-top:8px;">${f.preco}</div>` : ''}
+                    ${f.preco ? `<div style="font-size:.78rem;font-weight:700;color:var(--ink);margin-top:8px;">${esc(f.preco)}</div>` : ''}
                   </div>
                 </a>
                 <div style="padding:0 16px 16px;">
-                  <a class="btn btn-primary btn-sm" style="width:100%;justify-content:center;" href="${f.url || (f.slug ? '/fisioterapeuta/' + f.slug : '/fisio.html?id=' + f.id)}#agendar"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg> Agendar horário</a>
+                  <a class="btn btn-primary btn-sm" style="width:100%;justify-content:center;" href="${urlDoFisio(f)}#agendar"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg> Agendar horário</a>
                 </div>
               </div>`;
             }).join('') || '<p style="color:var(--text-soft);">Nenhum profissional público ainda.</p>'}
@@ -193,11 +197,11 @@
       /* no domínio próprio, o site é da clínica: o topo vira a marca dela */
       if (dominioProprio) {
         const ini2 = c.nome.split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
-        document.getElementById('topoLogo').innerHTML = `<span class="mark">${ini2}</span> ${c.nome}`;
+        document.getElementById('topoLogo').innerHTML = `<span class="mark">${esc(ini2)}</span> ${esc(c.nome)}`;
         document.getElementById('topoLogo').href = '/';
         document.getElementById('topoNav').innerHTML = `
           <a href="#secAgendar">Agendar</a>
-          ${c.telefone ? `<a href="tel:${c.telefone.replace(/\D/g, '')}">${c.telefone}</a>` : ''}
+          ${c.telefone ? `<a href="tel:${c.telefone.replace(/\D/g, '') /* esc: só dígitos */}">${esc(c.telefone)}</a>` : ''}
           <a href="/login.html" class="btn btn-ghost btn-sm">Área da equipe</a>`;
       }
       iniciarMapa();
@@ -232,18 +236,25 @@
       pontos.forEach(p => {
         b.extend([p.lng, p.lat]);
         new mapboxgl.Marker({ color: '#0DA189' }).setLngLat([p.lng, p.lat])
-          .setPopup(new mapboxgl.Popup({ offset: 16 }).setHTML(`<b style="font-family:Inter,sans-serif;font-size:.82rem;">${p.nome}</b>`)).addTo(m);
+          .setPopup(new mapboxgl.Popup({ offset: 16 }).setHTML(`<b style="font-family:Inter,sans-serif;font-size:.82rem;">${esc(p.nome)}</b>`)).addTo(m);
       });
       m.on('load', () => { try { m.fitBounds(b, { padding: 60, maxZoom: 14 }); } catch (e) {} });
+    }
+
+    function abrirSolicitacao() {
+      App.openModal('mAvaliacao');
+      App.captcha.preparar('avCaptcha');
     }
 
     async function enviarSolicitacao() {
       if (!avNome.value.trim()) { App.toast('Informe seu nome', 'error'); return; }
       const btn = document.getElementById('btnAv'); btn.disabled = true;
       try {
+        const captcha = await App.captcha('avCaptcha');
         await PF.api('/api/public/leads', { method: 'POST', body: {
-          clinica_id: clinicaId, nome: avNome.value.trim(), telefone: avTel.value.trim() || null,
-          interesse: 'Avaliação fisioterapêutica', obs: avObs.value.trim() || null,
+          // o id da clínica carregada (a página pode ter vindo pelo slug ou pelo domínio próprio)
+          clinica_id: (CLI && CLI.id) || clinicaId, nome: avNome.value.trim(), telefone: avTel.value.trim() || null,
+          interesse: 'Avaliação fisioterapêutica', obs: avObs.value.trim() || null, captcha,
         }});
         App.closeModal('mAvaliacao');
         App.toast('Solicitação enviada! A clínica entrará em contato.');
