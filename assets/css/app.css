@@ -589,13 +589,13 @@ table.data tbody tr:hover { background: #F9FBFA; }
 }
 
 /* ============================================================
-   RODAPÉ — foto de atendimento sob vidro
-   Era uma linha de links sobre fundo branco. Agora é uma faixa
-   alta com a cena de uma sessão de fisioterapia ao fundo: o site
-   fala o tempo todo de gente cuidando de gente e não mostrava
-   ninguém fazendo isso. O conteúdo vive num painel de vidro, e a
-   foto continua visível em volta dele — senão o vidro não tem o
-   que desfocar e vira tinta chapada.
+   RODAPÉ — foto de atendimento sob vidro branco
+   Era uma linha de links sobre fundo branco. Agora é uma faixa com a
+   cena de uma sessão de fisioterapia ao fundo: o site fala o tempo todo
+   de gente cuidando de gente e não mostrava ninguém fazendo isso.
+   O painel de vidro tem a mesma largura da faixa "Comece grátis hoje"
+   (os dois recuam 6vw) e 80px de foto em volta. A foto continua visível
+   nessa moldura — senão o vidro não tem o que desfocar e vira tinta.
    ============================================================ */
 
 /* o símbolo encosta no rodapé: nasce na página branca e a base
@@ -604,64 +604,79 @@ table.data tbody tr:hover { background: #F9FBFA; }
 .rod-selo img { display: block; width: 160px; height: auto; }
 
 .lp-footer.rod { position: relative; isolation: isolate; overflow: hidden;
-  border-top: 0; margin-top: 0; padding: 0; display: block; text-align: left; color: #EAF6F3; }
+  border-top: 0; margin-top: 0; padding: 0; display: block; text-align: left; color: var(--text); }
 .lp-footer.rod .rod-cena {
   position: absolute; inset: 0; z-index: -1;
   background-image:
-    linear-gradient(180deg, rgba(5,28,31,.58), rgba(5,28,31,.40) 45%, rgba(5,28,31,.84)),
+    linear-gradient(180deg, rgba(5,28,31,.52), rgba(5,28,31,.38) 45%, rgba(5,28,31,.60)),
     url('/assets/img/rodape-atendimento.jpg');
   background-size: cover, cover;
   background-position: center, center 42%;
 }
-.lp-footer.rod .rod-corpo { max-width: 1140px; margin: 0 auto; padding: 104px 6vw 0; }
+/* sem max-width: a faixa de cima também não tem, e era o teto de 1140 que
+   deixava o painel 155px das bordas contra 78px dela */
+.lp-footer.rod .rod-corpo { padding: 80px 6vw; }
 
 .lp-footer.rod .rod-vidro {
-  display: grid; grid-template-columns: 1.25fr 2fr; gap: 48px;
-  padding: 44px 44px; border-radius: var(--r-2xl, 26px);
-  background: rgba(6,32,35,.66);
-  border: 1px solid rgba(255,255,255,.2);
+  /* gap só entre colunas: no eixo das linhas ele se somava à margem da
+     assinatura e abria um vão de 84px dentro do painel */
+  display: grid; grid-template-columns: 1.25fr 2fr; gap: 0 48px;
+  padding: 44px 44px 0; border-radius: var(--r-2xl, 26px);
+  /* 72% deixava a maca branca da foto atravessar e o painel ia de cinza-médio a
+     quase branco: o texto pequeno chegava a 2,8:1 nos trechos claros. Quem faz o
+     vidro é o raio do desfoque, não a transparência — 86% mantém o efeito e dá
+     ao texto um fundo estável. */
+  background: rgba(255,255,255,.86);
+  border: 1px solid rgba(255,255,255,.85);
   /* o -webkit- vem antes: invertido, o build descarta a propriedade que o
      Chrome lê e o vidro perde o desfoque só em produção */
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
-  box-shadow: 0 24px 60px -24px rgba(0,0,0,.6);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  box-shadow: 0 30px 70px -28px rgba(5,28,31,.6);
 }
 .lp-footer.rod .rod-sobre .rod-logo { height: 30px; width: auto; display: block; }
-.lp-footer.rod .rod-sobre p { margin-top: 16px; font-size: .9rem; line-height: 1.65; color: #CFE6E1; }
+.lp-footer.rod .rod-sobre p { margin-top: 16px; font-size: .9rem; line-height: 1.65; color: var(--text); }
 .lp-footer.rod .rod-sobre .rod-cta {
   display: inline-flex; align-items: center; gap: 7px; margin-top: 20px;
   padding: 11px 20px; border-radius: var(--r-pill, 999px);
-  background: #fff; color: #06403A; font-size: .88rem; font-weight: 800;
+  background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+  color: #fff; font-size: .88rem; font-weight: 800;
+  box-shadow: 0 10px 22px -10px rgba(13,161,137,.7);
   transition: transform var(--dur, .2s) var(--ease, ease), box-shadow var(--dur, .2s) var(--ease, ease);
 }
-.lp-footer.rod .rod-sobre .rod-cta:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -10px rgba(0,0,0,.6); }
+.lp-footer.rod .rod-sobre .rod-cta:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -10px rgba(13,161,137,.8); }
 
 .lp-footer.rod .rod-colunas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
 .lp-footer.rod .rod-colunas h3 { font-size: .72rem; font-weight: 800; letter-spacing: 1.6px;
-  text-transform: uppercase; color: #8FE3CF; margin-bottom: 14px; line-height: 1.5;
+  text-transform: uppercase; color: var(--primary-ink); margin-bottom: 14px; line-height: 1.5;
   /* "Para fisioterapeutas" quebra em duas linhas e as outras não: sem reservar
      as duas, cada lista da fileira começava numa altura */
   min-height: 2.2em; }
 .lp-footer.rod .rod-colunas ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.lp-footer.rod .rod-colunas a { font-size: .9rem; font-weight: 600; color: #E3F2EE;
+.lp-footer.rod .rod-colunas a { font-size: .9rem; font-weight: 600; color: var(--ink);
   transition: color var(--dur, .2s) var(--ease, ease); }
-.lp-footer.rod .rod-colunas a:hover { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.lp-footer.rod .rod-colunas a:hover { color: var(--primary-deep); text-decoration: underline; text-underline-offset: 3px; }
 
-.lp-footer.rod .rod-base { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px;
-  padding: 30px 0 38px; font-size: .8rem; color: #CBE2DD; }
+/* a assinatura entrou no painel: fora dele, a moldura de 80px de foto
+   deixaria de ser moldura e viraria faixa de texto */
+.lp-footer.rod .rod-base { grid-column: 1 / -1; margin-top: 34px;
+  border-top: 1px solid rgba(12,46,42,.13); padding: 18px 0 22px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px;
+  font-size: .8rem; color: var(--text); }
 .lp-footer.rod .rod-base .sep { flex: 1; }
-.lp-footer.rod .rod-base a { color: #CFE6E1; text-decoration: underline; text-underline-offset: 3px; }
-.lp-footer.rod .rod-base a:hover { color: #fff; }
-.lp-footer.rod .rod-credito { font-size: .74rem; color: #A8C6C1; }
-.lp-footer.rod .rod-credito a { color: #A8C6C1; }
+.lp-footer.rod .rod-base a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.lp-footer.rod .rod-base a:hover { color: var(--primary-deep); }
+.lp-footer.rod .rod-credito { font-size: .74rem; color: var(--text); }
+.lp-footer.rod .rod-credito a { color: var(--text); }
 
 @media (max-width: 900px) {
-.lp-footer.rod .rod-vidro { grid-template-columns: 1fr; gap: 30px; padding: 30px 26px; }
-.lp-footer.rod .rod-corpo { padding-top: 48px; }
+.lp-footer.rod .rod-vidro { grid-template-columns: 1fr; gap: 30px; padding: 30px 26px 0; }
+/* os 80px de moldura valem no celular também: é o que faz a foto moldar */
+.lp-footer.rod .rod-corpo { padding: 80px 6vw; }
+.lp-footer.rod .rod-base { margin-top: 26px; }
 .rod-selo img { width: 116px; }
 }
 @media (max-width: 560px) {
 .lp-footer.rod .rod-colunas { grid-template-columns: 1fr 1fr; gap: 22px; }
-.lp-footer.rod .rod-base { padding-bottom: 26px; }
 }
 @media (prefers-reduced-motion: reduce) { .lp-footer.rod .rod-sobre .rod-cta:hover { transform: none; } }
