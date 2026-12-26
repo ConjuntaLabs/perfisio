@@ -620,19 +620,25 @@ table.data tbody tr:hover { background: #F9FBFA; }
 .lp-footer.rod .rod-vidro {
   /* gap só entre colunas: no eixo das linhas ele se somava à margem da
      assinatura e abria um vão de 84px dentro do painel */
-  display: grid; grid-template-columns: 1.25fr 2fr; gap: 0 48px;
-  padding: 44px 44px 0; border-radius: var(--r-2xl, 26px);
-  /* 72% deixava a maca branca da foto atravessar e o painel ia de cinza-médio a
-     quase branco: o texto pequeno chegava a 2,8:1 nos trechos claros. Quem faz o
-     vidro é o raio do desfoque, não a transparência — 86% mantém o efeito e dá
-     ao texto um fundo estável. */
-  background: rgba(255,255,255,.86);
-  border: 1px solid rgba(255,255,255,.85);
+  display: grid; grid-template-columns: 1.25fr 2fr; gap: 0 56px;
+  padding: 62px 58px 0; border-radius: var(--r-2xl, 26px);
+  /* Transparência alta com texto escuro é um problema de extremos: a maca
+     branca da foto lavava o texto pequeno e a camisa escura do fisioterapeuta
+     o engolia. Em vez de empilhar branco por cima (que mata a transparência),
+     o próprio vidro clareia o que está atrás — brightness — e um desfoque
+     grande apaga os extremos. Sobra menos tinta e mais cena. */
+  background: rgba(255,255,255,.52);
+  border: 1px solid rgba(255,255,255,.6);
   /* o -webkit- vem antes: invertido, o build descarta a propriedade que o
      Chrome lê e o vidro perde o desfoque só em produção */
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  backdrop-filter: blur(20px) saturate(150%);
-  box-shadow: 0 30px 70px -28px rgba(5,28,31,.6);
+  -webkit-backdrop-filter: blur(34px) saturate(135%) brightness(1.85);
+  backdrop-filter: blur(34px) saturate(135%) brightness(1.85);
+  box-shadow: 0 30px 70px -28px rgba(5,28,31,.55);
+}
+/* sem backdrop-filter não há clareamento nenhum e o texto escuro cairia
+   sobre a foto crua: aí o branco precisa fazer o trabalho sozinho */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lp-footer.rod .rod-vidro { background: rgba(255,255,255,.92); }
 }
 .lp-footer.rod .rod-sobre .rod-logo { height: 30px; width: auto; display: block; }
 .lp-footer.rod .rod-sobre p { margin-top: 16px; font-size: .9rem; line-height: 1.65; color: var(--text); }
@@ -648,7 +654,9 @@ table.data tbody tr:hover { background: #F9FBFA; }
 
 .lp-footer.rod .rod-colunas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
 .lp-footer.rod .rod-colunas h3 { font-size: .72rem; font-weight: 800; letter-spacing: 1.6px;
-  text-transform: uppercase; color: var(--primary-ink); margin-bottom: 14px; line-height: 1.5;
+  /* o teal da marca tem luminosidade média e não aguenta fundo translúcido:
+     sobre o vidro ele ficava em 3,55:1. A marca segue no botão e no hover. */
+  text-transform: uppercase; color: var(--ink); margin-bottom: 14px; line-height: 1.5;
   /* "Para fisioterapeutas" quebra em duas linhas e as outras não: sem reservar
      as duas, cada lista da fileira começava numa altura */
   min-height: 2.2em; }
@@ -659,8 +667,8 @@ table.data tbody tr:hover { background: #F9FBFA; }
 
 /* a assinatura entrou no painel: fora dele, a moldura de 80px de foto
    deixaria de ser moldura e viraria faixa de texto */
-.lp-footer.rod .rod-base { grid-column: 1 / -1; margin-top: 34px;
-  border-top: 1px solid rgba(12,46,42,.13); padding: 18px 0 22px;
+.lp-footer.rod .rod-base { grid-column: 1 / -1; margin-top: 42px;
+  border-top: 1px solid rgba(12,46,42,.16); padding: 22px 0 30px;
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px;
   font-size: .8rem; color: var(--text); }
 .lp-footer.rod .rod-base .sep { flex: 1; }
@@ -670,7 +678,7 @@ table.data tbody tr:hover { background: #F9FBFA; }
 .lp-footer.rod .rod-credito a { color: var(--text); }
 
 @media (max-width: 900px) {
-.lp-footer.rod .rod-vidro { grid-template-columns: 1fr; gap: 30px; padding: 30px 26px 0; }
+.lp-footer.rod .rod-vidro { grid-template-columns: 1fr; gap: 34px; padding: 38px 28px 0; }
 /* os 80px de moldura valem no celular também: é o que faz a foto moldar */
 .lp-footer.rod .rod-corpo { padding: 80px 6vw; }
 .lp-footer.rod .rod-base { margin-top: 26px; }
