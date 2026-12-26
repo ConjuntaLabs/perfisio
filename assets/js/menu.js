@@ -79,6 +79,18 @@
       font-size: .88rem; font-weight: 600; color: var(--text, #26343A); white-space: nowrap; }
     .lp-mais-caixa a:hover { background: var(--bg, #F4F7F6); color: var(--ink, #0F2A2E); }
     @media (max-width: 900px) { .lp-mais, .lp-mais-caixa { display: none !important; } }
+
+    /* ---- "Entrar" + "Criar perfil grátis" são um par ----
+       Soltos na lista, os dois herdavam o mesmo respiro dos links (16 a 22px
+       conforme a página) e liam como mais dois itens do menu, não como as
+       ações do cabeçalho. O par anda junto, com um respiro só dele. */
+    .lp-par { display: flex; align-items: center; gap: 9px; }
+    @media (max-width: 900px) {
+      /* na barra do celular o par some com os links e, na folha aberta, os dois
+         voltam a ser blocos de largura inteira — por isso ele deixa de existir
+         como caixa e entrega os filhos ao nav */
+      .lp-par { display: contents; }
+    }
   `;
 
   const folha = document.createElement('style');
@@ -123,8 +135,25 @@
   /* ================= "Mais": o que não couber na barra =================
      Mede de verdade em vez de decidir por largura de tela: cada página tem a
      sua lista de links, e a fonte pode chegar depois e mudar tudo de lugar. */
-  const primeiroBotao = nav.querySelector('.btn');
+  /* o par entra antes de qualquer medida: o "Mais" é inserido na frente dele,
+     e os botões deixam de ser filhos diretos do nav */
+  /* o carrinho da loja também é .btn, mas não é ação de cabeçalho: dentro do
+     par ele sumiria da barra do celular, que é justamente onde ele não pode sumir */
+  const botoes = [...nav.children].filter(el =>
+    el.classList && el.classList.contains('btn') && !el.hasAttribute('data-loja-cart'));
+  let ancora = nav.querySelector('.btn');
+  if (botoes.length > 1) {
+    const par = document.createElement('span');
+    par.className = 'lp-par';
+    nav.insertBefore(par, botoes[0]);
+    botoes.forEach(b => par.appendChild(b));
+    ancora = par;
+  }
+
   const movediços = [...nav.querySelectorAll('a')].filter(a => !a.classList.contains('btn') && !a.closest('[data-loja-cart]'));
+
+  // quantos links ficam à vista na barra; o excedente é do "Mais"
+  const TETO = 4;
 
   if (movediços.length) {
     const mais = document.createElement('button');
@@ -132,7 +161,7 @@
     mais.type = 'button';
     mais.setAttribute('aria-expanded', 'false');
     mais.innerHTML = 'Mais <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>';
-    nav.insertBefore(mais, primeiroBotao || null);
+    nav.insertBefore(mais, ancora || null);
 
     const caixa = document.createElement('div');
     caixa.className = 'lp-mais-caixa';
@@ -170,13 +199,17 @@
       const folgaDireita = parseFloat(getComputedStyle(cabecalho).paddingRight) || 0;
       const sobra = () =>
         nav.getBoundingClientRect().right > cabecalho.getBoundingClientRect().right - folgaDireita + 1;
-      if (!sobra()) return;
-
+      /* Caber não bastava: com nove links a barra cabia e mesmo assim virava
+         uma parede de texto, encostando no logo e nos botões. Agora há um teto
+         — só os TETO primeiros ficam à vista, o resto desce para o "Mais" por
+         decisão, não por falta de espaço. A medida continua depois, para as
+         telas em que nem esses TETO cabem. */
       mais.style.display = 'inline-flex';
+      let i = movediços.length - 1;
       // tira do fim para o começo: o que está mais à direita é o menos importante
-      for (let i = movediços.length - 1; i >= 0 && sobra(); i--) {
-        caixa.insertBefore(movediços[i], caixa.firstChild);
-      }
+      const recolher = () => caixa.insertBefore(movediços[i--], caixa.firstChild);
+      while (i >= TETO) recolher();
+      while (i >= 0 && sobra()) recolher();
       // nenhum link sobrou na barra e ainda não coube: o "Mais" sozinho não ajuda
       if (!caixa.children.length) mais.style.display = 'none';
     }

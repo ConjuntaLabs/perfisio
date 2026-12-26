@@ -208,6 +208,25 @@
     .feat p { font-size: .87rem; color: var(--text-soft); margin-top: 8px; line-height: 1.6; }
     @media (prefers-reduced-motion: reduce) { .feat:hover { transform: none; } }
 
+    /* "Gestão completa" em 3 colunas: com auto-fit a seção abria em 4 e os seis
+       blocos viravam uma fileira de 4 + uma de 2, desequilibrada. 3x2 fecha. */
+    #clinicas .feat-grid { grid-template-columns: repeat(3, 1fr); max-width: 1080px; }
+    @media (max-width: 920px) { #clinicas .feat-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 600px) { #clinicas .feat-grid { grid-template-columns: 1fr; } }
+
+    /* ---- ícones ----
+       A animação é a que o icones-animados.js já faz na seção escura: o contorno
+       se desenha, uma luz corre pelo caminho e o preenchimento entra por último,
+       disparando quando a seção aparece e de novo a cada passagem do mouse.
+       Aqui só vem o que o fundo claro pede: o quadro se acende junto, e a luz
+       deixa de ser branca (sobre o traço já branco do hover, sumia). */
+    .feat .f-ico { transition: background var(--dur) var(--ease), color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+    .feat:hover .f-ico {
+      background: linear-gradient(140deg, var(--primary), var(--primary-dark));
+      color: #fff; box-shadow: 0 10px 22px -9px rgba(13,161,137,.6);
+      --luz-icone: #BFF5E7;
+    }
+
     .cta-band { background: var(--ink); color: #fff; text-align: center; padding: 72px 6vw; border-radius: var(--r-2xl); margin: 0 6vw 56px; position: relative; overflow: hidden; box-shadow: var(--shadow-lg); }
     /* dois focos de luz em vez de um: o bloco deixa de ser um retângulo chapado
        e ganha profundidade sem precisar de imagem */
@@ -562,8 +581,8 @@
       <a href="#profissionais">Encontrar fisioterapeuta</a>
       <a href="site-para-fisioterapeutas">Para fisioterapeutas</a>
       <a href="#clinicas">Para clínicas</a>
-      <a href="#sistema">O sistema</a>
       <a href="planos.html">Planos</a>
+      <a href="#sistema">O sistema</a>
       <a href="/vagas">Vagas</a>
       <a href="/cursos">Cursos</a>
       <a href="/loja">Loja</a>
@@ -734,7 +753,7 @@
   </section>
 
   <!-- PARA CLÍNICAS -->
-  <section class="section" id="clinicas" style="background:var(--bg);">
+  <section class="section" id="clinicas" data-icones-animados style="background:var(--bg);">
     <h2>Gestão completa para sua clínica ou consultório</h2>
     <p class="sec-sub">Muito além do perfil: o PerFisio é um CRM e sistema de gestão feito para fisioterapeutas — por <b>R$ 40 ao mês</b> por profissional.</p>
     <div class="feat-grid">
@@ -1726,6 +1745,6 @@
   <script src="/assets/js/indicacao.js?v=1"></script>
   <script src="/assets/js/logo.js?v=4"></script>
   <script src="/assets/js/titulo.js?v=1"></script>
-  <script src="/assets/js/menu.js?v=5"></script>
+  <script src="/assets/js/menu.js?v=6"></script>
 </body>
 </html>

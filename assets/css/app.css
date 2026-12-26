@@ -12,7 +12,9 @@
 /* ícone que se desenha: contorno, luz correndo e o preenchimento no fim
    (assets/js/icones-animados.js — a página funciona sem ele, com o ícone parado) */
 .i-anima .i-traco { fill: none; stroke: currentColor; stroke-width: 40; stroke-linecap: round; stroke-linejoin: round; }
-.i-anima .i-luz { fill: none; stroke: #fff; stroke-width: 46; stroke-linecap: round; opacity: 0; filter: drop-shadow(0 0 7px #fff); }
+/* a luz era branca fixa: sobre fundo claro, ou sobre o traco branco de um icone
+   aceso no hover, ela desaparecia. Quem acende escolhe a cor por --luz-icone. */
+.i-anima .i-luz { fill: none; stroke: var(--luz-icone, #fff); stroke-width: 46; stroke-linecap: round; opacity: 0; filter: drop-shadow(0 0 7px var(--luz-icone, #fff)); }
 .i-anima .i-cheio { fill: currentColor; }
 
 :root {
