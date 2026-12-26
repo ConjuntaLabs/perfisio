@@ -404,91 +404,138 @@
     .com-lista li .ck { flex: none; width: 26px; height: 26px; border-radius: 8px; background: var(--primary-soft); color: var(--primary-dark); display: grid; place-items: center; font-size: .82rem; }
     .com-lista li span.txt { font-weight: 600; }
     .com-lista li small { display: block; font-weight: 500; font-size: .84rem; color: var(--text-soft); margin-top: 3px; line-height: 1.55; }
-    /* a arte encosta na seção de baixo: a seção não tem espaço no rodapé e a coluna alinha embaixo */
-    #comunidade { padding-bottom: 0; }
-    .com-art { position: relative; align-self: end; }
+    .com-art { position: relative; }
     .com-art::before {
       content: ''; position: absolute; inset: 6% -6% 0 -6%; border-radius: 24px;
       background: radial-gradient(60% 60% at 50% 45%, rgba(13,161,137,.16), transparent 70%);
     }
 
-    /* ===== Mockup da página do profissional (recriado do Figma) =====
-       Desenhado numa base de 560x352: toda medida é calc(N * var(--s)), então a composição
-       inteira acompanha a largura da coluna. O celular termina no fim da seção. */
-    .pm { position: relative; container-type: inline-size; }
-    .pm-palco { position: relative; --s: calc(100cqw / 560); height: calc(352 * var(--s)); }
-    .pm-palco > * { position: absolute; }
-    .pm-cartao { background: #fff; border-radius: calc(13 * var(--s)); box-shadow: 0 calc(12 * var(--s)) calc(30 * var(--s)) rgba(12,46,42,.14); }
-    .pm-ico { flex: none; display: grid; place-items: center; border-radius: calc(7 * var(--s)); background: var(--primary-soft);
-      color: var(--primary-dark); width: calc(21 * var(--s)); height: calc(21 * var(--s)); font-size: calc(11 * var(--s)); }
-    .pm-sala { left: calc(376 * var(--s)); top: calc(58 * var(--s)); width: calc(184 * var(--s)); height: calc(198 * var(--s));
-      object-fit: cover; border-radius: calc(14 * var(--s)); box-shadow: 0 calc(14 * var(--s)) calc(34 * var(--s)) rgba(12,46,42,.18); }
-    .pm-domiciliar { left: calc(84 * var(--s)); top: 0; width: calc(212 * var(--s)); z-index: 6;
-      display: flex; align-items: center; gap: calc(9 * var(--s)); padding: calc(10 * var(--s)) calc(14 * var(--s));
-      font-size: calc(13 * var(--s)); font-weight: 700; color: var(--ink); white-space: nowrap; }
-    .pm-tile { left: calc(382 * var(--s)); top: 0; width: calc(46 * var(--s)); height: calc(46 * var(--s)); z-index: 5;
-      border-radius: calc(14 * var(--s)); background: var(--primary); color: #fff; display: grid; place-items: center;
-      font-size: calc(19 * var(--s)); box-shadow: 0 calc(8 * var(--s)) calc(20 * var(--s)) rgba(13,161,137,.35); }
-    .pm-link { left: 0; top: calc(62 * var(--s)); width: calc(136 * var(--s)); z-index: 3; white-space: nowrap;
-      display: flex; align-items: center; gap: calc(6 * var(--s)); padding: calc(10 * var(--s)) calc(11 * var(--s));
-      border-radius: calc(12 * var(--s)); background: #AFEFDC; color: #0A6B57; font-weight: 800; font-size: calc(10.5 * var(--s)); }
-    .pm-dupla { left: calc(90 * var(--s)); top: calc(116 * var(--s)); width: calc(56 * var(--s)); height: calc(58 * var(--s)); z-index: 6;
-      object-fit: cover; border-radius: calc(9 * var(--s)); box-shadow: 0 calc(8 * var(--s)) calc(18 * var(--s)) rgba(12,46,42,.2); }
-    .pm-aval { left: calc(376 * var(--s)); top: calc(272 * var(--s)); width: calc(172 * var(--s)); white-space: nowrap;
-      display: flex; align-items: center; gap: calc(7 * var(--s)); padding: calc(10 * var(--s)) calc(12 * var(--s));
-      border-radius: calc(12 * var(--s)); background: #FFFAEB; color: #B4690E; font-weight: 800; font-size: calc(13 * var(--s));
-      box-shadow: 0 calc(10 * var(--s)) calc(24 * var(--s)) rgba(12,46,42,.1); }
-    .pm-form { left: 0; top: calc(198 * var(--s)); width: calc(140 * var(--s)); padding: calc(11 * var(--s)); z-index: 4; }
-    .pm-form .t { display: block; font-size: calc(12 * var(--s)); font-weight: 800; color: var(--ink); margin-bottom: calc(8 * var(--s)); }
-    .pm-form .l { border: 1px solid var(--line); border-radius: calc(8 * var(--s)); padding: calc(7 * var(--s)) calc(9 * var(--s));
-      font-size: calc(9 * var(--s)); color: var(--ink); font-weight: 600; }
-    .pm-form .l + .l { margin-top: calc(6 * var(--s)); }
-    .pm-form small { display: block; color: var(--text-soft); font-weight: 500; }
-    .pm-perfil { left: calc(424 * var(--s)); top: calc(4 * var(--s)); width: calc(136 * var(--s)); z-index: 7;
-      overflow: hidden; text-align: center; padding-bottom: calc(11 * var(--s)); }
-    .pm-perfil .capa { width: 100%; height: calc(54 * var(--s)); object-fit: cover; display: block; }
-    .pm-perfil .av { width: calc(36 * var(--s)); height: calc(36 * var(--s)); border-radius: 50%; object-fit: cover;
-      border: calc(2 * var(--s)) solid #fff; margin-top: calc(-18 * var(--s)); position: relative; }
-    .pm-perfil .nome { font-size: calc(11 * var(--s)); font-weight: 800; color: var(--ink); margin-top: calc(3 * var(--s)); }
-    .pm-perfil .nome i { color: var(--primary); font-style: normal; }
-    .pm-perfil .sub { font-size: calc(8.5 * var(--s)); color: var(--text-soft); }
-    .pm-perfil .chip { display: inline-block; margin-top: calc(5 * var(--s)); padding: calc(3 * var(--s)) calc(9 * var(--s));
-      border-radius: 999px; background: var(--primary-soft); color: var(--primary-dark); font-size: calc(8 * var(--s)); font-weight: 700; }
-    .pm-perfil .ver { margin: calc(8 * var(--s)) calc(10 * var(--s)) 0; border: 1px solid #DCDCF6; border-radius: calc(8 * var(--s));
-      padding: calc(6 * var(--s)); font-size: calc(9 * var(--s)); font-weight: 700; color: #5F56D6; }
-    /* o celular é a peça principal: maior que os cartões em volta, cortado no fim da seção */
-    .pm-fone { left: calc(140 * var(--s)); top: calc(30 * var(--s)); width: calc(232 * var(--s)); height: calc(322 * var(--s)); z-index: 5;
-      background: #fff; border: calc(2 * var(--s)) solid #5DE0BA; border-radius: calc(22 * var(--s)) calc(22 * var(--s)) 0 0;
-      padding: calc(9 * var(--s)); overflow: hidden; box-shadow: 0 calc(16 * var(--s)) calc(38 * var(--s)) rgba(12,46,42,.2); }
-    /* dentro do celular tudo cresce junto: a tela redefine a unidade de medida */
-    .pm-tela { --s: calc(100cqw / 560 * 1.27); }
-    .pm-fone .topo { display: flex; align-items: center; gap: calc(6 * var(--s)); margin-bottom: calc(9 * var(--s)); }
+    /* ===== Mockup da página do profissional =====
+       Antes a composição tinha proporção fixa (560x352) e era ancorada embaixo:
+       ficava 228px mais baixa que a coluna de texto e o celular saía cortado na
+       borda da seção. Agora ela preenche a coluna: o palco é um container de
+       tamanho, e a unidade --s vem do MENOR entre a largura e a altura
+       disponíveis, então a arte inteira cabe e fica centrada em qualquer
+       formato de coluna. Tudo é calc(N * var(--s)) sobre um desenho de 500x540. */
+    .pm { height: 100%; container-type: inline-size; }
+    /* a horizontal escala pela largura (--s), a vertical acompanha a altura real
+       da coluna em %. Com proporção fixa a arte só preenchia a coluna numa
+       largura: entre 861 e 1100px ela encolhia e sobravam 250px de vazio. */
+    .pm-palco { height: 100%; --s: calc(100cqw / 500); }
+    .pm-arte { position: relative; width: 100%; height: 100%; }
+    .pm-arte > * { position: absolute; }
+    .pm-cartao { background: #fff; border-radius: calc(13 * var(--s));
+      box-shadow: 0 calc(12 * var(--s)) calc(30 * var(--s)) rgba(12,46,42,.15); }
+    .pm-ico { flex: none; display: grid; place-items: center; border-radius: calc(7 * var(--s));
+      background: var(--primary-soft); color: var(--primary-deep);
+      width: calc(22 * var(--s)); height: calc(22 * var(--s)); font-size: calc(11 * var(--s)); }
+
+    /* ---- o celular, peça principal: agora inteiro, sem corte ---- */
+    .pm-fone { left: calc(132 * var(--s)); top: calc(8 * var(--s)); bottom: calc(8 * var(--s));
+      width: calc(240 * var(--s)); z-index: 5; display: flex; flex-direction: column; justify-content: space-between;
+      background: #fff; border: calc(2 * var(--s)) solid #5DE0BA;
+      border-radius: calc(26 * var(--s)); padding: calc(11 * var(--s)); overflow: hidden;
+      box-shadow: 0 calc(18 * var(--s)) calc(44 * var(--s)) rgba(12,46,42,.22); }
+    .pm-fone .topo { display: flex; align-items: center; gap: calc(6 * var(--s)); }
     .pm-fone .topo i { width: calc(6 * var(--s)); height: calc(6 * var(--s)); border-radius: 50%; background: var(--primary); }
     .pm-fone .topo u { flex: 1; height: calc(3 * var(--s)); border-radius: 999px; background: var(--primary-soft); }
-    .pm-fone .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: calc(7 * var(--s));
-      font-size: calc(10 * var(--s)); font-weight: 800; color: var(--ink); }
-    .pm-fone .head em { font-style: normal; font-size: calc(8 * var(--s)); color: var(--text-soft); letter-spacing: calc(1.5 * var(--s)); }
-    .pm-capa { position: relative; border-radius: calc(9 * var(--s)); overflow: hidden; height: calc(46 * var(--s)); }
+    .pm-fone .head { display: flex; align-items: center; justify-content: space-between;
+      margin: calc(9 * var(--s)) 0 calc(8 * var(--s));
+      font-size: calc(11 * var(--s)); font-weight: 800; color: var(--ink); }
+    .pm-fone .head em { font-style: normal; display: flex; gap: calc(5 * var(--s)); color: var(--text-soft); }
+    .pm-fone .head em .i { width: calc(10 * var(--s)); height: calc(10 * var(--s)); }
+    .pm-capa { position: relative; border-radius: calc(10 * var(--s)); overflow: hidden; height: calc(48 * var(--s)); }
     .pm-capa img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .pm-capa span { position: absolute; right: calc(6 * var(--s)); top: calc(7 * var(--s)); background: #5F56D6; color: #fff;
-      border-radius: 999px; padding: calc(3 * var(--s)) calc(8 * var(--s)); font-size: calc(7.5 * var(--s)); font-weight: 700; }
-    .pm-fone .av { width: calc(30 * var(--s)); height: calc(30 * var(--s)); border-radius: 50%; object-fit: cover; display: block;
-      border: calc(2 * var(--s)) solid #fff; margin: calc(-15 * var(--s)) 0 0 calc(4 * var(--s)); position: relative; }
-    .pm-fone .nome { font-size: calc(11.5 * var(--s)); font-weight: 800; color: var(--ink); margin-top: calc(4 * var(--s)); }
-    .pm-fone .sub { font-size: calc(8 * var(--s)); color: var(--text-soft); }
-    .pm-fone .li { display: flex; gap: calc(5 * var(--s)); align-items: center; font-size: calc(8 * var(--s)); color: var(--ink); margin-top: calc(5 * var(--s)); }
-    .pm-fone .li u { text-decoration: none; color: var(--primary-dark); font-weight: 700; }
-    .pm-fone .sec { font-size: calc(9 * var(--s)); font-weight: 800; color: var(--ink); margin-top: calc(9 * var(--s)); }
-    .pm-fone .txt { font-size: calc(7.5 * var(--s)); line-height: 1.5; color: var(--text-soft); margin-top: calc(3 * var(--s)); }
-    .pm-wpp { margin-top: calc(10 * var(--s)); border-radius: calc(9 * var(--s)); background: #5F56D6; color: #fff;
-      text-align: center; padding: calc(7 * var(--s)); font-size: calc(9 * var(--s)); font-weight: 700; }
+    .pm-capa span { position: absolute; right: calc(6 * var(--s)); top: calc(7 * var(--s));
+      display: flex; align-items: center; gap: calc(4 * var(--s)); background: rgba(255,255,255,.92);
+      color: var(--ink); border-radius: 999px; padding: calc(3 * var(--s)) calc(8 * var(--s));
+      font-size: calc(8 * var(--s)); font-weight: 700; }
+    .pm-capa span .i { width: calc(8 * var(--s)); height: calc(8 * var(--s)); }
+    .pm-fone .av { width: calc(38 * var(--s)); height: calc(38 * var(--s)); border-radius: 50%; object-fit: cover;
+      display: block; border: calc(2.5 * var(--s)) solid #fff; margin: calc(-19 * var(--s)) 0 0 calc(4 * var(--s)); position: relative; }
+    .pm-fone .nome { display: flex; align-items: center; gap: calc(4 * var(--s));
+      font-size: calc(13 * var(--s)); font-weight: 800; color: var(--ink); margin-top: calc(5 * var(--s)); }
+    .pm-fone .nome .i { width: calc(11 * var(--s)); height: calc(11 * var(--s)); color: var(--primary); }
+    .pm-fone .sub { font-size: calc(9.5 * var(--s)); color: var(--text-soft); margin-top: calc(1 * var(--s)); }
+    .pm-fone .li { display: flex; gap: calc(6 * var(--s)); align-items: center;
+      font-size: calc(9 * var(--s)); color: var(--ink); margin-top: calc(6 * var(--s)); }
+    .pm-fone .li .i { width: calc(10 * var(--s)); height: calc(10 * var(--s)); color: var(--primary-deep); }
+    .pm-fone .li u { text-decoration: none; color: var(--primary-deep); font-weight: 700; }
+    .pm-fone .sec { font-size: calc(9.5 * var(--s)); font-weight: 800; color: var(--ink); margin-top: calc(9 * var(--s)); }
+    .pm-fone .txt { font-size: calc(8.5 * var(--s)); line-height: 1.55; color: var(--text-soft); margin-top: calc(4 * var(--s)); }
+    .pm-chips { display: flex; gap: calc(4 * var(--s)); flex-wrap: wrap; margin-top: calc(6 * var(--s)); }
+    .pm-chips b { font-weight: 700; font-size: calc(8 * var(--s)); padding: calc(3 * var(--s)) calc(8 * var(--s));
+      border-radius: 999px; background: var(--primary-soft); color: var(--primary-deep); }
+
+    /* a agenda dentro do perfil: é o que o mockup precisa dizer — a página
+       não só mostra o profissional, ela marca a sessão */
+    .pm-form { border: 1px solid var(--line); border-radius: calc(8 * var(--s));
+      padding: calc(5 * var(--s)) calc(9 * var(--s)); margin-top: calc(4 * var(--s));
+      font-size: calc(8.5 * var(--s)); font-weight: 600; color: var(--ink); }
+    .pm-form b { color: var(--primary-deep); }
+    .pm-form small { display: block; font-weight: 500; color: var(--text-soft); font-size: calc(7.5 * var(--s)); }
+    .pm-dias { display: flex; gap: calc(4 * var(--s)); margin-top: calc(7 * var(--s)); }
+    .pm-dias span { flex: 1; text-align: center; border: 1px solid var(--line); border-radius: calc(8 * var(--s));
+      padding: calc(4 * var(--s)) 0; font-size: calc(7.5 * var(--s)); color: var(--text-soft); font-weight: 600; line-height: 1.4; }
+    .pm-dias span b { display: block; font-size: calc(10 * var(--s)); color: var(--ink); font-weight: 800; }
+    .pm-dias span.on { background: var(--primary-deep); border-color: var(--primary-deep); color: #CDEFE7; }
+    .pm-dias span.on b { color: #fff; }
+    .pm-horas { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(4 * var(--s)); margin-top: calc(5 * var(--s)); }
+    .pm-horas i { font-style: normal; text-align: center; border: 1px solid var(--line); border-radius: calc(7 * var(--s));
+      padding: calc(4 * var(--s)) 0; font-size: calc(8 * var(--s)); font-weight: 700; color: var(--ink); }
+    .pm-horas i.livre { border-color: rgba(13,161,137,.45); background: var(--primary-soft-2); color: var(--primary-deep); }
+    .pm-horas i.fora { color: var(--text-faint); text-decoration: line-through; }
+    .pm-wpp { margin-top: calc(8 * var(--s)); border-radius: calc(10 * var(--s));
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #fff;
+      display: flex; align-items: center; justify-content: center; gap: calc(5 * var(--s));
+      padding: calc(8 * var(--s)); font-size: calc(9.5 * var(--s)); font-weight: 800; }
+    .pm-wpp .i { width: calc(11 * var(--s)); height: calc(11 * var(--s)); }
+
+    /* ---- o que flutua em volta: as provas de que a página funciona ---- */
+    /* compacto e na faixa lateral: largo e por cima, ele tapava o cabecalho
+       do perfil — o mockup existe para mostrar a pagina, nao para cobri-la */
+    .pm-domiciliar { left: 0; top: 3%; width: calc(140 * var(--s)); z-index: 7;
+      display: flex; align-items: center; gap: calc(9 * var(--s)); padding: calc(10 * var(--s)) calc(12 * var(--s));
+      font-size: calc(10.5 * var(--s)); font-weight: 700; color: var(--ink); line-height: 1.3; }
+    .pm-tile { left: calc(404 * var(--s)); top: 2.5%; width: calc(50 * var(--s)); height: calc(50 * var(--s));
+      z-index: 6; border-radius: calc(15 * var(--s)); background: linear-gradient(140deg, #16B89C, var(--primary-dark));
+      color: #fff; display: grid; place-items: center; box-shadow: 0 calc(9 * var(--s)) calc(22 * var(--s)) rgba(13,161,137,.4); }
+    .pm-tile .i { width: calc(22 * var(--s)); height: calc(22 * var(--s)); }
+    .pm-sala { left: calc(364 * var(--s)); top: 16%; width: calc(136 * var(--s)); height: calc(156 * var(--s));
+      z-index: 2; object-fit: cover; border-radius: calc(15 * var(--s));
+      box-shadow: 0 calc(15 * var(--s)) calc(36 * var(--s)) rgba(12,46,42,.2); }
+    .pm-link { left: 0; top: 21%; width: calc(140 * var(--s)); z-index: 7; white-space: nowrap;
+      display: flex; align-items: center; gap: calc(6 * var(--s)); padding: calc(10 * var(--s)) calc(12 * var(--s));
+      border-radius: calc(12 * var(--s)); background: #AFEFDC; color: #06564B; font-weight: 800; font-size: calc(10.5 * var(--s));
+      box-shadow: 0 calc(10 * var(--s)) calc(22 * var(--s)) rgba(12,46,42,.14); }
+    .pm-link .i { width: calc(11 * var(--s)); height: calc(11 * var(--s)); }
+    .pm-dupla { left: calc(8 * var(--s)); top: 38%; width: calc(78 * var(--s)); height: calc(80 * var(--s));
+      z-index: 6; object-fit: cover; border-radius: calc(12 * var(--s));
+      box-shadow: 0 calc(10 * var(--s)) calc(22 * var(--s)) rgba(12,46,42,.22); }
+    .pm-aval { left: calc(364 * var(--s)); top: 61%; width: calc(136 * var(--s)); white-space: nowrap;
+      z-index: 7; display: flex; align-items: center; gap: calc(6 * var(--s));
+      padding: calc(9 * var(--s)) calc(11 * var(--s)); border-radius: calc(12 * var(--s));
+      background: #FFF8E8; color: #8A5206; font-weight: 800; font-size: calc(10.5 * var(--s));
+      box-shadow: 0 calc(10 * var(--s)) calc(24 * var(--s)) rgba(12,46,42,.12); }
+    .pm-aval .i { width: calc(13 * var(--s)); height: calc(13 * var(--s)); color: #D79316; }
+    /* o lead: fecha o circuito do produto — a página pública alimenta o CRM */
+    .pm-lead { left: 0; top: 69%; width: calc(140 * var(--s)); z-index: 7;
+      padding: calc(11 * var(--s)) calc(12 * var(--s)); }
+    .pm-lead .t { display: flex; align-items: center; gap: calc(6 * var(--s));
+      font-size: calc(9 * var(--s)); font-weight: 800; color: var(--primary-deep); }
+    .pm-lead .t .i { width: calc(11 * var(--s)); height: calc(11 * var(--s)); }
+    .pm-lead .q { font-size: calc(10.5 * var(--s)); font-weight: 800; color: var(--ink); margin-top: calc(6 * var(--s)); line-height: 1.35; }
+    .pm-lead small { display: block; font-size: calc(8.5 * var(--s)); color: var(--text-soft); margin-top: calc(4 * var(--s)); line-height: 1.5; }
 
     @media (max-width: 900px) { .passos { grid-template-columns: repeat(2,1fr); } }
     @media (max-width: 860px) {
       .com-grid { grid-template-columns: 1fr; gap: 32px; } .com-grid h2 { text-align: center; }
-      /* empilhado, a arte volta para cima e a seção recupera o espaço no rodapé */
-      .com-art { order: -1; align-self: auto; }
-      #comunidade { padding-bottom: 56px; }
+      .com-art { order: -1; }
+      /* empilhada a coluna não tem altura definida, então o container de
+         tamanho não serve: aqui a arte volta a ser medida pela largura */
+      .pm { height: auto; }
+      .pm-palco { height: auto; }
+      .pm-arte { height: calc(540 * var(--s)); }
     }
     @media (max-width: 860px) { .preco-grid { grid-template-columns: 1fr !important; } }
     @media (max-width: 720px) {
@@ -627,45 +674,58 @@
       </div>
       <div class="com-art">
         <!-- página do profissional: composição recriada do Figma, só as fotos são imagem -->
-        <div class="pm" role="img" aria-label="Página de um fisioterapeuta no PerFisio: perfil no celular, link curto perfis.io, formação, avaliações e a sala de atendimento da clínica">
+        <div class="pm" role="img" aria-label="Página pública de uma fisioterapeuta no PerFisio: perfil no celular com agenda aberta, link curto perfis.io, avaliações, uma solicitação de avaliação recebida e a sala de atendimento da clínica">
           <div class="pm-palco" aria-hidden="true">
+            <div class="pm-arte">
             <img class="pm-sala" src="assets/img/mock/sala.png" width="244" height="220" loading="lazy" alt="">
             <div class="pm-tile"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#casa"></use></svg></div>
-            <div class="pm-cartao pm-domiciliar"><span class="pm-ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#casa"></use></svg></span> Oferece atendimento domiciliar</div>
-            <div class="pm-link"><span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#link"></use></svg></span> perfis.io/seu-nome</div>
+            <div class="pm-cartao pm-domiciliar"><span class="pm-ico"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#casa"></use></svg></span> <span>Oferece atendimento<br>domiciliar</span></div>
+            <div class="pm-link"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#link"></use></svg> perfis.io/seu-nome</div>
             <img class="pm-dupla" src="assets/img/mock/dupla.png" width="80" height="80" loading="lazy" alt="">
-            <div class="pm-cartao pm-form">
-              <span class="t">Formação</span>
-              <div class="l">2016 · Graduação em fisioterapia<small>Anhanguera Pelotas</small></div>
-              <div class="l">2019 · Especialização em gerontologia<small>Anhanguera Pelotas</small></div>
-            </div>
-            <div class="pm-cartao pm-aval"><span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#estrela"></use></svg></span> 4,8 de 5 avaliações</div>
-            <div class="pm-cartao pm-perfil">
-              <img class="capa" src="assets/img/mock/dupla.png" width="80" height="80" loading="lazy" alt="">
-              <img class="av" src="assets/img/mock/retrato.png" width="50" height="50" loading="lazy" alt="">
-              <div class="nome">Mariane Lapinski <i><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#check"></use></svg></i></div>
-              <div class="sub">Atendimento domiciliar</div>
-              <span class="chip">Pelotas</span>
-              <div class="ver">Ver perfil</div>
+            <div class="pm-cartao pm-aval"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#estrela"></use></svg> 4,8 de 5 avaliações</div>
+            <div class="pm-cartao pm-lead">
+              <span class="t"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#alvo"></use></svg> Nova solicitação</span>
+              <div class="q">“Dor no joelho ao subir escadas”</div>
+              <small>Joana, 34 · chegou pelo seu perfil</small>
             </div>
             <div class="pm-fone">
-              <div class="pm-tela">
               <div class="topo"><i></i><u></u></div>
-              <div class="head">PerFisio <em><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#busca"></use></svg> <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg> <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#pessoa"></use></svg></em></div>
-              <div class="pm-capa">
-                <img src="assets/img/mock/dupla.png" width="80" height="80" loading="lazy" alt="">
-                <span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#editar"></use></svg> editar perfil</span>
+              <div class="head">PerFisio <em><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#busca"></use></svg><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#agenda"></use></svg><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#pessoa"></use></svg></em></div>
+              <div class="bl">
+                <div class="pm-capa">
+                  <img src="assets/img/mock/dupla.png" width="80" height="80" loading="lazy" alt="">
+                  <span><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#editar"></use></svg> editar perfil</span>
+                </div>
+                <img class="av" src="assets/img/mock/retrato.png" width="50" height="50" loading="lazy" alt="">
+                <div class="nome">Mariane Lapinski <svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#verificado"></use></svg></div>
+                <div class="sub">Fisioterapeuta em Pelotas · CREFITO 5/12345-F</div>
+                <div class="li"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#hospital"></use></svg> Atende na <u>Clínica Vida</u></div>
+                <div class="li"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#casa"></use></svg> Oferece <u>atendimento domiciliar</u></div>
               </div>
-              <img class="av" src="assets/img/mock/retrato.png" width="50" height="50" loading="lazy" alt="">
-              <div class="nome">Mariane Lapinski</div>
-              <div class="sub">Fisioterapeuta em Pelotas</div>
-              <div class="li"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#hospital"></use></svg> Atende na <u>Clínica Vida</u></div>
-              <div class="li"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#casa"></use></svg> Oferece <u>atendimento domiciliar</u></div>
-              <div class="sec">Sobre</div>
-              <div class="txt">Sempre tive uma relação próxima com meus avós e daí veio o carinho pela fisioterapia voltada à saúde do idoso.</div>
-              <div class="sec">Especialidades</div>
-              <div class="pm-wpp"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#whatsapp"></use></svg> WhatsApp</div>
+              <div class="bl">
+                <div class="sec">Sobre</div>
+                <div class="txt">Cuido de quem já não se move como antes — com calma, no ritmo de cada pessoa.</div>
               </div>
+              <div class="bl">
+                <div class="sec">Especialidades</div>
+                <div class="pm-chips"><b>Gerontologia</b><b>Ortopedia</b><b>Domiciliar</b></div>
+              </div>
+              <div class="bl">
+                <div class="sec">Formação</div>
+                <div class="pm-form"><b>2016</b> Graduação em fisioterapia<small>Anhanguera Pelotas</small></div>
+              </div>
+              <div class="bl">
+                <div class="sec">Agende sua sessão</div>
+                <div class="pm-dias">
+                  <span>seg<b>14</b></span><span class="on">ter<b>15</b></span><span>qua<b>16</b></span><span>qui<b>17</b></span><span>sex<b>18</b></span>
+                </div>
+                <div class="pm-horas">
+                  <i class="livre">08:00</i><i class="fora">09:00</i><i class="livre">10:00</i>
+                  <i class="livre">14:00</i><i class="fora">15:00</i><i class="livre">16:00</i>
+                </div>
+              </div>
+              <div class="pm-wpp"><svg class="i" aria-hidden="true"><use href="/assets/img/icones.svg#whatsapp"></use></svg> Confirmar no WhatsApp</div>
+            </div>
             </div>
           </div>
         </div>
